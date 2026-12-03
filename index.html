@@ -1021,7 +1021,7 @@ function attachmentHtml(msg){
   return `<div class="msg-attachments">${docs.map(d=>`<div class="msg-doc-chip">📄 ${esc(d.name)}<span style="color:var(--text-muted);">${d.text?d.text.length.toLocaleString()+' chars':''}</span></div>`).join('')}</div>`+imgs.map(u=>`<img src="${u}" class="message-image">`).join('');
 }
 
-function renderMessages(){const chat=getChat();if(!chat)return;const c=document.getElementById('messagesContainer');const userAvatar=state.profilePicture?`<img src="${state.profilePicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">L</span>`;const aiAvatar=state.bloodinkPicture?`<img src="${state.bloodinkPicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">B</span>`;c.innerHTML=chat.messages.map((msg,i)=>`<div class="message ${msg.role}" data-index="${i}"><div class="message-header" style="display:flex;align-items:center;">${msg.role==='user'?userAvatar:aiAvatar}${msg.role==='user'?'Lexi':'Bloodink'}${msg.model&&msg.role==='assistant'?`<span class="msg-model-tag">${esc((MODELS.find(x=>x.id===msg.model)||{}).name||msg.model)}</span>`:''}${msg.pinned?'<span style="margin-left:12px;color:var(--accent);font-size:11px;">pinned</span>':''}${msg.activeMemories?.length?`<span style="margin-left:12px;color:var(--text-muted);font-size:11px;cursor:pointer;" onclick="showMemInfo(${i})">${msg.activeMemories.length} memories</span>`:''}</div>${msg.role==='assistant'&&msg.thinking?thinkBlockHtml(msg.thinking,false,`msg-think-${i}`):''}<div class="message-content" id="msg-content-${i}">${md(msg.content)}</div>${attachmentHtml(msg)}${msg.isSynthesis?'':`<div class="message-actions">${versionNav(msg,i)}<button class="message-action-btn" onclick="cpMsg(${i})">Copy</button>${msg.role==='user'?`<button class="message-action-btn" onclick="editMsg(${i})">Edit</button>`:''}${msg.role==='assistant'&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="regen(${i})">Regenerate</button>`:''}</div>`}</div>`).join('');c.scrollTop=c.scrollHeight;}
+function renderMessages(){const chat=getChat();if(!chat)return;const c=document.getElementById('messagesContainer');const userAvatar=state.profilePicture?`<img src="${state.profilePicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">L</span>`;const aiAvatar=state.bloodinkPicture?`<img src="${state.bloodinkPicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">B</span>`;c.innerHTML=chat.messages.map((msg,i)=>`<div class="message ${msg.role}" data-index="${i}"><div class="message-header" style="display:flex;align-items:center;">${msg.role==='user'?userAvatar:aiAvatar}${msg.role==='user'?'Lexi':'Bloodink'}${msg.model&&msg.role==='assistant'?`<span class="msg-model-tag">${esc((MODELS.find(x=>x.id===msg.model)||{}).name||msg.model)}</span>`:''}${msg.pinned?'<span style="margin-left:12px;color:var(--accent);font-size:11px;">pinned</span>':''}${msg.activeMemories?.length?`<span style="margin-left:12px;color:var(--text-muted);font-size:11px;cursor:pointer;" onclick="showMemInfo(${i})">${msg.activeMemories.length} memories</span>`:''}</div>${msg.role==='assistant'&&msg.thinking?thinkBlockHtml(msg.thinking,false,`msg-think-${i}`):''}<div class="message-content" id="msg-content-${i}">${md(msg.content)}</div>${attachmentHtml(msg)}${msg.isSynthesis?'':`<div class="message-actions">${versionNav(msg,i)}<button class="message-action-btn" onclick="cpMsg(${i})">Copy</button>${msg.role==='user'?`<button class="message-action-btn" onclick="editMsg(${i})">Edit</button>`:''}${msg.role==='assistant'&&msg.interrupted&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="continueReply(${i})">Continue</button>`:''}${msg.role==='user'&&msg.failed&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="retryLast()">Retry</button>`:''}${msg.role==='assistant'&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="regen(${i})">Regenerate</button>`:''}</div>`}</div>`).join('');c.scrollTop=c.scrollHeight;}
 function showPendingThink(){
   const c=document.getElementById('messagesContainer');if(!c)return;
   document.getElementById('pendingThink')?.remove();
@@ -1534,7 +1534,21 @@ window.copyCompare=copyCompare;
 var generating=false,currentAbort=null;
 const SEND_ICON='<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
 const STOP_ICON='<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>';
-function setGenerating(on){generating=on;if(!on)document.getElementById('pendingThink')?.remove();const b=document.getElementById('sendButton');
+let staleAbort=false,backgroundedDuringReply=false,lastChunkAt=0,replyWake=null;
+async function holdScreenAwake(on){
+  try{
+    if(on&&'wakeLock' in navigator&&!replyWake){replyWake=await navigator.wakeLock.request('screen');replyWake.addEventListener('release',()=>{replyWake=null;});}
+    if(!on&&replyWake){await replyWake.release();replyWake=null;}
+  }catch(_){}
+}
+document.addEventListener('visibilitychange',()=>{
+  if(!generating)return;
+  if(document.visibilityState==='hidden'){backgroundedDuringReply=true;return;}
+  holdScreenAwake(true);
+  // Back in the app: if the reply stream went silent while away, end it and keep what arrived
+  setTimeout(()=>{if(generating&&lastChunkAt&&Date.now()-lastChunkAt>12000&&currentAbort){staleAbort=true;currentAbort.abort();}},2500);
+});
+function setGenerating(on){generating=on;if(on){backgroundedDuringReply=false;lastChunkAt=0;}holdScreenAwake(on);if(!on)document.getElementById('pendingThink')?.remove();const b=document.getElementById('sendButton');
   if(on){b.innerHTML=STOP_ICON;b.title='Stop';b.disabled=false;b.classList.add('stopping');b.onclick=stopGeneration;}
   else{b.innerHTML=SEND_ICON;b.title='Send';b.classList.remove('stopping');b.onclick=()=>sendMessage();currentAbort=null;syncSendBtn();}}
 function stopGeneration(){if(currentAbort)currentAbort.abort();}
@@ -1566,6 +1580,7 @@ async function sendMessage(isRegen=false){
   inp.value='';inp.style.height='auto';document.getElementById('sendButton').disabled=true;chat.updatedAt=Date.now();renderMessages();saveLocal();
 
   const lastUser=[...chat.messages].reverse().find(m=>m.role==='user')||{content:''};
+  delete lastUser.failed;
   const memProbe=(lastUser.content||'')+' '+((lastUser.docs||[]).map(d=>d.name).join(' '));
   const mems=getMemories(memProbe);
   const msgs=[{role:'system',content:state.systemPrompt}];
@@ -1618,9 +1633,11 @@ async function sendMessage(isRegen=false){
       const reader=r.body.getReader();
       const decoder=new TextDecoder();
       let buffer='';
+      lastChunkAt=Date.now();
       while(true){
         const{done,value}=await reader.read();
         if(done)break;
+        lastChunkAt=Date.now();
         buffer+=decoder.decode(value,{stream:true});
         const lines=buffer.split('\n');
         buffer=lines.pop();
@@ -1652,22 +1669,79 @@ async function sendMessage(isRegen=false){
     }
     if(chat.messages.filter(m=>m.role==='user').length===1&&chat.title==='New conversation')setTimeout(()=>autoName(chat),1000);
   }catch(err){
-    if(err.name==='AbortError'){
-      const idx=streamMsg?chat.messages.indexOf(streamMsg):-1;
-      if(idx>-1&&!streamMsg.content.trim())chat.messages.splice(idx,1);
-      chat.updatedAt=Date.now();renderMessages();saveAndSync();
-      showToast(streamMsg&&streamMsg.content.trim()?'Stopped — partial reply kept':'Stopped');
+    const stale=staleAbort;staleAbort=false;
+    const idx=streamMsg?chat.messages.indexOf(streamMsg):-1;
+    const kept=idx>-1&&streamMsg.content.trim();
+    if(idx>-1&&!kept)chat.messages.splice(idx,1);
+    if(kept){delete streamMsg._tp;delete streamMsg._cf;streamMsg.interrupted=true;}
+    // Your own message always stays. If no reply came back at all, it gets a Retry button.
+    const last=chat.messages[chat.messages.length-1];
+    if(!kept&&last&&last.role==='user')last.failed=true;
+    chat.updatedAt=Date.now();renderMessages();saveAndSync();
+    if(err.name==='AbortError'&&!stale){
+      showToast(kept?'Stopped — partial reply kept (tap Continue to finish it)':'Stopped');
     }else{
-      showToast('Error: '+err.message,10000);console.error('Bloodink send error:',err);
-      const idx=streamMsg?chat.messages.indexOf(streamMsg):-1;
-      if(idx>-1)chat.messages.splice(idx,1);
-      if(!isRegen)chat.messages.pop();
-      renderMessages();
+      console.error('Bloodink send error:',err);
+      const lost=stale||document.visibilityState==='hidden'||backgroundedDuringReply||/fetch|network|load failed|connection/i.test(err.message||'');
+      showToast(kept?(lost?'The connection dropped while you were away — the reply so far is kept. Tap Continue to finish it.':'Error: '+err.message+' — the reply so far is kept'):(lost?'The connection dropped while you were away — tap Retry under your message.':'Error: '+err.message),10000);
     }
   }
   setGenerating(false);
 }
 window.sendMessage=sendMessage;
+
+function retryLast(){if(generating)return;const chat=getChat();const last=chat?.messages[chat.messages.length-1];if(!last||last.role!=='user')return;delete last.failed;renderMessages();sendMessage(true);}
+window.retryLast=retryLast;
+
+// Finish a reply that was cut off: the model picks up where it stopped and the new words join the same message
+async function continueReply(i){
+  if(generating)return;
+  const chat=getChat(),msg=chat?.messages[i];
+  if(!msg||msg.role!=='assistant')return;
+  const modelId=msg.model||chat.model,model=MODELS.find(m=>m.id===modelId),vision=model?.vision||false;
+  const before=chat.messages.slice(0,i);
+  const lastUser=[...before].reverse().find(m=>m.role==='user')||{content:''};
+  const probe=(lastUser.content||'')+' '+((lastUser.docs||[]).map(d=>d.name).join(' '));
+  const mems=getMemories(probe);
+  const msgs=[{role:'system',content:state.systemPrompt}];
+  if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
+  msgs.push(...smartCtx(before,probe,mems).map(m=>toApiMessage(m,vision)));
+  msgs.push({role:'assistant',content:msg.content});
+  msgs.push({role:'user',content:'[Your last reply was cut off before you finished. Continue it from the exact point where it stopped, mid-sentence or mid-word if that is where it ended. Do not repeat anything already written, and do not mention the interruption.]'});
+  currentAbort=new AbortController();const signal=currentAbort.signal;
+  setGenerating(true);
+  const startLen=msg.content.length;
+  try{
+    const r=await chatFetch({model:modelId,messages:msgs,temperature:state.temperature,repetition_penalty:state.repetitionPenalty,max_tokens:16000,stream:true},signal);
+    if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error?.message||`API error: ${r.status}`);}
+    const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='',sep=null;
+    lastChunkAt=Date.now();
+    while(true){
+      const{done,value}=await reader.read();if(done)break;
+      lastChunkAt=Date.now();
+      buffer+=decoder.decode(value,{stream:true});
+      const lines=buffer.split('\n');buffer=lines.pop();
+      for(const line of lines){
+        if(!line.startsWith('data: '))continue;const data=line.slice(6);if(data==='[DONE]')continue;
+        let parsed;try{parsed=JSON.parse(data);}catch(_){continue;}
+        if(parsed.error)throw new Error(parsed.error.message||'Model error');
+        const d=parsed.choices?.[0]?.delta?.content;
+        if(d){
+          if(sep===null){sep=(/\s$/.test(msg.content)||/^\s/.test(d)||/^[,.;:!?)\]'’”-]/.test(d))?'':' ';msg.content+=sep;}
+          msg.content+=d;updateStreamingMessage(i,msg.content,false);
+        }
+      }
+    }
+    if(msg.content.length>startLen)delete msg.interrupted;
+    chat.updatedAt=Date.now();renderMessages();saveAndSync();
+  }catch(err){
+    staleAbort=false;
+    chat.updatedAt=Date.now();renderMessages();saveAndSync();
+    if(err.name!=='AbortError')showToast('Couldn’t continue: '+err.message+' — what was written is kept',8000);
+  }
+  setGenerating(false);
+}
+window.continueReply=continueReply;
 
 async function autoName(chat){try{const u=chat.messages.filter(m=>m.role==='user'),a=chat.messages.filter(m=>m.role==='assistant');if(!u.length||!a.length)return;const uc=String(u[0].content||'').slice(0,1500)||(u[0].docs?.[0]?.name||'attachment');const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${state.apiKey}`,'HTTP-Referer':window.location.origin},body:JSON.stringify({model:'openai/gpt-4o-mini',messages:[{role:'user',content:`Generate a 3-5 word title:\n\nUser: ${uc}\n\nAssistant: ${String(a[0].content||'').slice(0,1500)}\n\nTitle:`}],temperature:0.7,max_tokens:20})});if(r.ok){const d=await r.json(),t=d.choices[0].message.content.trim().replace(/['"]/g,'').substring(0,50);if(t&&t.length>3){chat.title=t;chat.updatedAt=Date.now();renderChatList();saveAndSync();}}}catch(e){}}
 
