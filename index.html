@@ -342,6 +342,11 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       <div class="form-group" style="margin-bottom:0;"><label class="form-label">Longest reply (tokens): <span id="flMaxValue">4000</span></label><input type="range" class="form-input" id="featherlessMaxInput" min="1000" max="16000" step="500" value="4000" oninput="document.getElementById('flMaxValue').textContent=this.value"><small style="color:var(--text-muted);font-size:12px;">Most fine-tunes on Featherless hold about 32K tokens in total. If one errors about length, lower this or the context sliders below.</small></div>
     </div>
     <div class="firebase-box">
+      <div class="firebase-box-title">🧪 Tinker (Thinking Machines — base & fine-tuned models)</div>
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Tinker API Key</label><input type="password" class="form-input" id="tinkerKeyInput" placeholder="Your Tinker API key"></div>
+      <div class="form-group" style="margin-bottom:0;"><label class="form-label">Models, one per line (leave blank for Inkling 2 Mini Base)</label><textarea class="form-input" id="tinkerModelsInput" rows="2" placeholder="thinkingmachines/Inkling-2-Mini-Base"></textarea><small style="color:var(--text-muted);font-size:12px;">Base models continue text instead of answering, so Bloodink sends them the conversation as a plain script and stops them at your next turn. Replies arrive whole, not streamed. While a Tinker model is picked, the background jobs (synthesis, session brief, index, merge) pause and write nothing. Your own fine-tune's tinker:// path can go here too.</small></div>
+    </div>
+    <div class="firebase-box">
       <div class="firebase-box-title">🔥 Firebase Sync</div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Firebase API Key</label><input type="password" class="form-input" id="fbApiKey" placeholder="AIza..."></div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Firebase Project ID</label><input type="text" class="form-input" id="fbProjectId" placeholder="bloodink"></div>
@@ -562,7 +567,9 @@ function rebuildCustomModels(){
   for(let i=MODELS.length-1;i>=0;i--)if(MODELS[i].custom)MODELS.splice(i,1);
   if(state.azureEndpoint&&state.azureKey)linesOf(state.azureDeployments).forEach(d=>MODELS.push({id:'azure:'+d,name:d+' (Azure)',provider:'Azure',hasFn:true,vision:true,custom:true}));
   if(state.featherlessKey)linesOf(state.featherlessModels).forEach(m=>MODELS.push({id:'featherless:'+m,name:m.split('/').pop(),provider:'Featherless',hasFn:false,custom:true}));
+  if(state.tinkerKey)tinkerModelList().forEach(m=>MODELS.push({id:'tinker:'+m,name:(m==='thinkingmachines/Inkling-2-Mini-Base'?'Inkling 2 Mini Base':m.split('/').pop())+' (Tinker)',provider:'Tinker',hasFn:false,custom:true}));
 }
+function tinkerModelList(){const l=linesOf(state.tinkerModels);return l.length?l:['thinkingmachines/Inkling-2-Mini-Base'];}
 function azureBase(){
   try{return new URL(String(state.azureEndpoint||'').trim()).origin;}catch(_){return '';}
 }
@@ -578,12 +585,17 @@ function apiTarget(modelId){
     if(!state.featherlessKey)throw new Error('Featherless isn\'t set up on this device yet — add your key in Settings');
     return {via:'featherless',url:'https://api.featherless.ai/v1/chat/completions',model:id.slice(12),headers:{'Content-Type':'application/json','Authorization':'Bearer '+state.featherlessKey}};
   }
+  if(id.startsWith('tinker:')){
+    if(!state.tinkerKey)throw new Error('Tinker isn\'t set up on this device yet — add your key in Settings');
+    return {via:'tinker',url:'https://tinker.thinkingmachines.dev/services/tinker-prod/oai/api/v1/completions',model:id.slice(7),headers:{'Content-Type':'application/json','Authorization':'Bearer '+state.tinkerKey}};
+  }
   return {via:'openrouter',url:'https://openrouter.ai/api/v1/chat/completions',model:id,headers:{'Content-Type':'application/json','Authorization':`Bearer ${state.apiKey}`,'HTTP-Referer':window.location.origin,'X-Title':'Bloodink'}};
 }
 // One door for every chat request. OpenRouter requests are sent unchanged;
 // Azure and Featherless get only the fields they understand.
 async function chatFetch(body,signal){
   const t=apiTarget(body.model);
+  if(t.via==='tinker')return tinkerFetch(t,body,signal);
   const b={...body,model:t.model};
   if(t.via!=='openrouter'){
     delete b.reasoning;delete b.include_reasoning;delete b.transforms;delete b.provider;
@@ -597,6 +609,47 @@ async function chatFetch(body,signal){
     if(t.via==='featherless')throw new Error('Couldn\'t reach Featherless ('+e.message+')');
     throw e;
   }
+}
+
+// ── TINKER (base models) ───────────────────────────────────────────────────
+// A base model has no chat format, so the conversation goes to Tinker's
+// /completions as a plain script ("Lexi: … / Bloodink: …") and the model is
+// stopped when it starts writing the next turn. The answer is handed back in
+// the same shape the chat code already reads, so nothing else changes.
+// Only your own messages to it are sent: background jobs (synthesis, session
+// brief, index, merge) get a polite refusal here and write nothing while a
+// Tinker model is picked, so a base model can never put rambling text into
+// your syntheses or memories.
+function tinkerText(c){
+  if(typeof c==='string')return c;
+  if(Array.isArray(c))return c.map(p=>p&&p.type==='text'?p.text:'').filter(Boolean).join('\n');
+  return String(c||'');
+}
+function tinkerPrompt(messages){
+  const sys=[],turns=[];
+  (messages||[]).forEach(m=>{
+    const t=tinkerText(m.content).trim();if(!t)return;
+    if(m.role==='system')sys.push(t);
+    else if(m.role==='user')turns.push('Lexi: '+t);
+    else if(m.role==='assistant')turns.push('Bloodink: '+t);
+  });
+  return (sys.length?sys.join('\n\n')+'\n\n':'')+turns.join('\n\n')+'\n\nBloodink:';
+}
+function tinkerRefusal(msg){return new Response(JSON.stringify({error:{message:msg}}),{status:400,headers:{'Content-Type':'application/json'}});}
+async function tinkerFetch(t,body,signal){
+  if(!body.stream)return tinkerRefusal('Background jobs pause while a Tinker base model is picked');
+  const b={model:t.model,prompt:tinkerPrompt(body.messages),max_tokens:Math.min(body.max_tokens||2000,2000),temperature:body.temperature,stop:['\nLexi:','\nBloodink:','\n\nLexi','\n\nBloodink']};
+  let r;
+  try{r=await fetch(t.url,{method:'POST',headers:t.headers,body:JSON.stringify(b),signal});}
+  catch(e){
+    if(e.name==='AbortError')throw e;
+    throw new Error('Couldn\'t reach Tinker — check your key, or Tinker may not accept calls from a web page yet ('+e.message+')');
+  }
+  if(!r.ok)return r;
+  const d=await r.json();
+  const text=String(d.choices?.[0]?.text||'').trim();
+  const sse='data: '+JSON.stringify({choices:[{delta:{content:text},finish_reason:d.choices?.[0]?.finish_reason||'stop'}]})+'\n\ndata: [DONE]\n\n';
+  return new Response(sse,{status:200,headers:{'Content-Type':'text/event-stream'}});
 }
 
 // ── THINKING DEPTH ─────────────────────────────────────────────────────────
@@ -692,7 +745,7 @@ function updateThinkNote(){
   const name=(MODELS.find(m=>m.id===id)||{}).name||id;
   const info=orModels?.[id];
   let note;
-  if(/^(azure|featherless):/.test(id))note=`${name} runs outside OpenRouter, so this dial doesn't reach it — it writes the way it always does.`;
+  if(/^(azure|featherless|tinker):/.test(id))note=`${name} runs outside OpenRouter, so this dial doesn't reach it — it writes the way it always does.`;
   else if(lvl.key==='default')note=`Sends nothing extra — ${name} thinks (or doesn't) the way it always has.`;
   else if(orModels&&info&&!info.thinks)note=`${name} doesn't think before writing, so this dial won't reach it. Try a thinking model (Opus 5, GPT-5.5/5.6, Gemini, Inkling, Kimi K3…).`;
   else if(lvl.key==='off')note=`${name} writes straight away without thinking first${info?.reasoning?.mandatory?' (this one always thinks a little — it gets the lightest setting)':''}.`;
@@ -1747,11 +1800,11 @@ window.continueReply=continueReply;
 
 async function autoName(chat){try{const u=chat.messages.filter(m=>m.role==='user'),a=chat.messages.filter(m=>m.role==='assistant');if(!u.length||!a.length)return;const uc=String(u[0].content||'').slice(0,1500)||(u[0].docs?.[0]?.name||'attachment');const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${state.apiKey}`,'HTTP-Referer':window.location.origin},body:JSON.stringify({model:'openai/gpt-4o-mini',messages:[{role:'user',content:`Generate a 3-5 word title:\n\nUser: ${uc}\n\nAssistant: ${String(a[0].content||'').slice(0,1500)}\n\nTitle:`}],temperature:0.7,max_tokens:20})});if(r.ok){const d=await r.json(),t=d.choices[0].message.content.trim().replace(/['"]/g,'').substring(0,50);if(t&&t.length>3){chat.title=t;chat.updatedAt=Date.now();renderChatList();saveAndSync();}}}catch(e){}}
 
-function openSettings(){document.getElementById('apiKeyInput').value=state.apiKey;document.getElementById('groqKeyInput').value=state.groqKey;document.getElementById('azureEndpointInput').value=state.azureEndpoint||'';document.getElementById('azureKeyInput').value=state.azureKey||'';document.getElementById('azureDeploymentsInput').value=state.azureDeployments||'';document.getElementById('featherlessKeyInput').value=state.featherlessKey||'';document.getElementById('featherlessModelsInput').value=state.featherlessModels||'';document.getElementById('featherlessMaxInput').value=state.featherlessMaxTokens||4000;document.getElementById('flMaxValue').textContent=state.featherlessMaxTokens||4000;document.getElementById('fbApiKey').value=state.fbApiKey;document.getElementById('fbProjectId').value=state.fbProjectId;document.getElementById('fbAppId').value=state.fbAppId;document.getElementById('fbSyncKey').value=state.fbSyncKey;document.getElementById('systemPromptInput').value=state.systemPrompt;document.getElementById('modelSelect').value=state.model;document.getElementById('temperatureInput').value=state.temperature;document.getElementById('tempValue').textContent=parseFloat(state.temperature).toFixed(3);document.getElementById('repetitionInput').value=state.repetitionPenalty;document.getElementById('repValue').textContent=state.repetitionPenalty;document.getElementById('ctxInput').value=state.ctxSize||20;document.getElementById('ctxValue').textContent=state.ctxSize||20;document.getElementById('recentCtxInput').value=state.recentCtx||12;document.getElementById('recentCtxValue').textContent=state.recentCtx||12;document.getElementById('synthInput').value=state.synthFreq||10;document.getElementById('synthValue').textContent=state.synthFreq||10;document.getElementById('thinkInput').value=Math.max(0,THINK_LEVELS.findIndex(l=>l.key===(state.thinkLevel||'default')));updateThinkNote();loadModelInfo();document.getElementById('settingsModal').classList.add('visible');}
+function openSettings(){document.getElementById('apiKeyInput').value=state.apiKey;document.getElementById('groqKeyInput').value=state.groqKey;document.getElementById('azureEndpointInput').value=state.azureEndpoint||'';document.getElementById('azureKeyInput').value=state.azureKey||'';document.getElementById('azureDeploymentsInput').value=state.azureDeployments||'';document.getElementById('featherlessKeyInput').value=state.featherlessKey||'';document.getElementById('featherlessModelsInput').value=state.featherlessModels||'';document.getElementById('featherlessMaxInput').value=state.featherlessMaxTokens||4000;document.getElementById('flMaxValue').textContent=state.featherlessMaxTokens||4000;document.getElementById('tinkerKeyInput').value=state.tinkerKey||'';document.getElementById('tinkerModelsInput').value=state.tinkerModels||'';document.getElementById('fbApiKey').value=state.fbApiKey;document.getElementById('fbProjectId').value=state.fbProjectId;document.getElementById('fbAppId').value=state.fbAppId;document.getElementById('fbSyncKey').value=state.fbSyncKey;document.getElementById('systemPromptInput').value=state.systemPrompt;document.getElementById('modelSelect').value=state.model;document.getElementById('temperatureInput').value=state.temperature;document.getElementById('tempValue').textContent=parseFloat(state.temperature).toFixed(3);document.getElementById('repetitionInput').value=state.repetitionPenalty;document.getElementById('repValue').textContent=state.repetitionPenalty;document.getElementById('ctxInput').value=state.ctxSize||20;document.getElementById('ctxValue').textContent=state.ctxSize||20;document.getElementById('recentCtxInput').value=state.recentCtx||12;document.getElementById('recentCtxValue').textContent=state.recentCtx||12;document.getElementById('synthInput').value=state.synthFreq||10;document.getElementById('synthValue').textContent=state.synthFreq||10;document.getElementById('thinkInput').value=Math.max(0,THINK_LEVELS.findIndex(l=>l.key===(state.thinkLevel||'default')));updateThinkNote();loadModelInfo();document.getElementById('settingsModal').classList.add('visible');}
 window.openSettings=openSettings;
 function closeSettings(){document.getElementById('settingsModal').classList.remove('visible');}
 window.closeSettings=closeSettings;
-function saveSettings(){const hadFb=!!state.fbApiKey;state.apiKey=document.getElementById('apiKeyInput').value.trim();state.groqKey=document.getElementById('groqKeyInput').value.trim();state.azureEndpoint=document.getElementById('azureEndpointInput').value.trim();state.azureKey=document.getElementById('azureKeyInput').value.trim();state.azureDeployments=document.getElementById('azureDeploymentsInput').value.trim();{const m=state.azureEndpoint.match(/\/openai\/deployments\/([^/?]+)/);if(m&&!linesOf(state.azureDeployments).includes(m[1]))state.azureDeployments=(state.azureDeployments?state.azureDeployments+'\n':'')+m[1];}state.featherlessKey=document.getElementById('featherlessKeyInput').value.trim();state.featherlessModels=document.getElementById('featherlessModelsInput').value.trim();state.featherlessMaxTokens=parseInt(document.getElementById('featherlessMaxInput').value)||4000;const pickedModel=document.getElementById('modelSelect').value;rebuildCustomModels();populateModelSelect();if(MODELS.some(m=>m.id===pickedModel))document.getElementById('modelSelect').value=pickedModel;state.fbApiKey=document.getElementById('fbApiKey').value.trim();state.fbProjectId=document.getElementById('fbProjectId').value.trim();state.fbAppId=document.getElementById('fbAppId').value.trim();state.fbSyncKey=document.getElementById('fbSyncKey').value.trim();state.systemPrompt=document.getElementById('systemPromptInput').value.trim();state.model=document.getElementById('modelSelect').value;state.temperature=parseFloat(document.getElementById('temperatureInput').value);state.repetitionPenalty=parseFloat(document.getElementById('repetitionInput').value);state.ctxSize=parseInt(document.getElementById('ctxInput').value);state.recentCtx=parseInt(document.getElementById('recentCtxInput').value);state.synthFreq=parseInt(document.getElementById('synthInput').value);state.thinkLevel=(THINK_LEVELS[parseInt(document.getElementById('thinkInput').value)]||THINK_LEVELS[1]).key;const chat=getChat();if(chat)chat.model=state.model;saveLocal();closeSettings();showToast('Settings saved');if(state.fbApiKey&&(!hadFb||!db))initFirebase();else if(state.fbSyncKey&&db)listenRealtime();updateQuickModelSwitch();}
+function saveSettings(){const hadFb=!!state.fbApiKey;state.apiKey=document.getElementById('apiKeyInput').value.trim();state.groqKey=document.getElementById('groqKeyInput').value.trim();state.azureEndpoint=document.getElementById('azureEndpointInput').value.trim();state.azureKey=document.getElementById('azureKeyInput').value.trim();state.azureDeployments=document.getElementById('azureDeploymentsInput').value.trim();{const m=state.azureEndpoint.match(/\/openai\/deployments\/([^/?]+)/);if(m&&!linesOf(state.azureDeployments).includes(m[1]))state.azureDeployments=(state.azureDeployments?state.azureDeployments+'\n':'')+m[1];}state.featherlessKey=document.getElementById('featherlessKeyInput').value.trim();state.featherlessModels=document.getElementById('featherlessModelsInput').value.trim();state.featherlessMaxTokens=parseInt(document.getElementById('featherlessMaxInput').value)||4000;state.tinkerKey=document.getElementById('tinkerKeyInput').value.trim();state.tinkerModels=document.getElementById('tinkerModelsInput').value.trim();const pickedModel=document.getElementById('modelSelect').value;rebuildCustomModels();populateModelSelect();if(MODELS.some(m=>m.id===pickedModel))document.getElementById('modelSelect').value=pickedModel;state.fbApiKey=document.getElementById('fbApiKey').value.trim();state.fbProjectId=document.getElementById('fbProjectId').value.trim();state.fbAppId=document.getElementById('fbAppId').value.trim();state.fbSyncKey=document.getElementById('fbSyncKey').value.trim();state.systemPrompt=document.getElementById('systemPromptInput').value.trim();state.model=document.getElementById('modelSelect').value;state.temperature=parseFloat(document.getElementById('temperatureInput').value);state.repetitionPenalty=parseFloat(document.getElementById('repetitionInput').value);state.ctxSize=parseInt(document.getElementById('ctxInput').value);state.recentCtx=parseInt(document.getElementById('recentCtxInput').value);state.synthFreq=parseInt(document.getElementById('synthInput').value);state.thinkLevel=(THINK_LEVELS[parseInt(document.getElementById('thinkInput').value)]||THINK_LEVELS[1]).key;const chat=getChat();if(chat)chat.model=state.model;saveLocal();closeSettings();showToast('Settings saved');if(state.fbApiKey&&(!hadFb||!db))initFirebase();else if(state.fbSyncKey&&db)listenRealtime();updateQuickModelSwitch();}
 window.saveSettings=saveSettings;
 function populateModelSelect(){const g={};MODELS.forEach(m=>{if(!g[m.provider])g[m.provider]=[];g[m.provider].push(m);});document.getElementById('modelSelect').innerHTML=Object.entries(g).map(([p,ms])=>`<optgroup label="${p}">${ms.map(m=>`<option value="${m.id}" ${!m.hasFn?'style="color:#c7a853;"':''}>${m.name}${m.vision?' 👁':''}${!m.hasFn?' ⚠':''}</option>`).join('')}</optgroup>`).join('');}
 
@@ -2022,7 +2075,7 @@ window.toggleSidebar=toggleSidebar;
 // Settings stay in localStorage; chats/memories/projects live in IndexedDB,
 // which has no 5MB cap — room for tens of thousands of conversations.
 const DB_NAME='bloodink',DB_STORE='kv',LS_KEY='bloodink_v4',LS_SETTINGS='bloodink_v4_settings';
-const SETTING_KEYS=['apiKey','groqKey','fbApiKey','fbProjectId','fbAppId','fbSyncKey','systemPrompt','model','theme','maxMemories','temperature','repetitionPenalty','ctxSize','recentCtx','synthFreq','thinkLevel','activeProjectId','activeChatId','isFirstLaunch','profilePicture','bloodinkPicture','avatarsAt','azureEndpoint','azureKey','azureDeployments','featherlessKey','featherlessModels','featherlessMaxTokens'];
+const SETTING_KEYS=['apiKey','groqKey','fbApiKey','fbProjectId','fbAppId','fbSyncKey','systemPrompt','model','theme','maxMemories','temperature','repetitionPenalty','ctxSize','recentCtx','synthFreq','thinkLevel','activeProjectId','activeChatId','isFirstLaunch','profilePicture','bloodinkPicture','avatarsAt','azureEndpoint','azureKey','azureDeployments','featherlessKey','featherlessModels','featherlessMaxTokens','tinkerKey','tinkerModels'];
 let storageReady=false,saveTimer=null;
 
 function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(DB_STORE))r.result.createObjectStore(DB_STORE);};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
