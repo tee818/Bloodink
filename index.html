@@ -643,9 +643,10 @@ async function tinkerFetch(t,body,signal){
   try{r=await fetch(t.url,{method:'POST',headers:t.headers,body:JSON.stringify(b),signal});}
   catch(e){
     if(e.name==='AbortError')throw e;
-    throw new Error('Couldn\'t reach Tinker — check your key, or Tinker may not accept calls from a web page yet ('+e.message+')');
+    console.error('Tinker request failed:',e);
+    throw new Error('Tinker blocked the request from this page. Most likely Tinker doesn\'t accept calls straight from a web app like Bloodink (browser error: '+String(e.message||e).replace(/fetch|network|load failed|connection/gi,'request')+')');
   }
-  if(!r.ok)return r;
+  if(!r.ok){const raw=await r.text().catch(()=>'');let m='';try{const j=JSON.parse(raw);m=j.error?.message||j.detail||j.message||'';if(typeof m!=='string')m=JSON.stringify(m);}catch(_){m=raw.slice(0,300);}return tinkerRefusal('Tinker said ('+r.status+'): '+(m||'no details'));}
   const d=await r.json();
   const text=String(d.choices?.[0]?.text||'').trim();
   const sse='data: '+JSON.stringify({choices:[{delta:{content:text},finish_reason:d.choices?.[0]?.finish_reason||'stop'}]})+'\n\ndata: [DONE]\n\n';
