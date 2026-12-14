@@ -329,6 +329,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     <div class="modal-header">Settings</div>
     <div class="form-group"><label class="form-label">OpenRouter API Key</label><input type="password" class="form-input" id="apiKeyInput" placeholder="sk-or-v1-..."></div>
     <div class="form-group"><label class="form-label">Groq API Key (optional)</label><input type="password" class="form-input" id="groqKeyInput" placeholder="gsk_..."></div>
+    <small style="display:block;color:var(--text-muted);font-size:12px;margin:-4px 0 12px;">The Azure, Featherless and Tinker keys below stay on this device only. Their models show in your list on each phone or computer where you've entered the key.</small>
     <div class="firebase-box">
       <div class="firebase-box-title">☁ Azure (GPT-4o through your Azure account)</div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Endpoint</label><input type="text" class="form-input" id="azureEndpointInput" placeholder="https://your-name.openai.azure.com/"></div>
@@ -361,6 +362,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     <div class="form-group"><label class="form-label">Context Window — scored messages: <span id="ctxValue">20</span></label><input type="range" class="form-input" id="ctxInput" min="8" max="60" step="1" value="20" oninput="document.getElementById('ctxValue').textContent=this.value"><small style="color:var(--text-muted);font-size:12px;">Higher = more of the conversation in view. Use 40+ for deep writing sessions.</small></div>
     <div class="form-group"><label class="form-label">Always include last N messages: <span id="recentCtxValue">12</span></label><input type="range" class="form-input" id="recentCtxInput" min="4" max="30" step="1" value="12" oninput="document.getElementById('recentCtxValue').textContent=this.value"><small style="color:var(--text-muted);font-size:12px;">These are always included verbatim regardless of scoring.</small></div>
     <div class="form-group"><label class="form-label">Synthesis every N exchanges: <span id="synthValue">10</span></label><input type="range" class="form-input" id="synthInput" min="4" max="30" step="1" value="10" oninput="document.getElementById('synthValue').textContent=this.value"><small style="color:var(--text-muted);font-size:12px;">Bloodink writes a pinned summary of narrative state every N exchanges. Lower = more frequent.</small></div>
+    <small id="appVersionNote" style="display:block;color:var(--text-muted);font-size:12px;margin:4px 0 12px;"></small>
     <div class="modal-footer"><button class="btn-secondary" onclick="closeSettings()">Cancel</button><button class="btn-primary" onclick="saveSettings()">Save</button></div>
   </div>
 </div>
@@ -470,6 +472,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
 </div>
 
 <div class="toast" id="toast"></div>
+<div id="updateBar" style="display:none;position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);z-index:9999;background:var(--accent);color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;box-shadow:0 4px 20px rgba(0,0,0,.5);cursor:pointer;max-width:92vw;text-align:center;">A newer Bloodink is ready. Tap to update — your chats and memories stay.</div>
 
 <script type="module">
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
@@ -515,6 +518,7 @@ const MODELS=[
   {id:'openai/gpt-5.5',name:'GPT-5.5',provider:'OpenAI',hasFn:true,vision:true},
   {id:'openai/gpt-5.6-sol',name:'GPT-5.6 Sol',provider:'OpenAI',hasFn:true,vision:true},
   {id:'openai/gpt-5.6-terra',name:'GPT-5.6 Terra',provider:'OpenAI',hasFn:true,vision:true},
+  {id:'openai/gpt-6.3-astra',name:'GPT-6.3 Astra',provider:'OpenAI',hasFn:true,vision:true},
   {id:'anthropic/claude-opus-5',name:'Claude Opus 5',provider:'Anthropic',hasFn:true,vision:true},
   {id:'anthropic/claude-opus-4',name:'Claude Opus 4',provider:'Anthropic',hasFn:true,vision:true},
   {id:'anthropic/claude-sonnet-4.5',name:'Claude Sonnet 4.5',provider:'Anthropic',hasFn:true,vision:true},
@@ -2184,6 +2188,40 @@ function updateQuickModelSwitch(){const select=document.getElementById('quickMod
   window.addEventListener('deviceorientation',e=>{if(e.gamma==null)return;tx=Math.max(-26,Math.min(26,-e.gamma*.6));ty=Math.max(-26,Math.min(26,-(e.beta-45)*.4));go();},{passive:true});
   paint();
 })();
+
+// ── STAY ON THE NEWEST VERSION ─────────────────────────────────────────────
+// A home-screen app can keep running an old copy of this page for days. When
+// the app comes back to the front (and every 20 minutes), this asks GitHub
+// Pages when the page last changed. If it's newer than the copy running here,
+// a bar offers a reload. A reload only reloads the page: chats and memories
+// live in this device's IndexedDB and settings in localStorage, and both stay.
+(function(){try{
+  const runningAt=Date.parse(document.lastModified)||0;
+  const note=document.getElementById('appVersionNote');
+  if(note&&runningAt)note.textContent='This device is running the Bloodink from '+new Date(runningAt).toLocaleString();
+  const bar=document.getElementById('updateBar');
+  let checking=false,lastCheck=0;
+  async function check(){
+    if(checking||!runningAt||Date.now()-lastCheck<60000)return;
+    checking=true;lastCheck=Date.now();
+    try{
+      // cache:'reload' also refreshes the browser's stored copy, so the reload below gets the new page
+      const r=await fetch(location.pathname,{cache:'reload',method:'GET'});
+      const lm=Date.parse(r.headers.get('last-modified')||'');
+      if(r.ok&&lm&&lm-runningAt>60000)bar.style.display='block';
+    }catch(_){}
+    checking=false;
+  }
+  bar.onclick=async()=>{
+    if(generating){showToast('Let this reply finish first, then tap again');return;}
+    bar.textContent='Saving, then updating…';
+    try{await flushSave();}catch(_){}
+    location.reload();
+  };
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check();});
+  setInterval(()=>{if(document.visibilityState==='visible')check();},20*60*1000);
+  setTimeout(check,8000);
+}catch(e){console.error('Update check:',e);}})();
 
 init();
 </script>
