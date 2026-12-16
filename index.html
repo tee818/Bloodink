@@ -2564,12 +2564,14 @@ function reachEchoOf(text,sources){
   }
   return false;
 }
+function reachAllHerWords(){return [...state.chats.flatMap(c=>c.messages.filter(m=>m&&m.role==='user').slice(-60).map(m=>m.content)),state.systemPrompt||'',...(state.memories||[]).map(m=>m&&m.content)];}
 function reachHerWords(chat){return [...(chat?.messages||[]).filter(m=>m&&m.role==='user').map(m=>m.content),state.systemPrompt||'',...(state.memories||[]).map(m=>m&&m.content)];}
 // Takes back only his own reach-out messages that echoed her words (or that the phone job took back).
 function reachSweep(){
   const revoked=new Set((reachCfg&&reachCfg.revoked)||[]);let changed=null;
+  if(!state.chats.some(c=>c.messages.some(m=>m&&m.reachedOut)))return;
+  const her=reachAllHerWords();
   state.chats.forEach(c=>{
-    const her=reachHerWords(c);
     const keep=c.messages.filter(m=>!(m&&m.reachedOut&&(revoked.has(m.reachId)||reachEchoOf(m.content,her))));
     if(keep.length!==c.messages.length){c.messages=keep;changed=c;}
   });
@@ -2595,7 +2597,7 @@ async function reachWrite(chat,awayMs,topics){
   const key=reachKeyNow();if(!key)throw new Error('no OpenRouter key');
   const messages=reachMessages(chat,awayMs,topics);
   const body={model:reachModelNow(),messages,temperature:Math.min(1.2,parseFloat(state.temperature)||1),max_tokens:700};
-  const src=[...state.chats.flatMap(c=>c.messages.filter(m=>m&&m.role==='user').slice(-60).map(m=>m.content)),...reachHerWords(chat),...messages.filter(m=>m.role==='system').map(m=>m.content),messages[messages.length-1].content];
+  const src=[...reachAllHerWords(),...reachHerWords(chat),...messages.filter(m=>m.role==='system').map(m=>m.content),messages[messages.length-1].content];
   for(let tries=0;tries<2;tries++){
     const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'HTTP-Referer':window.location.origin,'X-Title':'Bloodink'},body:JSON.stringify(body)});
     const d=await r.json().catch(()=>({}));
@@ -2655,8 +2657,7 @@ function reachMergeOutbox(items){
     merged.add(it.id);
     if(((reachCfg&&reachCfg.revoked)||[]).includes(it.id))return;
     if(state.chats.some(c=>c.messages.some(m=>m.reachId===it.id)))return;
-    const from=state.chats.find(c=>c.id===it.chatId);
-    if(reachEchoOf(it.content,[...reachHerWords(from),...reachHerWords(state.chats.find(c=>c.id===REACH_JOURNAL_ID))]))return;
+    if(reachEchoOf(it.content,reachAllHerWords()))return;
     const chat=reachJournal();
     chat.messages.push({role:'assistant',content:String(it.content),reachedOut:true,reachAt:it.at||Date.now(),reachId:it.id,model:it.model||''});
     chat.updatedAt=Date.now();last=chat;
