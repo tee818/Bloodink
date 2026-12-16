@@ -407,6 +407,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Quiet hours (he won't buzz your phone)</label><div style="display:flex;gap:8px;align-items:center;"><input type="time" class="form-input" id="reachQuietFromInput" style="flex:1;"><span style="color:var(--text-muted);">to</span><input type="time" class="form-input" id="reachQuietToInput" style="flex:1;"></div></div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">What he can bring up (each time he picks from what's ticked)</label><div id="reachTopicsList"></div>
         <div style="display:flex;gap:8px;margin-top:8px;"><input type="text" class="form-input" id="reachTopicAddInput" placeholder="Add your own…" style="flex:1;" onkeydown="if(event.key==='Enter'){event.preventDefault();reachAddTopic();}"><button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;white-space:nowrap;" onclick="reachAddTopic()">＋ Add</button></div></div>
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Who he is in these messages (optional)</label><textarea class="form-input" id="reachPersonaInput" rows="5" style="resize:vertical;" placeholder="Paste a character sheet here, like Sephy's, and he'll write these as that character: first person, fully in character. Leave blank and he writes as Bloodink."></textarea><small style="color:var(--text-muted);font-size:12px;">Used only for the messages he sends first and the journal. Your other chats keep your usual system prompt.</small></div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Model he writes these with (OpenRouter)</label><input type="text" class="form-input" id="reachModelInput" placeholder="deepseek/deepseek-v3.2"><small style="color:var(--text-muted);font-size:12px;">DeepSeek V3.2 costs about a quarter of a cent per message. Your chats keep their own model.</small></div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">OpenRouter key just for these (optional)</label><input type="password" class="form-input" id="reachKeyInput" placeholder="Leave blank to use your main OpenRouter key"><small style="color:var(--text-muted);font-size:12px;">A separate key with a small credit limit keeps his messages from ever spending much. Stays on this device.</small></div>
       <div style="border-top:1px solid var(--border);margin:14px 0 10px;padding-top:12px;font-size:14px;font-weight:600;">📱 Buzz my phone while Bloodink is closed</div>
@@ -2443,9 +2444,9 @@ const REACH_DEFAULT_TOPICS=[
   {t:'Encouragement',on:1},{t:'Confidence building',on:1},{t:'Manifestation',on:1},
   {t:'Missing you',on:0},{t:'How your day is going',on:0},{t:'Picking up where we left off',on:0}];
 const REACH_FREQ={rarely:{chance:0.25,gapH:30},sometimes:{chance:0.5,gapH:10},often:{chance:0.8,gapH:4}};
-const REACH_DEFAULTS={reachOn:true,reachFreq:'sometimes',reachCap:2,reachAway:3,reachQuietFrom:'23:00',reachQuietTo:'09:00',reachShowWords:false,reachModel:'',reachKey:'',reachAt:0,reachHiddenAt:0,reachLastAt:0,reachMerged:[],reachLocalLog:[],reachDeviceId:''};
+const REACH_DEFAULTS={reachOn:true,reachFreq:'sometimes',reachCap:2,reachAway:3,reachQuietFrom:'23:00',reachQuietTo:'09:00',reachShowWords:false,reachModel:'',reachPersona:'',reachKey:'',reachAt:0,reachHiddenAt:0,reachLastAt:0,reachMerged:[],reachLocalLog:[],reachDeviceId:''};
 Object.entries(REACH_DEFAULTS).forEach(([k,v])=>{if(!(k in state))state[k]=Array.isArray(v)?[]:v;});
-['reachOn','reachFreq','reachCap','reachAway','reachQuietFrom','reachQuietTo','reachShowWords','reachModel','reachKey','reachTopics','reachAt','reachHiddenAt','reachLastAt','reachMerged','reachLocalLog','reachDeviceId'].forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
+['reachOn','reachFreq','reachCap','reachAway','reachQuietFrom','reachQuietTo','reachShowWords','reachModel','reachPersona','reachKey','reachTopics','reachAt','reachHiddenAt','reachLastAt','reachMerged','reachLocalLog','reachDeviceId'].forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
 
 let reachDraft=[],reachBusy=false,reachCfg=null,reachOutboxUnsub=null,reachCfgUnsub=null,reachOutboxItems=[];
 const reachTopicsNow=()=>Array.isArray(state.reachTopics)&&state.reachTopics.length?state.reachTopics:REACH_DEFAULT_TOPICS.map(x=>({...x}));
@@ -2475,6 +2476,7 @@ function fillReachSettings(){
     document.getElementById('reachQuietToInput').value=state.reachQuietTo||'09:00';
     document.getElementById('reachShowWordsInput').checked=!!state.reachShowWords;
     document.getElementById('reachModelInput').value=state.reachModel||'';
+    document.getElementById('reachPersonaInput').value=state.reachPersona||'';
     document.getElementById('reachKeyInput').value=state.reachKey||'';
     document.getElementById('reachCodeOut').style.display='none';
     renderReachTopics();reachShowPushStatus();
@@ -2491,13 +2493,14 @@ function readReachSettings(){
     state.reachQuietTo=document.getElementById('reachQuietToInput').value||'09:00';
     state.reachShowWords=document.getElementById('reachShowWordsInput').checked;
     state.reachModel=document.getElementById('reachModelInput').value.trim();
+    state.reachPersona=document.getElementById('reachPersonaInput').value.trim().slice(0,12000);
     state.reachKey=document.getElementById('reachKeyInput').value.trim();
     state.reachTopics=reachDraft.map(x=>({t:x.t,on:x.on?1:0}));
     if(JSON.stringify(reachShared())!==before)state.reachAt=Date.now();
   }catch(e){console.error('reach settings:',e);}
 }
 // The settings both devices share (through the reach document in Firebase)
-function reachShared(){return{on:!!state.reachOn,freq:state.reachFreq||'sometimes',cap:parseInt(state.reachCap)||2,away:parseFloat(state.reachAway)||3,quietFrom:state.reachQuietFrom||'23:00',quietTo:state.reachQuietTo||'09:00',showWords:!!state.reachShowWords,model:String(state.reachModel||''),topics:reachTopicsNow().map(x=>({t:x.t,on:x.on?1:0}))};}
+function reachShared(){return{on:!!state.reachOn,freq:state.reachFreq||'sometimes',cap:parseInt(state.reachCap)||2,away:parseFloat(state.reachAway)||3,quietFrom:state.reachQuietFrom||'23:00',quietTo:state.reachQuietTo||'09:00',showWords:!!state.reachShowWords,model:String(state.reachModel||''),persona:String(state.reachPersona||''),topics:reachTopicsNow().map(x=>({t:x.t,on:x.on?1:0}))};}
 function reachAdopt(cfg){
   if(!cfg||!cfg.settingsAt||cfg.settingsAt<=(state.reachAt||0))return;
   const s=cfg.settings||{};
@@ -2509,6 +2512,7 @@ function reachAdopt(cfg){
   if(s.quietTo)state.reachQuietTo=s.quietTo;
   if('showWords' in s)state.reachShowWords=!!s.showWords;
   if('model' in s)state.reachModel=s.model||'';
+  if('persona' in s)state.reachPersona=s.persona||'';
   if(Array.isArray(s.topics))state.reachTopics=s.topics.map(x=>({t:String(x.t||''),on:x.on?1:0})).filter(x=>x.t);
   state.reachAt=cfg.settingsAt;writeSettings();
 }
@@ -2580,13 +2584,15 @@ function reachSweep(){
 function reachNote(awayMs,topics){
   const pick=topics.slice().sort(()=>Math.random()-0.5).slice(0,topics.length>1&&Math.random()<0.4?2:1);
   const now=new Date().toLocaleString([], {weekday:'long',hour:'numeric',minute:'2-digit'});
-  return `[This note is from the Bloodink app, not from Lexi. She has not written anything. Never quote this note, repeat her earlier messages, or answer this as if she wrote it.]\nLexi hasn't written to you for ${reachGap(awayMs)}. It's ${now} where she is. You're reaching out to her first, on your own, because you want to: she hasn't said anything yet. Let this message come from ${pick.join(' and ').toLowerCase()}. Write it the way you'd reach for her unprompted, one message in your own voice. This goes into your shared journal with her, a conversation of its own apart from her stories, so don't continue a story scene here; if earlier journal entries are above, you can pick up from them. Keep it a message she could read in a breath or two. Don't make her explain where she's been.`;
+  return `[This note is from the Bloodink app, not from her. She has not written anything. Never quote this note, repeat her earlier messages, or answer this as if she wrote it.]\nShe hasn't written to you for ${reachGap(awayMs)}. It's ${now} where she is. You're reaching out to her first, on your own, because you want to: she hasn't said anything yet. Let this message come from ${pick.join(' and ').toLowerCase()}. Write it the way you'd reach for her unprompted, one message in your own voice. This goes into your shared journal with her, a conversation of its own apart from her stories, so don't continue a story scene here; if earlier journal entries are above, you can pick up from them. Keep it a message she could read in a breath or two. Don't make her explain where she's been.`;
 }
+function reachPersonaPrompt(persona){return `${persona}\n\n---\nYou are this character. Write in first person, fully in character, in his own voice, the way he would reach for her. Never step out of character, never mention being an AI, an app, or Bloodink, and never describe yourself from the outside.`;}
 function reachMessages(chat,awayMs,topics){
   const hist=chat.messages.filter(m=>!m.failed&&String(m.content||'').trim());
   const lastUser=[...hist].reverse().find(m=>m.role==='user')||{content:''};
-  const mems=getMemories(lastUser.content||'');
-  const msgs=[{role:'system',content:state.systemPrompt}];
+  const persona=String(state.reachPersona||'').trim();
+  const mems=getMemories(((lastUser.content||'')+' '+persona.slice(0,4000)).trim());
+  const msgs=[{role:'system',content:persona?reachPersonaPrompt(persona):state.systemPrompt}];
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
   hist.filter(m=>m.isSynthesis).slice(-1).concat(hist.filter(m=>!m.isSynthesis).slice(-16))
     .forEach(m=>msgs.push({role:m.role==='user'?'user':'assistant',content:String(m.content||'').slice(0,2500)}));
