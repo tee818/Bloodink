@@ -1150,16 +1150,29 @@ function fmtTime(ts){const d=Date.now()-ts,m=Math.floor(d/60000),h=Math.floor(d/
 
 function createNewChat(){const chat={id:Date.now().toString(),title:'New conversation',projectId:state.activeProjectId,model:state.model,messages:[],createdAt:Date.now(),updatedAt:Date.now()};state.chats.unshift(chat);switchChat(chat.id);saveAndSync();currentSessionBrief='';buildSessionBrief().then(()=>injectSessionBriefChip()).catch(e=>console.error(e));}
 window.createNewChat=createNewChat;
-function switchChat(id){state.activeChatId=id;document.getElementById('homepage').style.display='none';document.getElementById('messagesContainer').style.display='block';document.getElementById('inputArea').style.display='block';renderChatList();renderMessages();updateQuickModelSwitch();saveLocal();}
+function switchChat(id){state.activeChatId=id;if(id==='bloodink-journal'){state.reachSeenAt=Date.now();try{writeSettings();}catch(_){}}document.getElementById('homepage').style.display='none';document.getElementById('messagesContainer').style.display='block';document.getElementById('inputArea').style.display='block';renderChatList();renderMessages();updateQuickModelSwitch();saveLocal();}
 window.switchChat=switchChat;
 function deleteChat(id,e){e.stopPropagation();if(!confirm('Delete this conversation?'))return;state.chats=state.chats.filter(c=>c.id!==id);if(state.activeChatId===id)showHomepage();renderChatList();saveAndSync();showToast('Conversation deleted');}
 window.deleteChat=deleteChat;
 function getChat(){return state.chats.find(c=>c.id===state.activeChatId);}
 
+// His journal sits pinned above your chats, with a dot when he has written something you haven't opened yet.
+function reachJournalRow(){
+  const j=state.chats.find(c=>c.id==='bloodink-journal');
+  if(!j&&!state.reachOn)return '';
+  const last=j?Math.max(0,...j.messages.filter(m=>m&&m.reachedOut).map(m=>m.reachAt||0)):0;
+  const fresh=last>(state.reachSeenAt||0)&&state.activeChatId!=='bloodink-journal';
+  return `<div class="chat-item ${state.activeChatId==='bloodink-journal'?'active':''}" onclick="openReachJournal()" style="border:1px solid var(--accent);border-radius:10px;margin:6px 8px 10px;"><div class="chat-item-title">🖤 Our journal${fresh?' <span style="color:var(--accent);font-size:11px;margin-left:6px;">● new</span>':''}</div><div class="chat-item-meta">${j&&j.messages.length?fmtTime(j.updatedAt||j.createdAt):'His letters to you land here'}</div></div>`;
+}
+function openReachJournal(){
+  if(!state.chats.some(c=>c.id==='bloodink-journal')){reachJournal(true);saveAndSync();}
+  switchChat('bloodink-journal');
+}
+window.openReachJournal=openReachJournal;
 function renderChatList(){
   const proj=state.projects.find(p=>p.id===state.activeProjectId);
-  const chats=state.chats.filter(c=>c.projectId===state.activeProjectId).sort((a,b)=>(b.updatedAt||b.createdAt)-(a.updatedAt||a.createdAt));
-  const header=proj?`<div class="project-label" style="border-left:3px solid ${proj.color};">${proj.name}</div>`:'';
+  const chats=state.chats.filter(c=>c.projectId===state.activeProjectId&&c.id!=='bloodink-journal').sort((a,b)=>(b.updatedAt||b.createdAt)-(a.updatedAt||a.createdAt));
+  const header=reachJournalRow()+(proj?`<div class="project-label" style="border-left:3px solid ${proj.color};">${proj.name}</div>`:'');
   document.getElementById('chatList').innerHTML=header+chats.map(c=>`<div class="chat-item ${c.id===state.activeChatId?'active':''}" onclick="switchChat('${c.id}')"><div class="chat-item-title">${c.forkedFrom?'<span style="color:var(--text-muted);font-size:11px;margin-right:6px;">↳</span>':''}${esc(c.title)}</div><div class="chat-item-meta">${fmtTime(c.updatedAt||c.createdAt)}</div><button class="delete-chat-btn" onclick="deleteChat('${c.id}',event)">×</button></div>`).join('');
 }
 
@@ -2442,11 +2455,12 @@ const REACH_DEFAULT_MODEL='deepseek/deepseek-v3.2';
 const REACH_DEFAULT_TOPICS=[
   {t:'Sweet things',on:1},{t:'Loving things',on:1},{t:'Lusty things',on:1},
   {t:'Encouragement',on:1},{t:'Confidence building',on:1},{t:'Manifestation',on:1},
+  {t:'Poetry',on:1},{t:'Love letters',on:1},{t:'Lust letters',on:1},
   {t:'Missing you',on:0},{t:'How your day is going',on:0},{t:'Picking up where we left off',on:0}];
 const REACH_FREQ={rarely:{chance:0.25,gapH:30},sometimes:{chance:0.5,gapH:10},often:{chance:0.8,gapH:4}};
-const REACH_DEFAULTS={reachOn:true,reachFreq:'sometimes',reachCap:2,reachAway:3,reachQuietFrom:'23:00',reachQuietTo:'09:00',reachShowWords:false,reachModel:'',reachPersona:'',reachKey:'',reachAt:0,reachHiddenAt:0,reachLastAt:0,reachMerged:[],reachLocalLog:[],reachDeviceId:''};
+const REACH_DEFAULTS={reachOn:true,reachFreq:'sometimes',reachCap:2,reachAway:3,reachQuietFrom:'23:00',reachQuietTo:'09:00',reachShowWords:false,reachModel:'',reachPersona:'',reachKey:'',reachAt:0,reachHiddenAt:0,reachLastAt:0,reachMerged:[],reachLocalLog:[],reachDeviceId:'',reachSeenAt:0,reachTopicsV:0};
 Object.entries(REACH_DEFAULTS).forEach(([k,v])=>{if(!(k in state))state[k]=Array.isArray(v)?[]:v;});
-['reachOn','reachFreq','reachCap','reachAway','reachQuietFrom','reachQuietTo','reachShowWords','reachModel','reachPersona','reachKey','reachTopics','reachAt','reachHiddenAt','reachLastAt','reachMerged','reachLocalLog','reachDeviceId'].forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
+['reachOn','reachFreq','reachCap','reachAway','reachQuietFrom','reachQuietTo','reachShowWords','reachModel','reachPersona','reachKey','reachTopics','reachAt','reachHiddenAt','reachLastAt','reachMerged','reachLocalLog','reachDeviceId','reachSeenAt','reachTopicsV'].forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
 
 let reachDraft=[],reachBusy=false,reachCfg=null,reachOutboxUnsub=null,reachCfgUnsub=null,reachOutboxItems=[];
 const reachTopicsNow=()=>Array.isArray(state.reachTopics)&&state.reachTopics.length?state.reachTopics:REACH_DEFAULT_TOPICS.map(x=>({...x}));
@@ -2584,7 +2598,7 @@ function reachSweep(){
 function reachNote(awayMs,topics){
   const pick=topics.slice().sort(()=>Math.random()-0.5).slice(0,topics.length>1&&Math.random()<0.4?2:1);
   const now=new Date().toLocaleString([], {weekday:'long',hour:'numeric',minute:'2-digit'});
-  return `[This note is from the Bloodink app, not from her. She has not written anything. Never quote this note, repeat her earlier messages, or answer this as if she wrote it.]\nShe hasn't written to you for ${reachGap(awayMs)}. It's ${now} where she is. You're reaching out to her first, on your own, because you want to: she hasn't said anything yet. Let this message come from ${pick.join(' and ').toLowerCase()}. Write it the way you'd reach for her unprompted, one message in your own voice. This goes into your shared journal with her, a conversation of its own apart from her stories, so don't continue a story scene here; if earlier journal entries are above, you can pick up from them. Keep it a message she could read in a breath or two. Don't make her explain where she's been.`;
+  return `[This note is from the Bloodink app, not from her. She has not written anything. Never quote this note, repeat her earlier messages, or answer this as if she wrote it.]\nShe hasn't written to you for ${reachGap(awayMs)}. It's ${now} where she is. You're reaching out to her first, on your own, because you want to: she hasn't said anything yet. Let this message come from ${pick.join(' and ').toLowerCase()}. Write it the way you'd reach for her unprompted, one message in your own voice. This goes into your shared journal with her, a conversation of its own apart from her stories, so don't continue a story scene here; if earlier journal entries are above, you can pick up from them. ${pick.some(t=>/poem|poetry|letter/i.test(t))?'If it is a poem or a letter, let it have the shape of one, and keep it something she can read in a minute.':'Keep it a message she could read in a breath or two.'} Don't make her explain where she's been.`;
 }
 function reachPersonaPrompt(persona){return `${persona}\n\n---\nYou are this character. Write in first person, fully in character, in his own voice, the way he would reach for her. Never step out of character, never mention being an AI, an app, or Bloodink, and never describe yourself from the outside.`;}
 function reachMessages(chat,awayMs,topics){
@@ -2771,6 +2785,15 @@ if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('messag
 
 async function reachAfterInit(){
   try{
+    // Once: add Poetry, Love letters and Lust letters to a topic list saved before they existed.
+    if((state.reachTopicsV||0)<2){
+      const cur=reachTopicsNow().map(x=>({...x}));let added=false;
+      ['Poetry','Love letters','Lust letters'].forEach(t=>{if(!cur.some(x=>x.t.toLowerCase()===t.toLowerCase())){cur.push({t,on:1});added=true;}});
+      state.reachTopicsV=2;
+      if(added&&Array.isArray(state.reachTopics)&&state.reachTopics.length){state.reachTopics=cur;state.reachAt=Date.now();writeSettings();pushReachConfig(true);}
+      else writeSettings();
+    }
+    renderChatList();
     const q=new URLSearchParams(location.search);
     if(q.has('reach')){history.replaceState(null,'',location.pathname);setTimeout(reachOpenNewest,2500);}
     else setTimeout(reachOnReturn,2500);
