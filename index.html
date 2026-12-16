@@ -349,6 +349,29 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     </div>
     <div class="firebase-box">
       <div class="firebase-box-title">🔊 Bloodink's voice (reads replies aloud)</div>
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Which voice engine</label><select class="form-input" id="voiceEngineInput" onchange="showVoiceEngine()">
+        <option value="kokoro">Bloodink's own free voice (no key, no account)</option>
+        <option value="azure">Azure voices (free monthly allowance, needs a key)</option>
+        <option value="device">This device's built-in voices</option>
+      </select></div>
+      <div id="voiceKokoroBox">
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">His voice</label><div style="display:flex;gap:8px;align-items:center;"><select class="form-input" id="kokoroVoiceInput" style="flex:1;" onchange="hearKokoroVoice()">
+        <option value="am_michael">Michael (warm, American)</option>
+        <option value="am_fenrir">Fenrir (deeper, American)</option>
+        <option value="am_puck">Puck (lighter, American)</option>
+        <option value="bm_george">George (British)</option>
+        <option value="bm_fable">Fable (soft, British)</option>
+        <option value="bm_lewis">Lewis (low, British)</option>
+        <option value="am_onyx">Onyx (American)</option>
+        <option value="am_echo">Echo (American)</option>
+        <option value="am_eric">Eric (American)</option>
+        <option value="am_liam">Liam (American)</option>
+        <option value="bm_daniel">Daniel (British)</option>
+      </select><button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;white-space:nowrap;" onclick="hearKokoroVoice()">▶ Hear</button></div></div>
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">How fast he speaks: <span id="kokoroSpeedValue">0.95</span></label><input type="range" class="form-input" id="kokoroSpeedInput" min="0.7" max="1.2" step="0.05" value="0.95" oninput="document.getElementById('kokoroSpeedValue').textContent=parseFloat(this.value).toFixed(2)"></div>
+      <small id="kokoroStatus" style="display:block;color:var(--text-muted);font-size:12px;margin:-4px 0 12px;">Runs right inside Bloodink, free forever. The first time on each device it downloads his voice once (about 90 MB, best on Wi-Fi), then it's saved.</small>
+      </div>
+      <div id="voiceAzureBox">
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Azure Speech key</label><input type="password" class="form-input" id="voiceKeyInput" placeholder="KEY 1 from your Azure Speech resource"></div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Region (the Location of that Speech resource)</label><input type="text" class="form-input" id="voiceRegionInput" placeholder="eastus"></div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Voice</label><select class="form-input" id="voiceNameInput">
@@ -359,7 +382,10 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
         <option value="en-US-DavisNeural">Davis</option>
       </select></div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Or type any Azure voice name (overrides the list)</label><input type="text" class="form-input" id="voiceCustomInput" placeholder="en-US-Andrew:DragonHDLatestNeural"></div>
-      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Voice on this device when no Azure key is saved</label><div style="display:flex;gap:8px;align-items:center;"><select class="form-input" id="deviceVoiceInput" style="flex:1;" onchange="hearDeviceVoice()"><option value="">Pick automatically</option></select><button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;white-space:nowrap;" onclick="hearDeviceVoice()">▶ Hear</button></div><small style="display:block;color:var(--text-muted);font-size:12px;margin-top:4px;">Free, no key needed. Pick one and it plays a line so you can hear him.</small></div>
+      </div>
+      <div id="voiceDeviceBox">
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Voice on this device</label><div style="display:flex;gap:8px;align-items:center;"><select class="form-input" id="deviceVoiceInput" style="flex:1;" onchange="hearDeviceVoice()"><option value="">Pick automatically</option></select><button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;white-space:nowrap;" onclick="hearDeviceVoice()">▶ Hear</button></div><small style="display:block;color:var(--text-muted);font-size:12px;margin-top:4px;">Free, no key needed. Pick one and it plays a line so you can hear him.</small></div>
+      </div>
       <div class="form-group" style="margin-bottom:12px;"><label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;"><input type="checkbox" id="voiceAutoInput"> Read each new reply aloud as soon as it finishes</label></div>
       <button class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 14px;margin-bottom:6px;" onclick="testVoice()">▶ Hear a test line</button>
       <small style="display:block;color:var(--text-muted);font-size:12px;">Every reply also gets a Listen button. The key stays on this device only, like Azure, Featherless and Tinker.</small>
@@ -804,7 +830,7 @@ window.updateThinkNote=updateThinkNote;
 
 const MEM_TOOL={type:"function",function:{name:"create_memory",description:"Create a persistent memory about Lexi.",parameters:{type:"object",properties:{name:{type:"string"},content:{type:"string"},keywords:{type:"array",items:{type:"string"}},priority:{type:"string",enum:["high","medium","low"]},pinned:{type:"boolean"}},required:["name","content","keywords"]}}};
 
-let state={apiKey:'',groqKey:'',fbApiKey:'',fbProjectId:'',fbAppId:'',fbSyncKey:'',systemPrompt:DEFAULT_SYSTEM_PROMPT,model:'openai/gpt-4o-2024-11-20',theme:'dark',maxMemories:3,temperature:1.0,repetitionPenalty:1.0,ctxSize:20,recentCtx:12,synthFreq:10,thinkLevel:'default',projects:DEFAULT_PROJECTS,activeProjectId:'general',chats:[],memories:[],activeChatId:null,isFirstLaunch:true,profilePicture:null,bloodinkPicture:null,voiceKey:'',voiceRegion:'eastus',voiceName:'en-US-Jimmie:DragonHDFlashLatestNeural',voiceCustom:'',voiceAuto:false,deviceVoice:''};
+let state={apiKey:'',groqKey:'',fbApiKey:'',fbProjectId:'',fbAppId:'',fbSyncKey:'',systemPrompt:DEFAULT_SYSTEM_PROMPT,model:'openai/gpt-4o-2024-11-20',theme:'dark',maxMemories:3,temperature:1.0,repetitionPenalty:1.0,ctxSize:20,recentCtx:12,synthFreq:10,thinkLevel:'default',projects:DEFAULT_PROJECTS,activeProjectId:'general',chats:[],memories:[],activeChatId:null,isFirstLaunch:true,profilePicture:null,bloodinkPicture:null,voiceKey:'',voiceRegion:'eastus',voiceName:'en-US-Jimmie:DragonHDFlashLatestNeural',voiceCustom:'',voiceAuto:false,deviceVoice:'',voiceEngine:'',kokoroVoice:'am_michael',kokoroSpeed:0.95};
 
 let db=null,unsub=null,syncing=false,recog=null,recorder=null,chunks=[],isRecording=false;
 
@@ -1846,9 +1872,40 @@ function getVoiceAudio(){if(!voiceAudio){voiceAudio=new Audio();voiceAudio.prelo
 function unlockVoiceAudio(){if(voiceAudioUnlocked)return;voiceAudioUnlocked=true;try{const a=getVoiceAudio();a.src=SILENT_WAV;const p=a.play();if(p&&p.catch)p.catch(()=>{voiceAudioUnlocked=false;});}catch(e){voiceAudioUnlocked=false;}try{if('speechSynthesis'in window){const u=new SpeechSynthesisUtterance('');u.volume=0;speechSynthesis.speak(u);}}catch(e){}}
 document.addEventListener('pointerdown',unlockVoiceAudio,{capture:true});
 function voiceNameNow(c){c=c||state;return (c.voiceCustom||'').trim()||c.voiceName||'en-US-Jimmie:DragonHDFlashLatestNeural';}
-function voiceFormValues(){return{voiceKey:document.getElementById('voiceKeyInput').value.trim(),voiceRegion:(document.getElementById('voiceRegionInput').value.trim()||'eastus').toLowerCase().replace(/\s+/g,''),voiceName:document.getElementById('voiceNameInput').value,voiceCustom:document.getElementById('voiceCustomInput').value.trim(),voiceAuto:document.getElementById('voiceAutoInput').checked,deviceVoice:document.getElementById('deviceVoiceInput').value};}
+function voiceFormValues(){return{voiceKey:document.getElementById('voiceKeyInput').value.trim(),voiceRegion:(document.getElementById('voiceRegionInput').value.trim()||'eastus').toLowerCase().replace(/\s+/g,''),voiceName:document.getElementById('voiceNameInput').value,voiceCustom:document.getElementById('voiceCustomInput').value.trim(),voiceAuto:document.getElementById('voiceAutoInput').checked,deviceVoice:document.getElementById('deviceVoiceInput').value,voiceEngine:document.getElementById('voiceEngineInput').value,kokoroVoice:document.getElementById('kokoroVoiceInput').value,kokoroSpeed:parseFloat(document.getElementById('kokoroSpeedInput').value)||0.95};}
 function readVoiceSettings(){Object.assign(state,voiceFormValues());}
 window.readVoiceSettings=readVoiceSettings;
+function voiceEngineNow(c){c=c||state;return c.voiceEngine||(c.voiceKey?'azure':'device');}
+function showVoiceEngine(){const e=document.getElementById('voiceEngineInput').value;document.getElementById('voiceKokoroBox').style.display=e==='kokoro'?'':'none';document.getElementById('voiceAzureBox').style.display=e==='azure'?'':'none';document.getElementById('voiceDeviceBox').style.display=e==='device'?'':'none';}
+window.showVoiceEngine=showVoiceEngine;
+// Bloodink's own free voice: the open Kokoro model runs inside the page (in a background worker so the
+// app never freezes). Downloaded once per device, then the browser keeps it. No key, no account, no cost.
+const KOKORO_LIB='https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js';
+const KOKORO_MODEL='onnx-community/Kokoro-82M-v1.0-ONNX';
+let kokoroWorker=null,kokoroSeq=0,kokoroWaiting=new Map(),kokoroReady=false,kokoroFiles={},kokoroLastPct=-1;
+function kokoroWorkerCode(){return `
+let tts=null,loading=null,epoch=0,chain=Promise.resolve();
+async function load(){if(tts)return tts;if(!loading){loading=(async()=>{const {KokoroTTS}=await import(${JSON.stringify(KOKORO_LIB)});return await KokoroTTS.from_pretrained(${JSON.stringify(KOKORO_MODEL)},{dtype:'q8',device:'wasm',progress_callback:p=>{if(p&&p.status==='progress')postMessage({type:'progress',file:p.file,loaded:p.loaded,total:p.total});}});})();loading.catch(()=>{loading=null;});}tts=await loading;return tts;}
+onmessage=e=>{const d=e.data;if(d.type==='cancel'){epoch++;return;}const my=epoch;chain=chain.then(async()=>{try{const t=await load();if(d.text==null){postMessage({id:d.id,type:'ready'});return;}if(my!==epoch){postMessage({id:d.id,type:'skipped'});return;}const a=await t.generate(d.text,{voice:d.voice,speed:d.speed});const pcm=a.audio;postMessage({id:d.id,type:'audio',audio:pcm,sr:a.sampling_rate},[pcm.buffer]);}catch(err){postMessage({id:d.id,type:'error',message:String((err&&err.message)||err)});}});};`;}
+function kokoroStatus(t){const el=document.getElementById('kokoroStatus');if(el&&t)el.textContent=t;}
+function getKokoroWorker(){
+  if(kokoroWorker)return kokoroWorker;
+  if(!('Worker'in window))throw new Error('this browser can\'t run Bloodink\'s own voice');
+  const url=URL.createObjectURL(new Blob([kokoroWorkerCode()],{type:'text/javascript'}));
+  kokoroWorker=new Worker(url,{type:'module'});
+  kokoroWorker.onmessage=e=>{const d=e.data;
+    if(d.type==='progress'){if(d.file&&d.total){kokoroFiles[d.file]={l:d.loaded||0,t:d.total};let l=0,t=0;for(const k in kokoroFiles){l+=kokoroFiles[k].l;t+=kokoroFiles[k].t;}const pct=Math.floor(l/t*100);if(pct!==kokoroLastPct&&t>5e6){kokoroLastPct=pct;const msg=`Getting his voice ready: ${pct}% of ${Math.round(t/1e6)} MB (only the first time on this device)`;kokoroStatus(msg);showToast(msg,6000);}}return;}
+    const w=kokoroWaiting.get(d.id);if(!w)return;kokoroWaiting.delete(d.id);
+    if(d.type==='error'){const msg=kokoroReady?d.message:'his voice couldn\'t load ('+d.message+'). Check the connection and try again';if(!kokoroReady){kokoroWorker=null;try{e.target.terminate();}catch(x){}kokoroWaiting.forEach(o=>o.rej(new Error(msg)));kokoroWaiting.clear();kokoroStatus('His voice didn\'t finish loading. Tap Hear to try again.');}w.rej(new Error(msg));return;}
+    if(!kokoroReady){kokoroReady=true;kokoroStatus('His voice is saved on this device. Free forever, no key needed.');}
+    if(d.type==='audio')w.res(pcmToWav(d.audio,d.sr));else w.res(null);};
+  kokoroWorker.onerror=e=>{const msg=(e&&e.message)||'his voice couldn\'t load in this browser';kokoroWorker=null;kokoroWaiting.forEach(o=>o.rej(new Error(msg)));kokoroWaiting.clear();};
+  return kokoroWorker;
+}
+function kokoroSpeak(text,c){return new Promise((res,rej)=>{const w=getKokoroWorker();const id=++kokoroSeq;kokoroWaiting.set(id,{res,rej});if(!kokoroReady)kokoroStatus('Getting his voice ready…');w.postMessage({id,text,voice:c.kokoroVoice||'am_michael',speed:parseFloat(c.kokoroSpeed)||0.95});});}
+function kokoroCancel(){if(kokoroWorker){try{kokoroWorker.postMessage({type:'cancel'});}catch(e){}}}
+// 16-bit WAV from the model's raw samples, so the normal audio player can play it.
+function pcmToWav(f32,sr){const n=f32.length,b=new ArrayBuffer(44+n*2),v=new DataView(b);const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);for(let i=0;i<n;i++){const x=Math.max(-1,Math.min(1,f32[i]));v.setInt16(44+i*2,x<0?x*0x8000:x*0x7fff,true);}return new Blob([b],{type:'audio/wav'});}
 function fillDeviceVoices(){const sel=document.getElementById('deviceVoiceInput');if(!sel||!('speechSynthesis'in window))return;const draw=()=>{const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));sel.innerHTML='<option value="">Pick automatically</option>'+vs.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`).join('');sel.value=state.deviceVoice||'';};draw();speechSynthesis.onvoiceschanged=draw;}
 // Turn a reply into plain speakable text: no markdown symbols, links read as their words.
 function speakableText(t){return String(t||'').replace(/```[\s\S]*?```/g,' ').replace(/`([^`]*)`/g,'$1').replace(/!\[[^\]]*\]\([^)]*\)/g,' ').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/<[^>]+>/g,' ').replace(/^\s{0,3}#{1,6}\s+/gm,'').replace(/^\s*[-*+]\s+/gm,'').replace(/^\s*>\s?/gm,'').replace(/(\*\*|__|\*|_|~~)/g,'').replace(/[ \t]+/g,' ').replace(/\n{2,}/g,'\n\n').trim();}
@@ -1865,13 +1922,20 @@ async function azureSpeak(text,signal,c){
 function playBlob(blob,run){return new Promise((res,rej)=>{if(run!==speakRun)return res();const a=getVoiceAudio();const url=URL.createObjectURL(blob);voiceUrls.push(url);a.onended=()=>res();a.onerror=()=>rej(new Error('This device couldn\'t play the audio'));a.src=url;const p=a.play();if(p&&p.catch)p.catch(e=>rej(e.name==='NotAllowedError'?new Error('Tap Listen to start the voice (your phone needs a tap first)'):e));});}
 function deviceSpeak(chunks,run,c){return new Promise(res=>{if(!('speechSynthesis'in window)){showToast('This browser has no built-in voice');return res();}const vs=speechSynthesis.getVoices();let v=vs.find(x=>x.name===c.deviceVoice);if(!v){const en=vs.filter(x=>/^en/i.test(x.lang));v=en.find(x=>/(male|daniel|aaron|evan|nathan|tom|alex|arthur|fred|guy|ryan|google uk english male)/i.test(x.name)&&!/female/i.test(x.name))||en[0];}let i=0;const next=()=>{if(run!==speakRun||i>=chunks.length)return res();const u=new SpeechSynthesisUtterance(chunks[i++]);if(v){u.voice=v;u.lang=v.lang;}u.rate=0.95;u.pitch=0.95;u.onend=next;u.onerror=next;speechSynthesis.speak(u);};speechSynthesis.cancel();next();});}
 function setSpeakButtons(){document.querySelectorAll('[id^="speak-btn-"]').forEach(b=>{const i=parseInt(b.id.slice(10));b.textContent=speakingIdx===i?'■ Stop':'🔊 Listen';});}
-function stopSpeaking(){speakRun++;speakingIdx=-1;if(window._voiceAbort){try{window._voiceAbort.abort();}catch(e){}window._voiceAbort=null;}try{if(voiceAudio){voiceAudio.pause();voiceAudio.removeAttribute('src');voiceAudio.load();}}catch(e){}try{if('speechSynthesis'in window)speechSynthesis.cancel();}catch(e){}voiceUrls.forEach(u=>URL.revokeObjectURL(u));voiceUrls=[];setSpeakButtons();}
+function stopSpeaking(){speakRun++;speakingIdx=-1;kokoroCancel();if(window._voiceAbort){try{window._voiceAbort.abort();}catch(e){}window._voiceAbort=null;}try{if(voiceAudio){voiceAudio.pause();voiceAudio.removeAttribute('src');voiceAudio.load();}}catch(e){}try{if('speechSynthesis'in window)speechSynthesis.cancel();}catch(e){}voiceUrls.forEach(u=>URL.revokeObjectURL(u));voiceUrls=[];setSpeakButtons();}
 window.stopSpeaking=stopSpeaking;
 async function speakText(raw,idx,cfg){
   const c=cfg||state;stopSpeaking();const run=++speakRun;speakingIdx=idx;setSpeakButtons();
   const text=speakableText(raw);if(!text){speakingIdx=-1;setSpeakButtons();return;}
   try{
-    if(c.voiceKey){
+    const engine=voiceEngineNow(c);
+    if(engine==='kokoro'){
+      const chunks=speechChunks(text,260);
+      // make the next sentence while the current one plays
+      let pending=kokoroSpeak(chunks[0],c);
+      for(let k=0;k<chunks.length;k++){const blob=await pending;if(run!==speakRun)return;pending=k+1<chunks.length?kokoroSpeak(chunks[k+1],c):null;if(pending)pending.catch(()=>{});if(blob)await playBlob(blob,run);}
+    }else if(engine==='azure'){
+      if(!c.voiceKey)throw new Error('add your Azure Speech key first, or pick Bloodink\'s own free voice');
       const ctl=new AbortController();window._voiceAbort=ctl;
       const chunks=speechChunks(text,900);
       // fetch the next piece while the current one plays
@@ -1888,10 +1952,12 @@ function toggleSpeak(i){unlockVoiceAudio();if(speakingIdx===i){stopSpeaking();re
 window.toggleSpeak=toggleSpeak;window.speakMsg=speakMsg;
 function testVoice(){unlockVoiceAudio();speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,voiceFormValues());}
 window.testVoice=testVoice;
-function hearDeviceVoice(){unlockVoiceAudio();const c=Object.assign(voiceFormValues(),{voiceKey:''});speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,c);}
+function hearDeviceVoice(){unlockVoiceAudio();const c=Object.assign(voiceFormValues(),{voiceEngine:'device'});speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,c);}
 window.hearDeviceVoice=hearDeviceVoice;
+function hearKokoroVoice(){unlockVoiceAudio();const c=Object.assign(voiceFormValues(),{voiceEngine:'kokoro'});speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,c);}
+window.hearKokoroVoice=hearKokoroVoice;
 
-function openSettings(){document.getElementById('apiKeyInput').value=state.apiKey;document.getElementById('groqKeyInput').value=state.groqKey;document.getElementById('azureEndpointInput').value=state.azureEndpoint||'';document.getElementById('azureKeyInput').value=state.azureKey||'';document.getElementById('azureDeploymentsInput').value=state.azureDeployments||'';document.getElementById('featherlessKeyInput').value=state.featherlessKey||'';document.getElementById('featherlessModelsInput').value=state.featherlessModels||'';document.getElementById('featherlessMaxInput').value=state.featherlessMaxTokens||4000;document.getElementById('flMaxValue').textContent=state.featherlessMaxTokens||4000;document.getElementById('tinkerKeyInput').value=state.tinkerKey||'';document.getElementById('tinkerModelsInput').value=state.tinkerModels||'';document.getElementById('voiceKeyInput').value=state.voiceKey||'';document.getElementById('voiceRegionInput').value=state.voiceRegion||'eastus';document.getElementById('voiceNameInput').value=state.voiceName||'en-US-Jimmie:DragonHDFlashLatestNeural';document.getElementById('voiceCustomInput').value=state.voiceCustom||'';document.getElementById('voiceAutoInput').checked=!!state.voiceAuto;fillDeviceVoices();document.getElementById('fbApiKey').value=state.fbApiKey;document.getElementById('fbProjectId').value=state.fbProjectId;document.getElementById('fbAppId').value=state.fbAppId;document.getElementById('fbSyncKey').value=state.fbSyncKey;document.getElementById('systemPromptInput').value=state.systemPrompt;document.getElementById('modelSelect').value=state.model;document.getElementById('temperatureInput').value=state.temperature;document.getElementById('tempValue').textContent=parseFloat(state.temperature).toFixed(3);document.getElementById('repetitionInput').value=state.repetitionPenalty;document.getElementById('repValue').textContent=state.repetitionPenalty;document.getElementById('ctxInput').value=state.ctxSize||20;document.getElementById('ctxValue').textContent=state.ctxSize||20;document.getElementById('recentCtxInput').value=state.recentCtx||12;document.getElementById('recentCtxValue').textContent=state.recentCtx||12;document.getElementById('synthInput').value=state.synthFreq||10;document.getElementById('synthValue').textContent=state.synthFreq||10;document.getElementById('thinkInput').value=Math.max(0,THINK_LEVELS.findIndex(l=>l.key===(state.thinkLevel||'default')));updateThinkNote();loadModelInfo();document.getElementById('settingsModal').classList.add('visible');}
+function openSettings(){document.getElementById('apiKeyInput').value=state.apiKey;document.getElementById('groqKeyInput').value=state.groqKey;document.getElementById('azureEndpointInput').value=state.azureEndpoint||'';document.getElementById('azureKeyInput').value=state.azureKey||'';document.getElementById('azureDeploymentsInput').value=state.azureDeployments||'';document.getElementById('featherlessKeyInput').value=state.featherlessKey||'';document.getElementById('featherlessModelsInput').value=state.featherlessModels||'';document.getElementById('featherlessMaxInput').value=state.featherlessMaxTokens||4000;document.getElementById('flMaxValue').textContent=state.featherlessMaxTokens||4000;document.getElementById('tinkerKeyInput').value=state.tinkerKey||'';document.getElementById('tinkerModelsInput').value=state.tinkerModels||'';document.getElementById('voiceKeyInput').value=state.voiceKey||'';document.getElementById('voiceRegionInput').value=state.voiceRegion||'eastus';document.getElementById('voiceNameInput').value=state.voiceName||'en-US-Jimmie:DragonHDFlashLatestNeural';document.getElementById('voiceCustomInput').value=state.voiceCustom||'';document.getElementById('voiceAutoInput').checked=!!state.voiceAuto;document.getElementById('voiceEngineInput').value=voiceEngineNow();document.getElementById('kokoroVoiceInput').value=state.kokoroVoice||'am_michael';document.getElementById('kokoroSpeedInput').value=state.kokoroSpeed||0.95;document.getElementById('kokoroSpeedValue').textContent=(parseFloat(state.kokoroSpeed)||0.95).toFixed(2);showVoiceEngine();fillDeviceVoices();document.getElementById('fbApiKey').value=state.fbApiKey;document.getElementById('fbProjectId').value=state.fbProjectId;document.getElementById('fbAppId').value=state.fbAppId;document.getElementById('fbSyncKey').value=state.fbSyncKey;document.getElementById('systemPromptInput').value=state.systemPrompt;document.getElementById('modelSelect').value=state.model;document.getElementById('temperatureInput').value=state.temperature;document.getElementById('tempValue').textContent=parseFloat(state.temperature).toFixed(3);document.getElementById('repetitionInput').value=state.repetitionPenalty;document.getElementById('repValue').textContent=state.repetitionPenalty;document.getElementById('ctxInput').value=state.ctxSize||20;document.getElementById('ctxValue').textContent=state.ctxSize||20;document.getElementById('recentCtxInput').value=state.recentCtx||12;document.getElementById('recentCtxValue').textContent=state.recentCtx||12;document.getElementById('synthInput').value=state.synthFreq||10;document.getElementById('synthValue').textContent=state.synthFreq||10;document.getElementById('thinkInput').value=Math.max(0,THINK_LEVELS.findIndex(l=>l.key===(state.thinkLevel||'default')));updateThinkNote();loadModelInfo();document.getElementById('settingsModal').classList.add('visible');}
 window.openSettings=openSettings;
 function closeSettings(){document.getElementById('settingsModal').classList.remove('visible');}
 window.closeSettings=closeSettings;
@@ -2166,7 +2232,7 @@ window.toggleSidebar=toggleSidebar;
 // Settings stay in localStorage; chats/memories/projects live in IndexedDB,
 // which has no 5MB cap — room for tens of thousands of conversations.
 const DB_NAME='bloodink',DB_STORE='kv',LS_KEY='bloodink_v4',LS_SETTINGS='bloodink_v4_settings';
-const SETTING_KEYS=['apiKey','groqKey','fbApiKey','fbProjectId','fbAppId','fbSyncKey','systemPrompt','model','theme','maxMemories','temperature','repetitionPenalty','ctxSize','recentCtx','synthFreq','thinkLevel','activeProjectId','activeChatId','isFirstLaunch','profilePicture','bloodinkPicture','avatarsAt','azureEndpoint','azureKey','azureDeployments','featherlessKey','featherlessModels','featherlessMaxTokens','tinkerKey','tinkerModels','voiceKey','voiceRegion','voiceName','voiceCustom','voiceAuto','deviceVoice'];
+const SETTING_KEYS=['apiKey','groqKey','fbApiKey','fbProjectId','fbAppId','fbSyncKey','systemPrompt','model','theme','maxMemories','temperature','repetitionPenalty','ctxSize','recentCtx','synthFreq','thinkLevel','activeProjectId','activeChatId','isFirstLaunch','profilePicture','bloodinkPicture','avatarsAt','azureEndpoint','azureKey','azureDeployments','featherlessKey','featherlessModels','featherlessMaxTokens','tinkerKey','tinkerModels','voiceKey','voiceRegion','voiceName','voiceCustom','voiceAuto','deviceVoice','voiceEngine','kokoroVoice','kokoroSpeed'];
 let storageReady=false,saveTimer=null;
 
 function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(DB_STORE))r.result.createObjectStore(DB_STORE);};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
