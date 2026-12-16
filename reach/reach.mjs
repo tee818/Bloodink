@@ -11,11 +11,11 @@ const FREQ={rarely:{perDay:0.4,gapH:30},sometimes:{perDay:1,gapH:10},often:{perD
 const FORCE=process.env.FORCE==='true';
 
 function done(msg){console.log(msg);process.exit(0);}
-if(!process.env.BLOODINK_CODE)done('Waiting for setup: add the BLOODINK_CODE secret.');
+if(!process.env.BLOODINK_CODE)done('Waiting for setup: add the BLOODINK_CODE (or BLOOD_INK) secret.');
 let code;
 try{code=JSON.parse(Buffer.from(process.env.BLOODINK_CODE.trim(),'base64').toString('utf8'));}
-catch(_){done('The BLOODINK_CODE secret could not be read. Copy it again from Bloodink.');}
-if(!code.p||!code.fk||!code.s||!code.or)done('The BLOODINK_CODE secret is missing parts. Copy it again from Bloodink.');
+catch(_){done('The setup code secret could not be read. Copy it again from Bloodink.');}
+if(!code.p||!code.fk||!code.s||!code.or)done('The setup code secret is missing parts. Copy it again from Bloodink.');
 
 // ── Firestore over REST ──
 const base=(process.env.REACH_TEST_FS||'https://firestore.googleapis.com/v1/')+`projects/${encodeURIComponent(code.p)}/databases/(default)/documents/bloodink_sync/`;
