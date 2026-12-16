@@ -66,6 +66,14 @@ function localMinutes(tz,d=new Date()){
 }
 const hm=s=>{const m=/^(\d{1,2}):(\d{2})/.exec(String(s||''));return m?parseInt(m[1])*60+parseInt(m[2]):null;};
 function inQuiet(now,from,to){if(from===null||to===null||from===to)return false;return from<to?(now>=from&&now<to):(now>=from||now<to);}
+// The journal opens a new entry each day; talk until 4 AM still belongs to the day before.
+function dayKey(tz,t=Date.now()){try{return new Intl.DateTimeFormat('en-CA',{timeZone:tz||'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t-4*3600000)).replace(/-/g,'');}catch(_){return new Date(t-4*3600000).toISOString().slice(0,10).replace(/-/g,'');}}
+async function journalEntries(sd){
+  const jd=await getDoc(code.s+'__journal').catch(()=>null);
+  const fromDoc=Object.entries((jd&&jd.e)||{}).filter(([,c])=>c&&Array.isArray(c.messages)).sort((a,b)=>(a[0]==='first'?'0':a[0]).localeCompare(b[0]==='first'?'0':b[0])).map(([,c])=>c);
+  if(fromDoc.length)return fromDoc;
+  return (((sd&&sd.chats)||[]).filter(c=>String(c.id||'').startsWith('bloodink-journal')));
+}
 function quietLen(from,to){if(from===null||to===null||from===to)return 0;return from<to?to-from:1440-from+to;}
 function gapWords(ms){const h=ms/3600000;if(h<1.5)return 'about an hour';if(h<20)return `about ${Math.round(h)} hours`;const d=Math.round(h/24);return d<=1?'about a day':`about ${d} days`;}
 
@@ -174,10 +182,10 @@ if(SEED){
 }
 if(CHECK){if(cfg.vapid?.pub)console.log('Device public key: '+cfg.vapid.pub);const sd=await getDoc(code.s);
   {const s=set0,lm=localMinutes(cfg.tz),h=x=>Math.round((Date.now()-x)/360000)/10;
-   const ob=((await getDoc(outId))||{}).items||[];const jc=((sd&&sd.chats)||[]).filter(c=>String(c.id||'').startsWith('bloodink-journal'));
+   const ob=((await getDoc(outId))||{}).items||[];const jc=await journalEntries(sd);
    const inJ=new Set(jc.flatMap(c=>(c.messages||[]).map(m=>m&&m.reachId).filter(Boolean)));
    console.log(`Status: time zone ${cfg.tz||'(none, Toronto used)'}, her local time ${String(Math.floor(lm/60)).padStart(2,'0')}:${String(lm%60).padStart(2,'0')}, quiet ${s.quietFrom||'23:00'} to ${s.quietTo||'09:00'}, on ${s.on!==false}, how often ${s.freq||'sometimes'}, daily limit ${s.cap||2}, away ${s.away||3}h, topics ticked ${(s.topics||[]).filter(t=>t&&t.on).length}, phones ${Object.keys(cfg.subs||{}).length}.`);
-   console.log(`Status: she was last active ${cfg.lastActive?h(cfg.lastActive)+'h ago':'never'}; outbox has ${ob.length} messages, newest ${ob.length?h(Math.max(...ob.map(x=>x.at||0)))+'h ago':'none'}; app-written ${(cfg.localReaches||[]).length}; journal chats ${jc.length} with ${jc.reduce((n,c)=>n+(c.messages||[]).length,0)} messages; outbox messages missing from the journal: ${ob.filter(x=>!inJ.has(x.id)).map(x=>h(x.at)+'h ago').join(', ')||'none'}; revoked ${(cfg.revoked||[]).length}.`);
+   console.log(`Status: she was last active ${cfg.lastActive?h(cfg.lastActive)+'h ago':'never'}; outbox has ${ob.length} messages, newest ${ob.length?h(Math.max(...ob.map(x=>x.at||0)))+'h ago':'none'}; app-written ${(cfg.localReaches||[]).length}; journal entries ${jc.length} with ${jc.reduce((n,c)=>n+(c.messages||[]).length,0)} messages; outbox messages missing from the journal: ${ob.filter(x=>!inJ.has(x.id)).map(x=>h(x.at)+'h ago').join(', ')||'none'}; revoked ${(cfg.revoked||[]).length}.`);
    console.log(`Status: her synced copy has ${((sd&&sd.chats)||[]).length} chats, ${((sd&&sd.memories)||[]).length} memories, about ${Math.round(JSON.stringify(sd||{}).length/1024)} KB, last saved ${sd&&sd.updatedAt?h(sd.updatedAt)+'h ago':'unknown'}; newest chat change ${(()=>{const t=Math.max(0,...((sd&&sd.chats)||[]).map(c=>c.updatedAt||c.createdAt||0));return t?h(t)+'h ago':'unknown';})()}.`);}const n=charMems(((sd&&sd.memories)||[]),charAliases(set0.charName||'Sephy')).length;done(n?`Check: ${n} of her memories describe him, so he can write in character from them.`:'Check: none of her memories mention him by name.');}
 const set={charName:'Sephy',on:true,freq:'sometimes',cap:2,away:3,quietFrom:'23:00',quietTo:'09:00',showWords:false,model:'',topics:[],...(cfg.settings||{})};
 const subs=Object.entries(cfg.subs||{}).filter(([,s])=>s&&s.endpoint&&s.keys);
@@ -200,7 +208,10 @@ if(!FORCE){
   if(times.filter(t=>now-t<86400000).length>=(parseInt(set.cap)||2))done('Skipped: daily limit reached.');
   if(times.length&&now-times[times.length-1]<f.gapH*3600000)done('Skipped: too soon since the last one.');
   const waking=Math.max(4,24-quietLen(qFrom,qTo)/60);
-  const p=Math.min(0.9,f.perDay/waking*1.8);
+  const perHour=f.perDay/waking*1.8;
+  const sinceH=Math.min(3,Math.max(0.1,(now-(cfg.lastCheck||now-3600000))/3600000));
+  await patchDoc(cfgId,{lastCheck:now},['lastCheck']).catch(()=>{});
+  const p=Math.min(0.9,1-Math.exp(-perHour*sinceH));
   if(Math.random()>=p)done('Skipped: not this time (chance '+p.toFixed(2)+').');
 }
 
@@ -209,8 +220,10 @@ const data=await getDoc(code.s);
 const chats=(data&&data.chats)||[];
 const byTime=l=>l.slice().sort((a,b)=>(b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0))[0];
 // His messages go into their shared journal, a conversation of its own, so her other chats stay as they are.
-const chat=chats.find(c=>c.id==='bloodink-journal')||{id:'bloodink-journal',messages:[]};
-const hist=(chat.messages||[]).filter(m=>m&&!m.failed&&String(m.content||'').trim());
+const day=dayKey(cfg.tz,now);
+const jEntries=await journalEntries(data);
+const chat={id:'bloodink-journal-'+day,updatedAt:Math.max(0,...jEntries.map(c=>c.updatedAt||0))};
+const hist=jEntries.slice(-2).flatMap(c=>c.messages||[]).filter(m=>m&&!m.failed&&String(m.content||'').trim());
 const lastUser=[...hist].reverse().find(m=>m.role==='user')||{content:''};
 const persona=String(set.persona||'').trim();
 const charName=String(set.charName||'').trim();
@@ -253,7 +266,7 @@ if(text&&echoOf(text,echoSrc)){console.log('The second reply echoed too. Nothing
 if(!text){console.log('The model sent back nothing. Nothing sent.');process.exit(1);}
 
 const id='r'+now.toString(36);
-await patchDoc(outId,{items:[...items.slice(-19),{id,chatId:chat.id,content:text,model,at:now}]},['items']);
+await patchDoc(outId,{items:[...items.slice(-19),{id,chatId:chat.id,day,content:text,model,at:now}]},['items']);
 
 // ── Buzz her phone ──
 webpush.setVapidDetails('https://tee818.github.io/Bloodink/',cfg.vapid.pub,cfg.vapid.priv);

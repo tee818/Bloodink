@@ -4,7 +4,7 @@
 name: Bloodink reaches out
 on:
   schedule:
-    - cron: '23 * * * *'
+    - cron: '8,28,48 * * * *'
   workflow_dispatch:
     inputs:
       force:

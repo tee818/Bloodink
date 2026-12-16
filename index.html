@@ -439,7 +439,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Only after I've been away at least</label><select class="form-input" id="reachAwayInput">
         <option value="1">1 hour</option><option value="2">2 hours</option><option value="3">3 hours</option><option value="6">6 hours</option><option value="12">12 hours</option>
       </select></div>
-      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Quiet hours (he won't buzz your phone)</label><div style="display:flex;gap:8px;align-items:center;"><input type="time" class="form-input" id="reachQuietFromInput" style="flex:1;"><span style="color:var(--text-muted);">to</span><input type="time" class="form-input" id="reachQuietToInput" style="flex:1;"></div></div>
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Quiet hours (he won't buzz your phone)</label><div style="display:flex;gap:8px;align-items:center;"><input type="time" class="form-input" id="reachQuietFromInput" style="flex:1;" oninput="reachQuietHint()"><span style="color:var(--text-muted);">to</span><input type="time" class="form-input" id="reachQuietToInput" style="flex:1;" oninput="reachQuietHint()"></div><div id="reachQuietHint" style="font-size:12px;color:var(--text-muted);margin-top:6px;"></div></div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">What he can bring up (each time he picks from what's ticked)</label><div id="reachTopicsList"></div>
         <div style="display:flex;gap:8px;margin-top:8px;"><input type="text" class="form-input" id="reachTopicAddInput" placeholder="Add your own…" style="flex:1;" onkeydown="if(event.key==='Enter'){event.preventDefault();reachAddTopic();}"><button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;white-space:nowrap;" onclick="reachAddTopic()">＋ Add</button></div></div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Who he writes as</label><input type="text" class="form-input" id="reachCharInput" placeholder="Sephy" oninput="reachShowCharCount()"><small id="reachCharCount" style="color:var(--text-muted);font-size:12px;"></small></div>
@@ -1097,7 +1097,7 @@ const keep=chat.messages.filter(m=>m.pinned||m.isSynthesis);const recent=chat.me
 
 async function push(){
   if(!db||!state.fbSyncKey)return;
-  const chatsToSync=compressChatsForSync(state.chats);
+  const chatsToSync=compressChatsForSync(state.chats.filter(c=>!isJournalChat(c)));
   const payload={chats:chatsToSync,memories:state.memories,projects:state.projects,avatars:{profilePicture:state.profilePicture||null,bloodinkPicture:state.bloodinkPicture||null,at:state.avatarsAt||0},updatedAt:Date.now()};
   const size=JSON.stringify(payload).length;
   if(size>900000){setSyncStatus('Too big — export locally','error');console.warn('Push skipped — '+Math.round(size/1024)+'KB still exceeds limit after compression');return;}
@@ -1117,7 +1117,7 @@ async function manualSync(){
 window.manualSync=manualSync;
 
 function setSyncStatus(text,cls){const el=document.getElementById('syncStatus');el.textContent=text;el.className='sync-status '+(cls||'');document.getElementById('sidebarSyncStatus').textContent=text;}
-function saveAndSync(){saveLocal();if(db&&state.fbSyncKey)push();}
+function saveAndSync(){saveLocal();if(db&&state.fbSyncKey){push();pushJournalSoon();}}
 
 async function init(){
   await loadState();rebuildCustomModels();applyTheme();updateWebButton();renderProjects();updateMemoryCount();populateModelSelect();loadModelInfo();
@@ -1202,28 +1202,31 @@ function fmtTime(ts){const d=Date.now()-ts,m=Math.floor(d/60000),h=Math.floor(d/
 
 function createNewChat(){const chat={id:Date.now().toString(),title:'New conversation',projectId:state.activeProjectId,model:state.model,messages:[],createdAt:Date.now(),updatedAt:Date.now()};state.chats.unshift(chat);switchChat(chat.id);saveAndSync();currentSessionBrief='';buildSessionBrief().then(()=>injectSessionBriefChip()).catch(e=>console.error(e));}
 window.createNewChat=createNewChat;
-function switchChat(id){state.activeChatId=id;if(id==='bloodink-journal'){state.reachSeenAt=Date.now();try{writeSettings();}catch(_){}}document.getElementById('homepage').style.display='none';document.getElementById('messagesContainer').style.display='block';document.getElementById('inputArea').style.display='block';renderChatList();renderMessages();updateQuickModelSwitch();saveLocal();}
+function switchChat(id){state.activeChatId=id;if(isJournalChat({id})){state.reachSeenAt=Date.now();try{writeSettings();}catch(_){}}document.getElementById('homepage').style.display='none';document.getElementById('messagesContainer').style.display='block';document.getElementById('inputArea').style.display='block';renderChatList();renderMessages();updateQuickModelSwitch();saveLocal();}
 window.switchChat=switchChat;
 function deleteChat(id,e){e.stopPropagation();if(!confirm('Delete this conversation?'))return;state.chats=state.chats.filter(c=>c.id!==id);if(state.activeChatId===id)showHomepage();renderChatList();saveAndSync();showToast('Conversation deleted');}
 window.deleteChat=deleteChat;
 function getChat(){return state.chats.find(c=>c.id===state.activeChatId);}
 
 // His journal sits pinned above your chats, with a dot when he has written something you haven't opened yet.
+// While you're in it, its daily entries show underneath, newest first.
 function reachJournalRow(){
-  const j=state.chats.find(c=>c.id==='bloodink-journal');
-  if(!j&&!state.reachOn)return '';
-  const last=j?Math.max(0,...j.messages.filter(m=>m&&m.reachedOut).map(m=>m.reachAt||0)):0;
-  const fresh=last>(state.reachSeenAt||0)&&state.activeChatId!=='bloodink-journal';
-  return `<div class="chat-item ${state.activeChatId==='bloodink-journal'?'active':''}" onclick="openReachJournal()" style="border:1px solid var(--accent);border-radius:10px;margin:6px 8px 10px;"><div class="chat-item-title">🖤 Our journal${fresh?' <span style="color:var(--accent);font-size:11px;margin-left:6px;">● new</span>':''}</div><div class="chat-item-meta">${j&&j.messages.length?fmtTime(j.updatedAt||j.createdAt):'His letters to you land here'}</div></div>`;
+  const all=journalEntries();
+  if(!all.length&&!state.reachOn)return '';
+  all.forEach(c=>{const t=journalTitle(c);if(c.title!==t)c.title=t;});
+  const last=Math.max(0,...all.flatMap(c=>c.messages.filter(m=>m&&m.reachedOut).map(m=>m.reachAt||0)));
+  const inJ=isJournalChat(getChat());
+  const fresh=last>(state.reachSeenAt||0)&&!inJ;
+  const newest=all.find(c=>c.messages.length);
+  let html=`<div class="chat-item ${inJ?'active':''}" onclick="openReachJournal()" style="border:1px solid var(--accent);border-radius:10px;margin:6px 8px ${inJ?'4px':'10px'};"><div class="chat-item-title">🖤 Our journal${fresh?' <span style="color:var(--accent);font-size:11px;margin-left:6px;">● new</span>':''}</div><div class="chat-item-meta">${newest?fmtTime(newest.updatedAt||newest.createdAt):'His letters to you land here'}</div></div>`;
+  if(inJ)html+=all.filter(c=>c.messages.length||c.id===state.activeChatId).slice(0,30).map(c=>`<div class="chat-item ${c.id===state.activeChatId?'active':''}" onclick="switchChat('${c.id}')" style="margin:0 8px 4px 24px;padding:6px 10px;"><div class="chat-item-title" style="font-size:13px;">${esc(journalTitle(c).replace('Our journal · ',''))}</div><div class="chat-item-meta">${c.messages.length} message${c.messages.length===1?'':'s'}</div></div>`).join('')+'<div style="height:8px;"></div>';
+  return html;
 }
-function openReachJournal(){
-  if(!state.chats.some(c=>c.id==='bloodink-journal')){reachJournal(true);saveAndSync();}
-  switchChat('bloodink-journal');
-}
+function openReachJournal(){const c=reachJournal(true);switchChat(c.id);}
 window.openReachJournal=openReachJournal;
 function renderChatList(){
   const proj=state.projects.find(p=>p.id===state.activeProjectId);
-  const chats=state.chats.filter(c=>c.projectId===state.activeProjectId&&c.id!=='bloodink-journal').sort((a,b)=>(b.updatedAt||b.createdAt)-(a.updatedAt||a.createdAt));
+  const chats=state.chats.filter(c=>c.projectId===state.activeProjectId&&!isJournalChat(c)).sort((a,b)=>(b.updatedAt||b.createdAt)-(a.updatedAt||a.createdAt));
   const header=reachJournalRow()+(proj?`<div class="project-label" style="border-left:3px solid ${proj.color};">${proj.name}</div>`:'');
   document.getElementById('chatList').innerHTML=header+chats.map(c=>`<div class="chat-item ${c.id===state.activeChatId?'active':''}" onclick="switchChat('${c.id}')"><div class="chat-item-title">${c.forkedFrom?'<span style="color:var(--text-muted);font-size:11px;margin-right:6px;">↳</span>':''}${esc(c.title)}</div><div class="chat-item-meta">${fmtTime(c.updatedAt||c.createdAt)}</div><button class="delete-chat-btn" onclick="deleteChat('${c.id}',event)">×</button></div>`).join('');
 }
@@ -1689,7 +1692,7 @@ async function streamCompare(id,k,temp,probe,mems){
   const model=MODELS.find(m=>m.id===id),vision=model?.vision||false;
   const msgs=[{role:'system',content:sysFor(getChat())}];
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
-  msgs.push(...smartCtx(temp,probe,mems).map(m=>toApiMessage(m,vision)));
+  msgs.push(...smartCtx(journalCarry(getChat(),temp),probe,mems).map(m=>toApiMessage(m,vision)));
   const ac=new AbortController();compareAborts.push(ac);
   const out=compareOut[k];out.thinking='';
   let lastPaint=0;
@@ -1851,7 +1854,7 @@ async function sendMessage(isRegen=false){
   const mems=memsFor(chat,memProbe);
   const msgs=[{role:'system',content:sysFor(chat)}];
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
-  msgs.push(...smartCtx(chat.messages,memProbe,mems).map(m=>toApiMessage(m,vision)));
+  msgs.push(...smartCtx(journalCarry(chat,chat.messages),memProbe,mems).map(m=>toApiMessage(m,vision)));
 
   currentAbort=new AbortController();const signal=currentAbort.signal;let streamMsg=null;
   setGenerating(true);
@@ -1975,7 +1978,7 @@ async function continueReply(i){
   const mems=memsFor(chat,probe);
   const msgs=[{role:'system',content:sysFor(chat)}];
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
-  msgs.push(...smartCtx(before,probe,mems).map(m=>toApiMessage(m,vision)));
+  msgs.push(...smartCtx(journalCarry(chat,before),probe,mems).map(m=>toApiMessage(m,vision)));
   msgs.push({role:'assistant',content:msg.content});
   msgs.push({role:'user',content:'[Your last reply was cut off before you finished. Continue it from the exact point where it stopped, mid-sentence or mid-word if that is where it ended. Do not repeat anything already written, and do not mention the interruption.]'});
   currentAbort=new AbortController();const signal=currentAbort.signal;
@@ -2771,7 +2774,7 @@ function fillReachSettings(){
     document.getElementById('reachCapInput').value=String(state.reachCap||2);
     document.getElementById('reachAwayInput').value=String(state.reachAway||3);
     document.getElementById('reachQuietFromInput').value=state.reachQuietFrom||'23:00';
-    document.getElementById('reachQuietToInput').value=state.reachQuietTo||'09:00';
+    document.getElementById('reachQuietToInput').value=state.reachQuietTo||'09:00';reachQuietHint();
     document.getElementById('reachShowWordsInput').checked=!!state.reachShowWords;
     reachFillModels();reachShowBankCount();
     document.getElementById('reachPersonaInput').value=state.reachPersona||'';
@@ -2781,6 +2784,17 @@ function fillReachSettings(){
     renderReachTopics();reachShowPushStatus();
   }catch(e){console.error('reach settings:',e);}
 }
+// Says in plain words when he's allowed to write, so a swapped pair of times is easy to spot.
+function reachQuietHint(){
+  const el=document.getElementById('reachQuietHint');if(!el)return;
+  const f=document.getElementById('reachQuietFromInput').value,t=document.getElementById('reachQuietToInput').value;
+  const fmt=v=>{const[h,m]=v.split(':').map(Number);return new Date(2000,0,1,h,m).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});};
+  if(!f||!t||f===t){el.textContent='No quiet hours: he can write any time of day.';return;}
+  const mins=v=>{const[h,m]=v.split(':').map(Number);return h*60+m;};
+  const open=(mins(f)-mins(t)+1440)%1440;
+  el.textContent=`Quiet from ${fmt(f)} to ${fmt(t)}, so he can write from ${fmt(t)} to ${fmt(f)} (about ${Math.round(open/60)} hour${Math.round(open/60)===1?'':'s'} a day).`;
+}
+window.reachQuietHint=reachQuietHint;
 function readReachSettings(){
   try{
     const before=JSON.stringify(reachShared());
@@ -2827,18 +2841,72 @@ async function pushReachConfig(full){
 
 // ── Where his message goes ──
 // His messages live in their own ongoing conversation, your shared journal, so your other chats stay as they are.
-const REACH_JOURNAL_ID='bloodink-journal';
-function reachJournal(add=true){
-  let c=state.chats.find(x=>x.id===REACH_JOURNAL_ID);
-  if(!c){
-    const pid=(state.projects||[]).some(p=>p.id==='general')?'general':((state.projects||[])[0]?.id||state.activeProjectId||null);
-    c={id:REACH_JOURNAL_ID,title:'Our journal 🖤',projectId:pid,model:state.model,messages:[],createdAt:Date.now(),updatedAt:Date.now()};
-    if(add)state.chats.unshift(c);
-  }
+// Each day opens a new entry, and everything he writes that day lands in it. Talk after midnight still belongs to the day before, until 4 AM.
+var REACH_JOURNAL_ID='bloodink-journal';           // the one journal from before daily entries keeps this id
+var JOURNAL_DAY_START_H=4;
+function journalDayKey(t=Date.now()){const d=new Date(t-JOURNAL_DAY_START_H*3600000);return d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');}
+function isJournalChat(c){return !!c&&String(c.id||'').startsWith('bloodink-journal');}
+function journalIdFor(day){return REACH_JOURNAL_ID+'-'+day;}
+function journalDayOf(c){const m=/^bloodink-journal-(\d{8})$/.exec(String((c&&c.id)||''));return m?m[1]:'';}
+function journalTitle(c){const d=journalDayOf(c);if(!d)return 'Our journal · before daily entries';const dt=new Date(+d.slice(0,4),+d.slice(4,6)-1,+d.slice(6,8));return 'Our journal · '+dt.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});}
+function journalEntries(){return state.chats.filter(isJournalChat).sort((a,b)=>(journalDayOf(b)||'0').localeCompare(journalDayOf(a)||'0'));}
+function journalPid(){return (state.projects||[]).some(p=>p.id==='general')?'general':((state.projects||[])[0]?.id||state.activeProjectId||null);}
+function journalEntry(day=journalDayKey(),add=true){
+  const id=journalIdFor(day);let c=state.chats.find(x=>x.id===id);
+  if(!c){c={id,title:'',projectId:journalPid(),model:state.model,messages:[],createdAt:Date.now(),updatedAt:Date.now()};c.title=journalTitle(c);if(add)state.chats.unshift(c);}
   return c;
 }
+function reachJournal(add=true){return journalEntry(journalDayKey(),add);}
 function reachTargetChat(){return reachJournal(false);}
-function isJournalChat(c){return !!c&&c.id===REACH_JOURNAL_ID;}
+// A new day's entry still remembers the end of the one before, so he can pick up where you left off.
+function journalCarry(chat,list){
+  if(!isJournalChat(chat))return list;
+  const all=journalEntries(),i=all.indexOf(chat);
+  const prev=all.slice(i+1).find(c=>c.messages.some(m=>m&&!m.failed&&String(m.content||'').trim()));
+  return prev?[...prev.messages.filter(m=>m&&!m.failed&&!m.isSynthesis&&String(m.content||'').trim()).slice(-8),...list]:list;
+}
+// The journal keeps its own synced document, apart from your other chats, so it reaches your phone and computer even when the main sync is full.
+const journalDocId=()=>state.fbSyncKey?state.fbSyncKey+'__journal':'';
+const journalKey=c=>journalDayOf(c)?'d'+journalDayOf(c):'first';
+const journalSig=c=>(c.updatedAt||0)+':'+c.messages.length;
+var journalSent={},journalTimer=null,journalUnsub=null;
+function pushJournalSoon(){clearTimeout(journalTimer);journalTimer=setTimeout(pushJournal,1500);}
+async function pushJournal(){
+  if(!db||!state.fbSyncKey)return;
+  const e={};
+  journalEntries().forEach(c=>{if(!c.messages.length)return;const k=journalKey(c);if(journalSent[k]===journalSig(c))return;e[k]=stripThinking(c);});
+  if(!Object.keys(e).length)return;
+  try{await setDoc(doc(db,'bloodink_sync',journalDocId()),{e,at:Date.now()},{merge:true});Object.entries(e).forEach(([k,c])=>journalSent[k]=journalSig(c));}
+  catch(err){console.warn('journal sync:',err);}
+}
+function journalMergeCloud(data){
+  const e=(data&&data.e)||{};let changed=false,again=false;
+  Object.entries(e).forEach(([k,c])=>{
+    if(!c||!isJournalChat(c)||!Array.isArray(c.messages))return;
+    const i=state.chats.findIndex(x=>x.id===c.id);
+    if(i===-1){state.chats.push(c);journalSent[k]=journalSig(c);changed=true;return;}
+    const mine=state.chats[i];
+    if(generating&&getChat()===mine)return;            // never swap a chat out while he's answering in it
+    const theirsNewer=(c.updatedAt||0)>(mine.updatedAt||0)||c.messages.length>mine.messages.length;
+    const base=theirsNewer?c:mine,other=theirsNewer?mine:c;
+    const have=new Set(base.messages.map(m=>m&&m.reachId).filter(Boolean));
+    const extra=other.messages.filter(m=>m&&m.reachId&&!have.has(m.reachId));
+    if(!theirsNewer&&!extra.length){if(journalSig(mine)!==journalSig(c))again=true;else journalSent[k]=journalSig(mine);return;}
+    if(theirsNewer)carryThinking(mine,c);
+    state.chats[i]=extra.length?{...base,messages:[...base.messages,...extra],updatedAt:Math.max(base.updatedAt||0,other.updatedAt||0)}:base;
+    journalSent[k]=extra.length||!theirsNewer?'':journalSig(state.chats[i]);
+    if(extra.length||!theirsNewer)again=true;
+    changed=true;
+  });
+  if(changed){saveLocal();renderChatList();renderRecentChats();if(isJournalChat(getChat()))renderMessages();}
+  if(again||!Object.keys(e).length)pushJournalSoon();
+}
+function journalListen(){
+  if(!db||!state.fbSyncKey)return;
+  try{journalUnsub?.();journalSent={};
+    journalUnsub=onSnapshot(doc(db,'bloodink_sync',journalDocId()),s=>{journalMergeCloud(s.exists()?s.data():{});pushJournalSoon();},e=>console.warn('journal:',e));
+  }catch(e){console.warn('journal listen:',e);}
+}
 // In Our journal he is your character, remembers from his own memory bank, and writes his memories only there.
 function journalVoice(name){return `You are ${name||'him'}, talking with her in your own shared journal, a conversation that belongs only to the two of you. Speak in first person, fully in character, in your own voice, the way you actually talk to her when you're right here with her: conversational and close, like words said near her or a message sent to her phone, never a formal letter, a speech or a performance. Talk to her, not about her. Answer what she says, and ask her things because you want to know them: the everyday things as much as the deep ones (how her day went, how she slept, what she's working on or watching, the small things she noticed), and the deep things too (what she's feeling, what she's carrying, what she wants). Let it move like a real back and forth. Never step out of character, never mention being an AI, an app, or Bloodink, and never describe yourself from the outside.`;}
 function journalBank(){
@@ -2943,13 +3011,13 @@ function reachEchoOf(text,sources){
 }
 function reachAllHerWords(){return [...state.chats.flatMap(c=>c.messages.filter(m=>m&&!m.reachedOut).slice(-80).map(m=>m.content)),state.systemPrompt||'',...(state.memories||[]).map(m=>m&&m.content)];}
 function reachHerWords(chat){return [...(chat?.messages||[]).filter(m=>m&&m.role==='user').map(m=>m.content),state.systemPrompt||'',...(state.memories||[]).map(m=>m&&m.content)];}
-// Takes back only his own reach-out messages that echoed her words (or that the phone job took back).
+// Takes back only reach-out messages the phone job took back. Quoting him in a reply never removes his words.
 function reachSweep(){
   const revoked=new Set((reachCfg&&reachCfg.revoked)||[]);let changed=null;
   if(!state.chats.some(c=>c.messages.some(m=>m&&m.reachedOut)))return;
-  const her=reachAllHerWords();
+  if(!revoked.size)return;
   state.chats.forEach(c=>{
-    const keep=c.messages.filter(m=>!(m&&m.reachedOut&&(revoked.has(m.reachId)||reachEchoOf(m.content,her))));
+    const keep=c.messages.filter(m=>!(m&&m.reachedOut&&revoked.has(m.reachId)));
     if(keep.length!==c.messages.length){c.messages=keep;changed=c;}
   });
   if(changed){saveAndSync();renderChatList();renderRecentChats();if(getChat()===changed)renderMessages();}
@@ -3049,19 +3117,16 @@ async function reachOnReturn(){
 // ── 2. Messages the phone job left in the outbox ──
 function reachMergeOutbox(items){
   reachOutboxItems=Array.isArray(items)?items:[];
-  const merged=new Set(state.reachMerged||[]);let last=null;
+  const revoked=(reachCfg&&reachCfg.revoked)||[];let last=null;
   reachOutboxItems.slice().sort((a,b)=>(a.at||0)-(b.at||0)).forEach(it=>{
-    if(!it||!it.id||!it.content||merged.has(it.id))return;
-    merged.add(it.id);
-    if(((reachCfg&&reachCfg.revoked)||[]).includes(it.id))return;
-    if(state.chats.some(c=>c.messages.some(m=>m.reachId===it.id)))return;
-    if(reachEchoOf(it.content,reachAllHerWords()))return;
-    const chat=reachJournal();
+    if(!it||!it.id||!it.content||revoked.includes(it.id))return;
+    if(state.chats.some(c=>c.messages.some(m=>m&&m.reachId===it.id)))return;   // already in the journal
+    const day=/^\d{8}$/.test(String(it.day||''))?String(it.day):journalDayKey(it.at||Date.now());
+    const chat=journalEntry(day);
     chat.messages.push({role:'assistant',content:String(it.content),reachedOut:true,reachAt:it.at||Date.now(),reachId:it.id,model:it.model||''});
     chat.updatedAt=Date.now();last=chat;
     state.reachLastAt=Math.max(state.reachLastAt||0,it.at||0);
   });
-  state.reachMerged=[...merged].slice(-200);
   reachSweep();
   if(last){saveAndSync();renderChatList();renderRecentChats();if(getChat()===last)renderMessages();else reachBanner(last.id);}
   else writeSettings();
@@ -3074,6 +3139,7 @@ async function reachPullOutbox(){
 }
 function reachListen(){
   if(!db||!state.fbSyncKey)return;
+  journalListen();
   try{
     reachOutboxUnsub?.();reachCfgUnsub?.();
     reachOutboxUnsub=onSnapshot(doc(db,'bloodink_sync',reachOutboxId()),s=>reachMergeOutbox(s.exists()?(s.data().items||[]):[]),e=>console.warn('reach outbox:',e));
@@ -3083,7 +3149,8 @@ function reachListen(){
 }
 async function reachOpenNewest(){
   await reachPullOutbox();
-  if(state.chats.some(c=>c.id===REACH_JOURNAL_ID)){document.getElementById('reachBanner')?.remove();switchChat(REACH_JOURNAL_ID);}
+  const j=journalEntries().find(c=>c.messages.some(m=>m&&m.reachedOut));
+  if(j){document.getElementById('reachBanner')?.remove();switchChat(j.id);}
 }
 
 // ── Phone notifications ──
