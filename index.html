@@ -419,6 +419,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       </div>
       <small id="reachPushStatus" style="display:block;color:var(--text-muted);font-size:12px;margin-bottom:10px;"></small>
       <div class="form-group" style="margin-bottom:12px;"><label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;"><input type="checkbox" id="reachShowWordsInput"> Show his words in the notification</label></div>
+      <div id="widgetConnectRow" style="display:none;margin-bottom:12px;"><button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;" onclick="connectWidget()">🖤 Connect the Home screen widget</button><small style="display:block;color:var(--text-muted);font-size:12px;margin-top:6px;">For the Bloodink app on Android: its widget shows his newest message, following the choice above. It gets only your Firebase sync details, never your OpenRouter or Featherless keys.</small></div>
       <button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;margin-bottom:6px;" onclick="copyReachCode()">📋 Copy setup code</button>
       <textarea class="form-input" id="reachCodeOut" rows="3" readonly style="display:none;font-family:monospace;font-size:11px;margin-bottom:6px;"></textarea>
       <small style="display:block;color:var(--text-muted);font-size:12px;">Paste the setup code once into GitHub as the secret BLOODINK_CODE. It holds your Firebase sync details, the OpenRouter key above and your Featherless key, so paste it only there. After you change your keys, copy it again and update the secret.</small>
@@ -2874,6 +2875,14 @@ function copyReachCode(){
   (navigator.clipboard?.writeText(code)||Promise.reject()).then(()=>showToast('Setup code copied ✓')).catch(()=>{out.focus();out.select();showToast('Press and hold the code to copy it',5000);});
 }
 window.reachTogglePush=reachTogglePush;window.reachTestNote=reachTestNote;window.copyReachCode=copyReachCode;
+// ── The Bloodink app's Home screen widget (Android): hand it only the sync details ──
+function connectWidget(){
+  if(!state.fbApiKey||!state.fbProjectId||!state.fbSyncKey){showToast('Set up Firebase Sync first');return;}
+  const e=encodeURIComponent;
+  location.href='intent://widget#Intent;scheme=bloodink;package=io.github.tee818.bloodink;S.p='+e(state.fbProjectId)+';S.k='+e(state.fbApiKey)+';S.s='+e(state.fbSyncKey)+';S.browser_fallback_url='+e('https://github.com/tee818/Bloodink/releases/latest')+';end';
+}
+window.connectWidget=connectWidget;
+if(/Android/i.test(navigator.userAgent)){const r=document.getElementById('widgetConnectRow');if(r)r.style.display='block';}
 
 // ── Keeping track of when she's here ──
 let reachPingAt=0;
