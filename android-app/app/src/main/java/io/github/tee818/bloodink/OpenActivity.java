@@ -26,6 +26,7 @@ public class OpenActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        InkWidget.refreshAll(this);
         if (!installed(CHROME)) { plain(null); return; }
         conn = new CustomTabsServiceConnection() {
             @Override
