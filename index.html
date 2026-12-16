@@ -408,8 +408,9 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">What he can bring up (each time he picks from what's ticked)</label><div id="reachTopicsList"></div>
         <div style="display:flex;gap:8px;margin-top:8px;"><input type="text" class="form-input" id="reachTopicAddInput" placeholder="Add your own…" style="flex:1;" onkeydown="if(event.key==='Enter'){event.preventDefault();reachAddTopic();}"><button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;white-space:nowrap;" onclick="reachAddTopic()">＋ Add</button></div></div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Who he writes as</label><input type="text" class="form-input" id="reachCharInput" placeholder="Sephy" oninput="reachShowCharCount()"><small id="reachCharCount" style="color:var(--text-muted);font-size:12px;"></small></div>
-      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Extra character sheet (optional)</label><textarea class="form-input" id="reachPersonaInput" rows="4" style="resize:vertical;" placeholder="Leave blank to let your memories about him speak for him. Anything pasted here is used instead."></textarea><small style="color:var(--text-muted);font-size:12px;">Used only for the messages he sends first. Your other chats keep your usual system prompt.</small></div>
-      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Model he writes these with (OpenRouter)</label><input type="text" class="form-input" id="reachModelInput" placeholder="deepseek/deepseek-v3.2"><small style="color:var(--text-muted);font-size:12px;">DeepSeek V3.2 costs about a quarter of a cent per message. Your chats keep their own model.</small></div>
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Extra character sheet (optional)</label><textarea class="form-input" id="reachPersonaInput" rows="4" style="resize:vertical;" placeholder="Leave blank to let your memories about him speak for him. Anything pasted here is used instead."></textarea><small style="color:var(--text-muted);font-size:12px;">Used only in Our journal and for the messages he sends first. Your other chats keep your usual system prompt.</small></div>
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">His journal memories</label><div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;" onclick="openMemories('journal')">Open (<span id="reachBankCount">0</span>)</button><button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;" onclick="journalSeed()">Copy my memories about him in</button></div><small id="reachBankNote" style="display:block;color:var(--text-muted);font-size:12px;margin-top:6px;">His own memory bank for Our journal. What he remembers while you talk there is kept here, never in your main memories. Copying in leaves your main memories exactly as they are.</small></div>
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Model he writes these with</label><select class="form-input" id="reachModelInput" onchange="reachModelPicked()"></select><input type="text" class="form-input" id="reachModelOtherInput" placeholder="OpenRouter model name, e.g. deepseek/deepseek-v3.2" style="display:none;margin-top:8px;"><small id="reachModelNote" style="display:block;color:var(--text-muted);font-size:12px;margin-top:6px;"></small></div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">OpenRouter key just for these (optional)</label><input type="password" class="form-input" id="reachKeyInput" placeholder="Leave blank to use your main OpenRouter key"><small style="color:var(--text-muted);font-size:12px;">A separate key with a small credit limit keeps his messages from ever spending much. Stays on this device.</small></div>
       <div style="border-top:1px solid var(--border);margin:14px 0 10px;padding-top:12px;font-size:14px;font-weight:600;">📱 Buzz my phone while Bloodink is closed</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
@@ -420,7 +421,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       <div class="form-group" style="margin-bottom:12px;"><label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;"><input type="checkbox" id="reachShowWordsInput"> Show his words in the notification</label></div>
       <button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;margin-bottom:6px;" onclick="copyReachCode()">📋 Copy setup code</button>
       <textarea class="form-input" id="reachCodeOut" rows="3" readonly style="display:none;font-family:monospace;font-size:11px;margin-bottom:6px;"></textarea>
-      <small style="display:block;color:var(--text-muted);font-size:12px;">Paste the setup code once into GitHub as the secret BLOODINK_CODE. It holds your Firebase sync details and the OpenRouter key above, so paste it only there.</small>
+      <small style="display:block;color:var(--text-muted);font-size:12px;">Paste the setup code once into GitHub as the secret BLOODINK_CODE. It holds your Firebase sync details, the OpenRouter key above and your Featherless key, so paste it only there. After you change your keys, copy it again and update the secret.</small>
     </div>
     <div class="firebase-box">
       <div class="firebase-box-title">🔥 Firebase Sync</div>
@@ -444,7 +445,8 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
 
 <div class="modal" id="memoriesModal">
   <div class="modal-content">
-    <div class="modal-header">Memories</div>
+    <div class="modal-header" id="memModalTitle">Memories</div>
+    <small id="memModalNote" style="display:none;color:var(--text-muted);font-size:12px;margin:-8px 0 14px;">His own memories for Our journal. Your main memories never change from here, and nothing he remembers in Our journal goes into them.</small>
     <button class="btn-primary" onclick="openMemoryEditor(null)" style="margin-bottom:20px;width:100%;">+ Create Memory</button>
     <div class="memory-list" id="memoryList"></div>
     <div class="modal-footer"><button class="btn-secondary" onclick="closeMemories()">Close</button></div>
@@ -1275,7 +1277,7 @@ function getMemories(msg){const norm=t=>String(t||'').toLowerCase().trim(),m=nor
 function smartCtx(msgs,msg,mems){const norm=t=>String(t||'').toLowerCase().trim(),m=norm(msg);const chars=['sephy','sephtis','rhia','therron','charlotte','khailani','ansaldo','verina','psyrrakkon'];const charMems=mems.filter(x=>x.pinned||(x.keywords||[]).some(k=>chars.includes(norm(k))));const otherMems=mems.filter(x=>!charMems.includes(x));const mkw=[...charMems,...otherMems].flatMap(x=>x.keywords||[]).map(norm);const ctxSize=state.ctxSize||20;const recentN=state.recentCtx||12;const recent=msgs.slice(-recentN);const older=msgs.slice(0,-recentN);const scored=older.map((x,i)=>{let s=0,c=norm(x.content);if(x.pinned)s+=1000;if(x.images?.length||x.docs?.length)s+=200;s+=(i/older.length)*50;mkw.forEach(k=>{if(k&&c.includes(k))s+=20;});chars.forEach(n=>{if(c.includes(n)||m.includes(n))s+=15;});return{x,s};});scored.sort((a,b)=>b.s-a.s);const top=scored.slice(0,ctxSize).map(x=>x.x);return[...new Set([...top,...recent])].sort((a,b)=>msgs.indexOf(a)-msgs.indexOf(b));}
 function mkMem(params){const m={id:Date.now().toString(),name:params.name,content:params.content,keywords:params.keywords||[],priority:params.priority||'medium',pinned:params.pinned||false,createdAt:Date.now()};state.memories.push(m);saveAndSync();updateMemoryCount();return{success:true,memory_id:m.id};}
 function updateMemoryCount(){document.getElementById('memoryCount').textContent=state.memories.length;const h=document.getElementById('homepageMemoryCount');if(h)h.textContent=state.memories.length;}
-async function bgMem(hist){if(!state.apiKey)return;try{const plain=hist.slice(-10).map(m=>({role:m.role,content:String(m.content||'').slice(0,4000)}));const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${state.apiKey}`,'HTTP-Referer':window.location.origin},body:JSON.stringify({model:'openai/gpt-4o-mini',messages:[{role:'system',content:'Analyze and create memories if important info was shared.'},...plain],tools:[MEM_TOOL],temperature:0.3})});if(!r.ok)return;const d=await r.json();(d.choices[0].message.tool_calls||[]).forEach(tc=>{if(tc.function.name==='create_memory')mkMem(JSON.parse(tc.function.arguments));});}catch(e){console.error('bgMem:',e);}}
+async function bgMem(hist,chat){if(!state.apiKey)return;try{const plain=hist.slice(-10).map(m=>({role:m.role,content:String(m.content||'').slice(0,4000)}));const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${state.apiKey}`,'HTTP-Referer':window.location.origin},body:JSON.stringify({model:'openai/gpt-4o-mini',messages:[{role:'system',content:'Analyze and create memories if important info was shared.'},...plain],tools:[MEM_TOOL],temperature:0.3})});if(!r.ok)return;const d=await r.json();(d.choices[0].message.tool_calls||[]).forEach(tc=>{if(tc.function.name==='create_memory')mkMemFor(chat,JSON.parse(tc.function.arguments));});}catch(e){console.error('bgMem:',e);}}
 async function runSynthesis(chat){if(!state.apiKey)return;try{const freq=state.synthFreq||10;const userMsgs=chat.messages.filter(m=>m.role==='user');if(userMsgs.length<freq||userMsgs.length%freq!==0)return;const recent=chat.messages.slice(-Math.min(40,chat.messages.length)).map(m=>({role:m.role,content:String(m.content||'').slice(0,3000)}));const synthPrompt='You are a narrative analyst for a dark fantasy writing session. Write a dense, precise synthesis (under 500 words) covering: 1) Emotional state and tone of the conversation right now. 2) Active characters and their current dynamic. 3) Where the narrative thread is. 4) Any established world/character facts that must not be forgotten.';const r=await chatFetch({model:state.model,max_tokens:600,temperature:0.4,messages:[{role:'system',content:synthPrompt},{role:'user',content:'Synthesize the conversation so far.'}, ...recent]});if(!r.ok)return;const d=await r.json();const synthesis=d.choices[0]?.message?.content;if(!synthesis)return;chat.messages=chat.messages.filter(m=>!m.isSynthesis);chat.messages.unshift({role:'assistant',content:'[NARRATIVE SYNTHESIS — context anchor]\n\n'+synthesis,pinned:true,isSynthesis:true,createdAt:Date.now()});saveAndSync();renderMessages();}catch(e){console.error('synthesis:',e);}}
 
 // ── CROSS-CONVERSATION FEATURES ──────────────────────────────────────────────
@@ -1319,7 +1321,7 @@ async function runIndexExtraction(){
   const index=JSON.parse(localStorage.getItem('bloodink_convo_index')||'[]');
   const recent=state.chats.slice(0,8);
   for(const chat of recent){
-    if(!chat.messages?.length)continue;
+    if(!chat.messages?.length||isJournalChat(chat))continue; // Our journal keeps its own memories
     const already=index.find(e=>e.chatId===chat.id&&e.version===chat.updatedAt);
     if(already)continue;
     try{
@@ -1625,7 +1627,7 @@ function runCompare(){
   if(!state.apiKey){showToast('Add API key in Settings');return;}
   if(!comparePicks.length){showToast('Pick at least one model');return;}
   compareAborts.forEach(a=>a.abort());compareAborts=[];
-  const mems=getMemories(text);
+  const mems=memsFor(chat,text);
   const temp=[...chat.messages,{role:'user',content:text}];
   compareText=text;compareMems=mems.map(m=>m.name);
   compareOut=comparePicks.map(id=>({id,text:'',done:false}));
@@ -1635,7 +1637,7 @@ function runCompare(){
 window.runCompare=runCompare;
 async function streamCompare(id,k,temp,probe,mems){
   const model=MODELS.find(m=>m.id===id),vision=model?.vision||false;
-  const msgs=[{role:'system',content:state.systemPrompt}];
+  const msgs=[{role:'system',content:sysFor(getChat())}];
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
   msgs.push(...smartCtx(temp,probe,mems).map(m=>toApiMessage(m,vision)));
   const ac=new AbortController();compareAborts.push(ac);
@@ -1683,7 +1685,7 @@ function useCompare(k){
   chat.updatedAt=Date.now();
   const inp=document.getElementById('inputField');if(inp.value.trim()===compareText)inp.value='';
   closeCompare();renderMessages();saveAndSync();syncSendBtn();
-  bgMem(chat.messages).catch(e=>console.error(e));
+  bgMem(chat.messages,chat).catch(e=>console.error(e));
   showToast('Added to chat');
 }
 window.useCompare=useCompare;
@@ -1745,8 +1747,8 @@ async function sendMessage(isRegen=false){
   const lastUser=[...chat.messages].reverse().find(m=>m.role==='user')||{content:''};
   delete lastUser.failed;
   const memProbe=(lastUser.content||'')+' '+((lastUser.docs||[]).map(d=>d.name).join(' '));
-  const mems=getMemories(memProbe);
-  const msgs=[{role:'system',content:state.systemPrompt}];
+  const mems=memsFor(chat,memProbe);
+  const msgs=[{role:'system',content:sysFor(chat)}];
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
   msgs.push(...smartCtx(chat.messages,memProbe,mems).map(m=>toApiMessage(m,vision)));
 
@@ -1767,7 +1769,7 @@ async function sendMessage(isRegen=false){
       if(choice.message.tool_calls?.length){
         const tc=choice.message.tool_calls[0];
         if(tc.function.name==='create_memory'){
-          const params=JSON.parse(tc.function.arguments),result=mkMem(params);
+          const params=JSON.parse(tc.function.arguments),result=mkMemFor(chat,params);
           msgs.push(choice.message);msgs.push({role:'tool',tool_call_id:tc.id,content:JSON.stringify(result)});
           const r2=await chatFetch(withThinking({model:chat.model,messages:msgs,temperature:state.temperature,max_tokens:16000},tp),signal);
           const d2=await r2.json();
@@ -1828,7 +1830,7 @@ async function sendMessage(isRegen=false){
       chat.updatedAt=Date.now();
       saveAndSync();
       if(state.voiceAuto&&getChat()===chat)setTimeout(()=>speakMsg(msgIdx),50);
-      bgMem(chat.messages).catch(e=>console.error(e));
+      bgMem(chat.messages,chat).catch(e=>console.error(e));
       runSynthesis(chat).catch(e=>console.error(e));
     }
     if(chat.messages.filter(m=>m.role==='user').length===1&&chat.title==='New conversation')setTimeout(()=>autoName(chat),1000);
@@ -1866,8 +1868,8 @@ async function continueReply(i){
   const before=chat.messages.slice(0,i);
   const lastUser=[...before].reverse().find(m=>m.role==='user')||{content:''};
   const probe=(lastUser.content||'')+' '+((lastUser.docs||[]).map(d=>d.name).join(' '));
-  const mems=getMemories(probe);
-  const msgs=[{role:'system',content:state.systemPrompt}];
+  const mems=memsFor(chat,probe);
+  const msgs=[{role:'system',content:sysFor(chat)}];
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
   msgs.push(...smartCtx(before,probe,mems).map(m=>toApiMessage(m,vision)));
   msgs.push({role:'assistant',content:msg.content});
@@ -2353,15 +2355,19 @@ function showToast(msg,ms=3000){const t=document.getElementById('toast');t.textC
 window.showToast=showToast;
 
 let curMemId=null;
-function openMemories(){renderMemList();document.getElementById('memoriesModal').classList.add('visible');if(document.getElementById('sidebar').classList.contains('open'))toggleSidebar();}
+let memMode='main';
+function memArr(){if(memMode==='journal'){if(!Array.isArray(state.journalMems))state.journalMems=[];return state.journalMems;}return state.memories;}
+function memSaved(){if(memMode==='journal'){journalMemsChanged();reachShowBankCount();}else{saveAndSync();updateMemoryCount();}}
+function openMemories(mode){memMode=mode==='journal'?'journal':'main';document.getElementById('memModalTitle').textContent=memMode==='journal'?'His journal memories':'Memories';document.getElementById('memModalNote').style.display=memMode==='journal'?'block':'none';renderMemList();document.getElementById('memoriesModal').classList.add('visible');if(document.getElementById('sidebar').classList.contains('open'))toggleSidebar();}
 window.openMemories=openMemories;
 function closeMemories(){document.getElementById('memoriesModal').classList.remove('visible');}
 window.closeMemories=closeMemories;
 function renderMemList(){
   const list=document.getElementById('memoryList');
-  const active=state.memories.filter(m=>!m.archived);
-  const archived=state.memories.filter(m=>m.archived);
-  if(!state.memories.length){list.innerHTML='<p style="color:var(--text-muted);text-align:center;padding:20px;">No memories yet.</p>';return;}
+  const all=memArr();
+  const active=all.filter(m=>!m.archived);
+  const archived=all.filter(m=>m.archived);
+  if(!all.length){list.innerHTML='<p style="color:var(--text-muted);text-align:center;padding:20px;">No memories yet.</p>';return;}
   let html=active.map(m=>{
     const kw=m.keywords?.length?'<div style="margin:8px 0;">'+m.keywords.map(k=>'<span class="keyword-badge">'+esc(k)+'</span>').join('')+'</div>':'';
     return '<div class="memory-item"><div class="memory-item-name">'+esc(m.name)+'</div><div class="memory-item-meta"><span class="priority-'+m.priority+'">'+m.priority+'</span>'+(m.pinned?' • 📌':'')+'</div>'+kw+'<button class="btn-small" onclick="openMemoryEditor(\''+m.id+'\')">Edit</button></div>';
@@ -2373,14 +2379,14 @@ function renderMemList(){
   }
   list.innerHTML=html;
 }
-function restoreMemory(id){const m=state.memories.find(x=>x.id===id);if(m){m.archived=false;saveAndSync();updateMemoryCount();renderMemList();showToast('Memory restored');}}
-function openMemoryEditor(id){curMemId=id;const m=id?state.memories.find(x=>x.id===id):null;document.getElementById('memoryEditorTitle').textContent=id?'Edit Memory':'Create Memory';document.getElementById('memoryNameInput').value=m?.name||'';document.getElementById('memoryContentInput').value=m?.content||'';document.getElementById('memoryKeywordsInput').value=m?.keywords?.join(', ')||'';document.getElementById('memoryPriorityInput').value=m?.priority||'medium';document.getElementById('memoryPinnedInput').checked=m?.pinned||false;document.getElementById('deleteMemoryBtn').style.display=id?'block':'none';document.getElementById('memoriesModal').classList.remove('visible');document.getElementById('memoryEditorModal').classList.add('visible');}
+function restoreMemory(id){const m=memArr().find(x=>x.id===id);if(m){m.archived=false;memSaved();renderMemList();showToast('Memory restored');}}
+function openMemoryEditor(id){curMemId=id;const m=id?memArr().find(x=>x.id===id):null;document.getElementById('memoryEditorTitle').textContent=id?'Edit Memory':'Create Memory';document.getElementById('memoryNameInput').value=m?.name||'';document.getElementById('memoryContentInput').value=m?.content||'';document.getElementById('memoryKeywordsInput').value=m?.keywords?.join(', ')||'';document.getElementById('memoryPriorityInput').value=m?.priority||'medium';document.getElementById('memoryPinnedInput').checked=m?.pinned||false;document.getElementById('deleteMemoryBtn').style.display=id?'block':'none';document.getElementById('memoriesModal').classList.remove('visible');document.getElementById('memoryEditorModal').classList.add('visible');}
 window.openMemoryEditor=openMemoryEditor;
 function closeMemoryEditor(){document.getElementById('memoryEditorModal').classList.remove('visible');document.getElementById('memoriesModal').classList.add('visible');}
 window.closeMemoryEditor=closeMemoryEditor;
-function saveMemory(){const name=document.getElementById('memoryNameInput').value.trim(),content=document.getElementById('memoryContentInput').value.trim();if(!name||!content){showToast('Name and content required');return;}const keywords=document.getElementById('memoryKeywordsInput').value.split(',').map(k=>k.trim()).filter(k=>k);const priority=document.getElementById('memoryPriorityInput').value,pinned=document.getElementById('memoryPinnedInput').checked;if(curMemId){const m=state.memories.find(x=>x.id===curMemId);if(m)Object.assign(m,{name,content,keywords,priority,pinned});}else{state.memories.push({id:Date.now().toString(),name,content,keywords,priority,pinned,createdAt:Date.now()});}saveAndSync();updateMemoryCount();closeMemoryEditor();renderMemList();showToast('Memory saved');}
+function saveMemory(){const name=document.getElementById('memoryNameInput').value.trim(),content=document.getElementById('memoryContentInput').value.trim();if(!name||!content){showToast('Name and content required');return;}const keywords=document.getElementById('memoryKeywordsInput').value.split(',').map(k=>k.trim()).filter(k=>k);const priority=document.getElementById('memoryPriorityInput').value,pinned=document.getElementById('memoryPinnedInput').checked;if(curMemId){const m=memArr().find(x=>x.id===curMemId);if(m)Object.assign(m,{name,content,keywords,priority,pinned});}else{memArr().push({id:(memMode==='journal'?'j':'')+Date.now().toString(memMode==='journal'?36:10),name,content,keywords,priority,pinned,createdAt:Date.now()});}memSaved();closeMemoryEditor();renderMemList();showToast('Memory saved');}
 window.saveMemory=saveMemory;
-function deleteMemory(){if(!confirm('Delete this memory?'))return;state.memories=state.memories.filter(m=>m.id!==curMemId);saveAndSync();updateMemoryCount();closeMemoryEditor();renderMemList();showToast('Memory deleted');}
+function deleteMemory(){if(!confirm('Delete this memory?'))return;if(memMode==='journal')state.journalMems=memArr().filter(m=>m.id!==curMemId);else state.memories=state.memories.filter(m=>m.id!==curMemId);memSaved();closeMemoryEditor();renderMemList();showToast('Memory deleted');}
 window.deleteMemory=deleteMemory;
 
 function openSearch(){document.getElementById('searchInput').value='';document.getElementById('searchResults').innerHTML='';document.getElementById('searchModal').classList.add('visible');}
@@ -2459,9 +2465,9 @@ const REACH_DEFAULT_TOPICS=[
   {t:'Poetry',on:1},{t:'Love letters',on:1},{t:'Lust letters',on:1},
   {t:'Missing you',on:0},{t:'How your day is going',on:0},{t:'Picking up where we left off',on:0}];
 const REACH_FREQ={rarely:{chance:0.25,gapH:30},sometimes:{chance:0.5,gapH:10},often:{chance:0.8,gapH:4}};
-const REACH_DEFAULTS={reachOn:true,reachFreq:'sometimes',reachCap:2,reachAway:3,reachQuietFrom:'23:00',reachQuietTo:'09:00',reachShowWords:false,reachModel:'',reachPersona:'',reachCharName:'Sephy',reachKey:'',reachAt:0,reachHiddenAt:0,reachLastAt:0,reachMerged:[],reachLocalLog:[],reachDeviceId:'',reachSeenAt:0,reachTopicsV:0};
+const REACH_DEFAULTS={reachOn:true,reachFreq:'sometimes',reachCap:2,reachAway:3,reachQuietFrom:'23:00',reachQuietTo:'09:00',reachShowWords:false,reachModel:'',reachPersona:'',reachCharName:'Sephy',reachKey:'',reachAt:0,reachHiddenAt:0,reachLastAt:0,reachMerged:[],reachLocalLog:[],reachDeviceId:'',reachSeenAt:0,reachTopicsV:0,journalMems:[],journalMemsAt:0};
 Object.entries(REACH_DEFAULTS).forEach(([k,v])=>{if(!(k in state))state[k]=Array.isArray(v)?[]:v;});
-['reachOn','reachFreq','reachCap','reachAway','reachQuietFrom','reachQuietTo','reachShowWords','reachModel','reachPersona','reachCharName','reachKey','reachTopics','reachAt','reachHiddenAt','reachLastAt','reachMerged','reachLocalLog','reachDeviceId','reachSeenAt','reachTopicsV'].forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
+['reachOn','reachFreq','reachCap','reachAway','reachQuietFrom','reachQuietTo','reachShowWords','reachModel','reachPersona','reachCharName','reachKey','reachTopics','reachAt','reachHiddenAt','reachLastAt','reachMerged','reachLocalLog','reachDeviceId','reachSeenAt','reachTopicsV','journalMems','journalMemsAt'].forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
 
 let reachDraft=[],reachBusy=false,reachCfg=null,reachOutboxUnsub=null,reachCfgUnsub=null,reachOutboxItems=[];
 const reachTopicsNow=()=>Array.isArray(state.reachTopics)&&state.reachTopics.length?state.reachTopics:REACH_DEFAULT_TOPICS.map(x=>({...x}));
@@ -2490,7 +2496,7 @@ function fillReachSettings(){
     document.getElementById('reachQuietFromInput').value=state.reachQuietFrom||'23:00';
     document.getElementById('reachQuietToInput').value=state.reachQuietTo||'09:00';
     document.getElementById('reachShowWordsInput').checked=!!state.reachShowWords;
-    document.getElementById('reachModelInput').value=state.reachModel||'';
+    reachFillModels();reachShowBankCount();
     document.getElementById('reachPersonaInput').value=state.reachPersona||'';
     document.getElementById('reachCharInput').value=state.reachCharName??'Sephy';reachShowCharCount();
     document.getElementById('reachKeyInput').value=state.reachKey||'';
@@ -2508,7 +2514,7 @@ function readReachSettings(){
     state.reachQuietFrom=document.getElementById('reachQuietFromInput').value||'23:00';
     state.reachQuietTo=document.getElementById('reachQuietToInput').value||'09:00';
     state.reachShowWords=document.getElementById('reachShowWordsInput').checked;
-    state.reachModel=document.getElementById('reachModelInput').value.trim();
+    {const v=document.getElementById('reachModelInput').value;state.reachModel=v==='__other'?document.getElementById('reachModelOtherInput').value.trim():v;}
     state.reachPersona=document.getElementById('reachPersonaInput').value.trim().slice(0,12000);
     state.reachCharName=document.getElementById('reachCharInput').value.trim().slice(0,60);
     state.reachKey=document.getElementById('reachKeyInput').value.trim();
@@ -2555,6 +2561,78 @@ function reachJournal(add=true){
   return c;
 }
 function reachTargetChat(){return reachJournal(false);}
+function isJournalChat(c){return !!c&&c.id===REACH_JOURNAL_ID;}
+// In Our journal he is your character, remembers from his own memory bank, and writes his memories only there.
+function journalVoice(name){return `You are ${name||'him'}, talking with her in your own shared journal, a conversation that belongs only to the two of you. Speak in first person, fully in character, in your own voice, the way you actually talk to her when you're right here with her: conversational and close, like words said near her or a message sent to her phone, never a formal letter, a speech or a performance. Talk to her, not about her. Answer what she says, and ask her things because you want to know them: the everyday things as much as the deep ones (how her day went, how she slept, what she's working on or watching, the small things she noticed), and the deep things too (what she's feeling, what she's carrying, what she wants). Let it move like a real back and forth. Never step out of character, never mention being an AI, an app, or Bloodink, and never describe yourself from the outside.`;}
+function journalBank(){
+  const rank=m=>(m.pinned?0:1)*10+({high:0,medium:1,low:2}[m.priority]??1);
+  const all=(state.journalMems||[]).filter(m=>m&&!m.archived&&String(m.content||'').trim()).sort((a,b)=>rank(a)-rank(b)||(b.createdAt||0)-(a.createdAt||0));
+  const out=[];let len=0;for(const m of all){const t=String(m.content||'');if(len+t.length>12000)continue;out.push(m);len+=t.length;}
+  return out;
+}
+function journalSystem(){
+  const persona=String(state.reachPersona||'').trim(),name=String(state.reachCharName??'Sephy').trim(),bank=journalBank();
+  const txt=l=>l.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n');
+  if(bank.length||persona)return `${persona?persona+'\n\n---\n':`You are ${name||'him'}.\n\n`}${bank.length?`What you remember of the two of you, kept in your journal with her:\n\n${txt(bank)}\n\n---\n`:''}${journalVoice(name)}`;
+  // Until his bank has something in it, he reads your memories about him (read only).
+  const cm=reachCharMems(reachCharAliases(name));
+  if(cm.length)return `You are ${name}. Everything below is what she has saved about you, your world and the two of you, in her own memories.\n\n${txt(cm)}\n\n---\n${journalVoice(name)}`;
+  return state.systemPrompt;
+}
+function sysFor(chat){return isJournalChat(chat)?journalSystem():state.systemPrompt;}
+function memsFor(chat,probe){return isJournalChat(chat)?[]:getMemories(probe);}
+function mkJournalMem(params){
+  const m={id:'j'+Date.now().toString(36),name:String(params.name||'Journal'),content:String(params.content||'').slice(0,4000),keywords:Array.isArray(params.keywords)?params.keywords.map(String):[],priority:params.priority||'medium',pinned:!!params.pinned,createdAt:Date.now()};
+  state.journalMems=[...(state.journalMems||[]),m];journalMemsChanged();reachShowBankCount();return{success:true,memory_id:m.id};
+}
+function mkMemFor(chat,params){return isJournalChat(chat)?mkJournalMem(params):mkMem(params);}
+function journalMemsChanged(){state.journalMemsAt=Date.now();state.journalMems=(state.journalMems||[]).slice(-200);saveLocal();pushJournalMems();}
+async function pushJournalMems(){
+  if(!db||!state.fbSyncKey)return;
+  try{await setDoc(doc(db,'bloodink_sync',reachCfgId()),{journalMems:state.journalMems||[],journalMemsAt:state.journalMemsAt||Date.now()},{merge:true});}catch(e){console.warn('journal memories:',e);}
+}
+function journalAdopt(cfg){
+  if(!cfg||!Array.isArray(cfg.journalMems))return;
+  if((cfg.journalMemsAt||0)>(state.journalMemsAt||0)){state.journalMems=cfg.journalMems;state.journalMemsAt=cfg.journalMemsAt;writeSettings();reachShowBankCount();if(memMode==='journal'&&document.getElementById('memoriesModal')?.classList.contains('visible'))renderMemList();}
+}
+function reachShowBankCount(){const el=document.getElementById('reachBankCount');if(el)el.textContent=String((state.journalMems||[]).filter(m=>m&&!m.archived).length);}
+// Copies your memories about him into his bank. Your own memories are only read.
+function journalSeed(){
+  const name=document.getElementById('reachCharInput')?.value.trim()||state.reachCharName||'Sephy';
+  const found=reachCharMems(reachCharAliases(name));
+  const had=new Set([...(state.journalMems||[]).map(m=>m&&m.from).filter(Boolean),...(state.journalMems||[]).map(m=>m&&String(m.content||''))]);
+  const add=found.filter(m=>!had.has(String(m.id||''))&&!had.has(String(m.content||'').slice(0,4000)));
+  if(!add.length){showToast(found.length?'Those are already in his journal memories':`None of your memories mention ${name} yet`);return;}
+  if(!confirm(`Copy ${add.length} of your memories about ${name} into his journal memories? Your own memories stay exactly as they are.`))return;
+  const now=Date.now();
+  state.journalMems=[...(state.journalMems||[]),...add.map((m,i)=>({id:'j'+(now+i).toString(36),name:String(m.name||''),content:String(m.content||'').slice(0,4000),keywords:(m.keywords||[]).map(String),priority:m.priority||'medium',pinned:!!m.pinned,createdAt:now,from:String(m.id||'')}))];
+  journalMemsChanged();reachShowBankCount();showToast(`Copied ${add.length} into his journal memories`);
+}
+// Which model writes his messages: DeepSeek by default, or one of your Featherless models
+const REACH_MODEL_COST={'':'DeepSeek V3.2 on OpenRouter: about a quarter of a cent per message.','featherless:KaraKaraModel/gpt4o-distil-paperwitch-abliteration-L33-70b':'On Featherless pay as you go: roughly half a cent to a cent per message, from your Featherless credit.','featherless:XeyonAI/Mistral-Helcyon-Mercury-12b-v3.2':'On Featherless pay as you go: a fraction of a cent per message, from your Featherless credit.','featherless:TheDrummer/Cydonia-24B-v4.3':'On Featherless pay as you go: well under a cent per message, from your Featherless credit.'};
+function reachFillModels(){
+  const sel=document.getElementById('reachModelInput');if(!sel)return;
+  const opts=[['','DeepSeek V3.2 (OpenRouter, default)']];
+  const seen=new Set();
+  FEATHERLESS_PICKS.forEach(p=>{opts.push(['featherless:'+p.id,p.name+' (Featherless)']);seen.add(p.id.toLowerCase());});
+  linesOf(state.featherlessModels).forEach(m=>{if(!seen.has(m.toLowerCase())){opts.push(['featherless:'+m,m.split('/').pop()+' (Featherless)']);seen.add(m.toLowerCase());}});
+  opts.push(['__other','Another OpenRouter model…']);
+  sel.innerHTML=opts.map(([v,n])=>`<option value="${esc(v)}">${esc(n)}</option>`).join('');
+  const cur=String(state.reachModel||'').trim();
+  if(cur.startsWith('featherless:')&&!opts.some(o=>o[0]===cur))opts.splice(opts.length-1,0,[cur,cur.slice(12).split('/').pop()+' (Featherless)']);
+  sel.innerHTML=opts.map(([v,n])=>`<option value="${esc(v)}">${esc(n)}</option>`).join('');
+  const pick=(cur===''||cur===REACH_DEFAULT_MODEL)?'':(opts.some(o=>o[0]===cur)?cur:'__other');
+  sel.value=pick;document.getElementById('reachModelOtherInput').value=pick==='__other'?cur:'';
+  reachModelPicked();
+}
+function reachModelPicked(){
+  const v=document.getElementById('reachModelInput').value,other=document.getElementById('reachModelOtherInput'),note=document.getElementById('reachModelNote');
+  other.style.display=v==='__other'?'block':'none';
+  let t=REACH_MODEL_COST[v]||(v.startsWith('featherless:')?'On Featherless pay as you go, from your Featherless credit.':'Priced by OpenRouter for the model you name.');
+  if(v.startsWith('featherless:'))t+=state.featherlessKey?' For the phone buzz, copy the setup code below again and update your GitHub secret once, so it carries your Featherless key.':' Add your Featherless key above first.';
+  note.textContent=t+' Your chats keep their own model.';
+}
+window.reachModelPicked=reachModelPicked;window.journalSeed=journalSeed;
 function reachLastActivity(){let t=0;state.chats.forEach(c=>{t=Math.max(t,c.updatedAt||0);});return t;}
 // Every time he reached out (any device), newest last
 function reachAllTimes(){
@@ -2602,7 +2680,7 @@ function reachSweep(){
 function reachNote(awayMs,topics){
   const pick=topics.slice().sort(()=>Math.random()-0.5).slice(0,topics.length>1&&Math.random()<0.4?2:1);
   const now=new Date().toLocaleString([], {weekday:'long',hour:'numeric',minute:'2-digit'});
-  return `[This note is from the Bloodink app, not from her. She has not written anything. Never quote this note, repeat her earlier messages, or answer this as if she wrote it.]\nShe hasn't written to you for ${reachGap(awayMs)}. It's ${now} where she is. You're reaching out to her first, on your own, because you want to: she hasn't said anything yet. Let this message come from ${pick.join(' and ').toLowerCase()}. Write it the way you'd reach for her unprompted, one message in your own voice. This goes into your shared journal with her, a conversation of its own apart from her stories, so don't continue a story scene here; if earlier journal entries are above, you can pick up from them. ${pick.some(t=>/poem|poetry|letter/i.test(t))?'If it is a poem or a letter, let it have the shape of one, and keep it something she can read in a minute.':'Keep it a message she could read in a breath or two.'} Don't make her explain where she's been.`;
+  return `[This note is from the Bloodink app, not from her. She has not written anything. Never quote this note, repeat her earlier messages, or answer this as if she wrote it.]\nShe hasn't written to you for ${reachGap(awayMs)}. It's ${now} where she is. You're reaching out to her first, on your own, because you want to: she hasn't said anything yet. Let this message come from ${pick.join(' and ').toLowerCase()}. Say it the way you'd reach for her unprompted, talking to her right now in your own voice, the way you'd text her or say it close to her, not a formal letter. ${Math.random()<0.5?'This time, ask her about something ordinary in her day.':'You can ask her something, everyday or deep, if you want to know it.'} This goes into your shared journal with her, a conversation of its own apart from her stories, so don't continue a story scene here; if earlier journal entries are above, you can pick up from them. ${pick.some(t=>/poem|poetry|letter/i.test(t))?'If it is a poem or a letter, let it have the shape of one, and keep it something she can read in a minute.':'Keep it a message she could read in a breath or two.'} Don't make her explain where she's been.`;
 }
 // The character he writes as, read from your memories (read only). Sephy and Sephtis are one name.
 function reachCharAliases(name){const n=String(name||'').trim().toLowerCase();if(!n)return [];if(n==='sephy'||n==='sephtis')return ['sephy','sephtis'];return [n];}
@@ -2618,35 +2696,33 @@ function reachShowCharCount(){
   const el=document.getElementById('reachCharCount');if(!el)return;
   const name=document.getElementById('reachCharInput')?.value.trim()??'';
   if(!name){el.textContent='Blank: he writes as Bloodink.';return;}
+  const bank=(state.journalMems||[]).filter(m=>m&&!m.archived).length;
+  if(bank){el.textContent=`He remembers from his own ${bank} journal memor${bank===1?'y':'ies'}, apart from your main memories.`;return;}
   const n=reachCharMems(reachCharAliases(name)).length;
-  el.textContent=n?`${n} of your memories describe ${name}. He writes from them, in first person and in character.`:`None of your memories on this device mention ${name} yet. Paste a sheet below, or he writes as Bloodink.`;
+  el.textContent=n?`${n} of your memories describe ${name}. Until his journal memories have something in them, he reads these, read only.`:`None of your memories on this device mention ${name} yet. Paste a sheet below, or he writes as Bloodink.`;
 }
 window.reachShowCharCount=reachShowCharCount;
 function reachPersonaPrompt(persona){return `${persona}\n\n---\nYou are this character. Write in first person, fully in character, in his own voice, the way he would reach for her. Never step out of character, never mention being an AI, an app, or Bloodink, and never describe yourself from the outside.`;}
 function reachMessages(chat,awayMs,topics){
   const hist=chat.messages.filter(m=>!m.failed&&String(m.content||'').trim());
-  const lastUser=[...hist].reverse().find(m=>m.role==='user')||{content:''};
-  const persona=String(state.reachPersona||'').trim();
-  const charName=String(state.reachCharName??'Sephy').trim();
-  const cMems=persona?[]:reachCharMems(reachCharAliases(charName));
-  const mems=getMemories(((lastUser.content||'')+' '+persona.slice(0,4000)).trim()).filter(m=>!cMems.includes(m));
-  const sys=cMems.length?`You are ${charName}. Everything below is what she has saved about you, your world and the two of you, in her own memories.\n\n${cMems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}\n\n---\n${reachPersonaPrompt('').replace(/^\s*---\s*/,'').trim()}`:persona?reachPersonaPrompt(persona):state.systemPrompt;
-  const msgs=[{role:'system',content:sys}];
-  if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
+  const msgs=[{role:'system',content:journalSystem()}];
   hist.filter(m=>m.isSynthesis).slice(-1).concat(hist.filter(m=>!m.isSynthesis).slice(-16))
     .forEach(m=>msgs.push({role:m.role==='user'?'user':'assistant',content:String(m.content||'').slice(0,2500)}));
   msgs.push({role:'user',content:reachNote(awayMs,topics)});
   return msgs;
 }
 async function reachWrite(chat,awayMs,topics){
-  const key=reachKeyNow();if(!key)throw new Error('no OpenRouter key');
+  let model=reachModelNow();
+  if(model.startsWith('featherless:')&&!state.featherlessKey)model=REACH_DEFAULT_MODEL; // no Featherless key on this device
+  const fl=model.startsWith('featherless:'),t=fl?apiTarget(model):null;
+  const key=reachKeyNow();if(!fl&&!key)throw new Error('no OpenRouter key');
   const messages=reachMessages(chat,awayMs,topics);
-  const body={model:reachModelNow(),messages,temperature:Math.min(1.2,parseFloat(state.temperature)||1),max_tokens:700};
+  const body={model:fl?t.model:model,messages,temperature:Math.min(1.2,parseFloat(state.temperature)||1),max_tokens:700};
   const src=[...reachAllHerWords(),...reachHerWords(chat),...messages.filter(m=>m.role==='system').map(m=>m.content),messages[messages.length-1].content];
   for(let tries=0;tries<2;tries++){
-    const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'HTTP-Referer':window.location.origin,'X-Title':'Bloodink'},body:JSON.stringify(body)});
+    const r=await fetch(fl?t.url:'https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:fl?t.headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'HTTP-Referer':window.location.origin,'X-Title':'Bloodink'},body:JSON.stringify(body)});
     const d=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(d.error?.message||('OpenRouter '+r.status));
+    if(!r.ok)throw new Error(d.error?.message||((fl?'Featherless ':'OpenRouter ')+r.status));
     const text=String(d.choices?.[0]?.message?.content||'').trim();
     if(text&&!reachEchoOf(text,src))return text;
   }
@@ -2725,7 +2801,7 @@ function reachListen(){
     reachOutboxUnsub?.();reachCfgUnsub?.();
     reachOutboxUnsub=onSnapshot(doc(db,'bloodink_sync',reachOutboxId()),s=>reachMergeOutbox(s.exists()?(s.data().items||[]):[]),e=>console.warn('reach outbox:',e));
     let first=true;
-    reachCfgUnsub=onSnapshot(doc(db,'bloodink_sync',reachCfgId()),s=>{reachCfg=s.exists()?s.data():null;reachAdopt(reachCfg);reachSweep();if(first){first=false;pushReachConfig(!reachCfg||!reachCfg.settingsAt||(state.reachAt||0)>=reachCfg.settingsAt);}},e=>console.warn('reach config:',e));
+    reachCfgUnsub=onSnapshot(doc(db,'bloodink_sync',reachCfgId()),s=>{reachCfg=s.exists()?s.data():null;reachAdopt(reachCfg);journalAdopt(reachCfg);reachSweep();if(first){first=false;if((state.journalMemsAt||0)>((reachCfg&&reachCfg.journalMemsAt)||0))pushJournalMems();pushReachConfig(!reachCfg||!reachCfg.settingsAt||(state.reachAt||0)>=reachCfg.settingsAt);}},e=>console.warn('reach config:',e));
   }catch(e){console.warn('reach listen:',e);}
 }
 async function reachOpenNewest(){
@@ -2792,7 +2868,8 @@ function copyReachCode(){
   if(!state.fbApiKey||!state.fbProjectId||!state.fbSyncKey){showToast('Set up Firebase Sync first');return;}
   const k=document.getElementById('reachKeyInput').value.trim()||state.reachKey||state.apiKey;
   if(!k){showToast('Add an OpenRouter key first');return;}
-  const code=btoa(unescape(encodeURIComponent(JSON.stringify({v:1,p:state.fbProjectId,fk:state.fbApiKey,s:state.fbSyncKey,or:k}))));
+  const c={v:1,p:state.fbProjectId,fk:state.fbApiKey,s:state.fbSyncKey,or:k};if(state.featherlessKey)c.fl=state.featherlessKey;
+  const code=btoa(unescape(encodeURIComponent(JSON.stringify(c))));
   const out=document.getElementById('reachCodeOut');out.value=code;out.style.display='block';
   (navigator.clipboard?.writeText(code)||Promise.reject()).then(()=>showToast('Setup code copied ✓')).catch(()=>{out.focus();out.select();showToast('Press and hold the code to copy it',5000);});
 }

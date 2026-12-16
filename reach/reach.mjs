@@ -10,6 +10,7 @@ const DEFAULT_MODEL='deepseek/deepseek-v3.2';
 const FREQ={rarely:{perDay:0.4,gapH:30},sometimes:{perDay:1,gapH:10},often:{perDay:2.5,gapH:4}};
 const FORCE=process.env.FORCE==='true';
 const CHECK=process.env.CHECK==='true';  // only report whether her memories describe his character; writes and sends nothing
+const SEED=process.env.SEED==='true';    // copy her memories about him into his own journal memory bank (her memories stay exactly as they are)
 
 function done(msg){console.log(msg);process.exit(0);}
 if(!process.env.BLOODINK_CODE)done('Waiting for setup: add the BLOODINK_CODE (or BLOOD_INK) secret.');
@@ -91,6 +92,16 @@ function charMems(mems,aliases){
   return out;
 }
 
+// How he talks in Our journal: in character, and conversational, the way he'd talk to her right now.
+function voiceRules(name){return `You are ${name||'him'}, talking with her in your own shared journal, a conversation that belongs only to the two of you. Speak in first person, fully in character, in your own voice, the way you actually talk to her when you're right here with her: conversational and close, like words said near her or a message sent to her phone, never a formal letter, a speech or a performance. Talk to her, not about her. Answer what she says, and ask her things because you want to know them: the everyday things as much as the deep ones (how her day went, how she slept, what she's working on or watching, the small things she noticed), and the deep things too (what she's feeling, what she's carrying, what she wants). Let it move like a real back and forth. Never step out of character, never mention being an AI, an app, or Bloodink, and never describe yourself from the outside.`;}
+// His own memory bank for Our journal. It lives beside her settings, apart from her main memories.
+function bankOf(cfg){
+  const rank=m=>(m.pinned?0:1)*10+({high:0,medium:1,low:2}[m.priority]??1);
+  const all=(cfg.journalMems||[]).filter(m=>m&&!m.archived&&String(m.content||'').trim()).sort((a,b)=>rank(a)-rank(b)||(b.createdAt||0)-(a.createdAt||0));
+  const out=[];let len=0;for(const m of all){const t=String(m.content||'');if(len+t.length>12000)continue;out.push(m);len+=t.length;}
+  return out;
+}
+
 // ── Decide ──
 const cfgId=code.s+'__reach',outId=code.s+'__outbox';
 const cfg=await getDoc(cfgId);
@@ -113,6 +124,13 @@ if(!cfg)done('Bloodink has not saved its reach-out settings yet.');
   }
 }
 const set0={...(cfg.settings||{})};
+if(SEED){
+  const sd=await getDoc(code.s);const found=charMems(((sd&&sd.memories)||[]),charAliases(set0.charName||'Sephy'));
+  const bank=(cfg.journalMems||[]).filter(Boolean),had=new Set([...bank.map(m=>m.from).filter(Boolean),...bank.map(m=>String(m.content||''))]);
+  const add=found.filter(m=>!had.has(String(m.id||''))&&!had.has(String(m.content||'').slice(0,4000))).map((m,i)=>({id:'j'+(Date.now()+i).toString(36),name:String(m.name||''),content:String(m.content||'').slice(0,4000),keywords:(m.keywords||[]).map(String),priority:m.priority||'medium',pinned:!!m.pinned,createdAt:Date.now(),from:String(m.id||'')}));
+  if(add.length)await patchDoc(cfgId,{journalMems:[...bank,...add].slice(-200),journalMemsAt:Date.now()},['journalMems','journalMemsAt']);
+  done(`Seed: copied ${add.length} of her memories about him into his journal memory bank (${found.length-add.length} were already there). Her own memories were only read.`);
+}
 if(CHECK){const sd=await getDoc(code.s);const n=charMems(((sd&&sd.memories)||[]),charAliases(set0.charName||'Sephy')).length;done(n?`Check: ${n} of her memories describe him, so he can write in character from them.`:'Check: none of her memories mention him by name.');}
 const set={charName:'Sephy',on:true,freq:'sometimes',cap:2,away:3,quietFrom:'23:00',quietTo:'09:00',showWords:false,model:'',topics:[],...(cfg.settings||{})};
 const subs=Object.entries(cfg.subs||{}).filter(([,s])=>s&&s.endpoint&&s.keys);
@@ -149,35 +167,40 @@ const hist=(chat.messages||[]).filter(m=>m&&!m.failed&&String(m.content||'').tri
 const lastUser=[...hist].reverse().find(m=>m.role==='user')||{content:''};
 const persona=String(set.persona||'').trim();
 const charName=String(set.charName||'').trim();
-const cMems=persona?[]:charMems((data.memories||[]),charAliases(charName));
-const norm=t=>String(t||'').toLowerCase().trim(),probe=norm(lastUser.content+' '+persona.slice(0,4000));
-const mems=(data.memories||[]).filter(x=>x&&!x.archived);
-const pinned=mems.filter(x=>x.pinned),matched=mems.filter(x=>!x.pinned&&(x.keywords||[]).map(norm).some(k=>k&&probe.includes(k)));
-matched.sort((a,b)=>({high:0,medium:1,low:2}[a.priority]??1)-({high:0,medium:1,low:2}[b.priority]??1));
-const useMems=[...pinned,...matched.slice(0,Math.max(0,(cfg.maxMemories||3)-pinned.length))].filter(m=>!cMems.includes(m));
+// He remembers from his own journal memory bank. Only while that bank is empty and no sheet is set does he read her memories about him (read only).
+const bank=bankOf(cfg);
+const cMems=(bank.length||persona)?[]:charMems((data.memories||[]),charAliases(charName));
 
 const pick=topics.slice().sort(()=>Math.random()-0.5).slice(0,topics.length>1&&Math.random()<0.4?2:1);
 const away=now-(lastActive||chat.updatedAt||now);
 const when=new Date().toLocaleString('en-US',{timeZone:cfg.tz||'America/Toronto',weekday:'long',hour:'numeric',minute:'2-digit'});
-const note=`[This note is from the Bloodink app, not from her. She has not written anything. Never quote this note, repeat her earlier messages, or answer this as if she wrote it.]\nShe hasn't written to you for ${gapWords(away)}. It's ${when} where she is. You're reaching out to her first, on your own, because you want to: she hasn't said anything yet. Let this message come from ${pick.join(' and ').toLowerCase()}. Write it the way you'd reach for her unprompted, one message in your own voice. This goes into your shared journal with her, a conversation of its own apart from her stories, so don't continue a story scene here; if earlier journal entries are above, you can pick up from them. ${pick.some(t=>/poem|poetry|letter/i.test(t))?'If it is a poem or a letter, let it have the shape of one, and keep it something she can read in a minute.':'Keep it a message she could read in a breath or two.'} Don't make her explain where she's been.`;
-const rpRules=`You are this character. Write in first person, fully in character, in his own voice, the way he would reach for her. Never step out of character, never mention being an AI, an app, or Bloodink, and never describe yourself from the outside.`;
-const msgs=[{role:'system',content:cMems.length?`You are ${charName}. Everything below is what she has saved about you, your world and the two of you, in her own memories.\n\n${cMems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}\n\n---\n${rpRules}`:persona?`${persona}\n\n---\nYou are this character. Write in first person, fully in character, in his own voice, the way he would reach for her. Never step out of character, never mention being an AI, an app, or Bloodink, and never describe yourself from the outside.`:(cfg.systemPrompt||'You are Bloodink.')}];
-if(useMems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${useMems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
+const note=`[This note is from the Bloodink app, not from her. She has not written anything. Never quote this note, repeat her earlier messages, or answer this as if she wrote it.]\nShe hasn't written to you for ${gapWords(away)}. It's ${when} where she is. You're reaching out to her first, on your own, because you want to: she hasn't said anything yet. Let this message come from ${pick.join(' and ').toLowerCase()}. Say it the way you'd reach for her unprompted, talking to her right now in your own voice, the way you'd text her or say it close to her, not a formal letter. ${Math.random()<0.5?'This time, ask her about something ordinary in her day.':'You can ask her something, everyday or deep, if you want to know it.'} This goes into your shared journal with her, a conversation of its own apart from her stories, so don't continue a story scene here; if earlier journal entries are above, you can pick up from them. ${pick.some(t=>/poem|poetry|letter/i.test(t))?'If it is a poem or a letter, let it have the shape of one, and keep it something she can read in a minute.':'Keep it a message she could read in a breath or two.'} Don't make her explain where she's been.`;
+const memText=l=>l.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n');
+let sys;
+if(bank.length||persona)sys=`${persona?persona+'\n\n---\n':`You are ${charName||'him'}.\n\n`}${bank.length?`What you remember of the two of you, kept in your journal with her:\n\n${memText(bank)}\n\n---\n`:''}${voiceRules(charName)}`;
+else if(cMems.length)sys=`You are ${charName}. Everything below is what she has saved about you, your world and the two of you, in her own memories.\n\n${memText(cMems)}\n\n---\n${voiceRules(charName)}`;
+else sys=cfg.systemPrompt||'You are Bloodink.';
+const msgs=[{role:'system',content:sys}];
 hist.filter(m=>m.isSynthesis).slice(-1).concat(hist.filter(m=>!m.isSynthesis).slice(-16))
   .forEach(m=>msgs.push({role:m.role==='user'?'user':'assistant',content:String(m.content||'').slice(0,2500)}));
 msgs.push({role:'user',content:note});
 
-const model=String(set.model||'').trim()||DEFAULT_MODEL;
+let model=String(set.model||'').trim()||DEFAULT_MODEL;
+// A model picked from Featherless goes to Featherless with her Featherless key from the setup code.
+if(model.startsWith('featherless:')&&!code.fl){console.log('Featherless was picked, but the setup code has no Featherless key yet, so he used '+DEFAULT_MODEL+'. Copy the setup code again and update the GitHub secret.');model=DEFAULT_MODEL;}
+const viaFl=model.startsWith('featherless:');
 async function ask(){
-  const r=await fetch(process.env.REACH_TEST_OR||'https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+code.or,'HTTP-Referer':'https://tee818.github.io/Bloodink/','X-Title':'Bloodink'},
-    body:JSON.stringify({model,messages:msgs,temperature:Math.min(1.2,cfg.temperature||1),max_tokens:700})});
+  const url=viaFl?(process.env.REACH_TEST_FL||'https://api.featherless.ai/v1/chat/completions'):(process.env.REACH_TEST_OR||'https://openrouter.ai/api/v1/chat/completions');
+  const headers=viaFl?{'Content-Type':'application/json','Authorization':'Bearer '+code.fl}:{'Content-Type':'application/json','Authorization':'Bearer '+code.or,'HTTP-Referer':'https://tee818.github.io/Bloodink/','X-Title':'Bloodink'};
+  const r=await fetch(url,{method:'POST',headers,
+    body:JSON.stringify({model:viaFl?model.slice(12):model,messages:msgs,temperature:Math.min(1.2,cfg.temperature||1),max_tokens:700})});
   const d=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error('OpenRouter '+r.status+': '+String(d.error?.message||'').slice(0,200));
+  if(!r.ok)throw new Error((viaFl?'Featherless ':'OpenRouter ')+r.status+': '+String(d.error?.message||'').slice(0,200));
   return String(d.choices?.[0]?.message?.content||'').trim();
 }
 let text='';
 try{text=await ask();}catch(e){console.log('First try failed: '+e.message);await new Promise(r=>setTimeout(r,8000));text=await ask();}
-const echoSrc=[...chats.flatMap(c=>(c.messages||[]).filter(m=>m&&!m.reachedOut).slice(-80).map(m=>m.content)),...hist.filter(m=>m.role==='user').map(m=>m.content),note,cfg.systemPrompt||'',persona,...cMems.map(m=>m.content),...useMems.map(m=>m.content)];
+const echoSrc=[...chats.flatMap(c=>(c.messages||[]).filter(m=>m&&!m.reachedOut).slice(-80).map(m=>m.content)),...hist.filter(m=>m.role==='user').map(m=>m.content),note,cfg.systemPrompt||'',persona,...cMems.map(m=>m.content),...bank.map(m=>m.content)];
 if(text&&echoOf(text,echoSrc)){console.log('The reply only echoed her words or the note, so it was thrown away. Trying once more.');text=await ask().catch(()=>'');}
 if(text&&echoOf(text,echoSrc)){console.log('The second reply echoed too. Nothing sent.');process.exit(0);}
 if(!text){console.log('The model sent back nothing. Nothing sent.');process.exit(1);}

@@ -15,6 +15,10 @@ on:
         description: 'Only check whether her memories describe him (writes and sends nothing)'
         type: boolean
         default: false
+      seed:
+        description: 'Copy her memories about him into his own journal memory bank (hers stay as they are)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -39,3 +43,4 @@ jobs:
           BLOODINK_CODE: ${{ secrets.BLOODINK_CODE || secrets.BLOOD_INK }}
           FORCE: ${{ github.event.inputs.force == 'true' }}
           CHECK: ${{ github.event.inputs.check == 'true' }}
+          SEED: ${{ github.event.inputs.seed == 'true' }}
