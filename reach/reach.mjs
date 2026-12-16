@@ -5,13 +5,15 @@
 // her sync document (never into her chats) and her phone gets a notification.
 // Logs say only what was decided, never anything from her chats.
 import webpush from 'web-push';
+import crypto from 'crypto';
 
 const DEFAULT_MODEL='deepseek/deepseek-v3.2';
 const FREQ={rarely:{perDay:0.4,gapH:30},sometimes:{perDay:1,gapH:10},often:{perDay:2.5,gapH:4}};
 const FORCE=process.env.FORCE==='true';
 const CHECK=process.env.CHECK==='true';  // only report whether her memories describe his character; writes and sends nothing
 const SEED=process.env.SEED==='true';
-const SEED_LOOKS=process.env.SEED_LOOKS==='true'; // copy only her memories about how he looks and speaks, plus an optional note of hers (ADD_MEM)    // copy her memories about him into his own journal memory bank (her memories stay exactly as they are)
+const SEED_LOOKS=process.env.SEED_LOOKS==='true';
+const ADD_SEALED=String(process.env.ADD_SEALED||'').trim(); // memories for his journal bank, sealed to her device key so the public log can't read them // copy only her memories about how he looks and speaks, plus an optional note of hers (ADD_MEM)    // copy her memories about him into his own journal memory bank (her memories stay exactly as they are)
 
 function done(msg){console.log(msg);process.exit(0);}
 if(!process.env.BLOODINK_CODE)done('Waiting for setup: add the BLOODINK_CODE (or BLOOD_INK) secret.');
@@ -125,6 +127,23 @@ if(!cfg)done('Bloodink has not saved its reach-out settings yet.');
   }
 }
 const set0={...(cfg.settings||{})};
+if(ADD_SEALED){
+  if(!cfg.vapid?.priv)done('Add: no device key yet, nothing added.');
+  let list;
+  try{
+    const box=JSON.parse(Buffer.from(ADD_SEALED,'base64').toString('utf8'));
+    const ec=crypto.createECDH('prime256v1');ec.setPrivateKey(Buffer.from(cfg.vapid.priv,'base64url'));
+    const shared=ec.computeSecret(Buffer.from(box.e,'base64'));
+    const key=Buffer.from(crypto.hkdfSync('sha256',shared,Buffer.alloc(0),Buffer.from('bloodink-journal-add'),32));
+    const d=crypto.createDecipheriv('aes-256-gcm',key,Buffer.from(box.i,'base64'));d.setAuthTag(Buffer.from(box.t,'base64'));
+    list=JSON.parse(Buffer.concat([d.update(Buffer.from(box.c,'base64')),d.final()]).toString('utf8'));
+  }catch(_){done('Add: the sealed memories could not be opened, nothing added.');}
+  const bank=(cfg.journalMems||[]).filter(Boolean),had=new Set(bank.map(m=>String(m.content||'')));
+  const now=Date.now();
+  const add=(Array.isArray(list)?list:[]).filter(m=>m&&m.content&&!had.has(String(m.content).slice(0,4000))).map((m,i)=>({id:'j'+(now+i).toString(36),name:String(m.name||'Journal'),content:String(m.content).slice(0,4000),keywords:(m.keywords||[]).map(String),priority:m.priority||'high',pinned:m.pinned!==false,createdAt:now}));
+  if(add.length)await patchDoc(cfgId,{journalMems:[...bank,...add].slice(-200),journalMemsAt:now},['journalMems','journalMemsAt']);
+  done(`Add: ${add.length} memor${add.length===1?'y':'ies'} added to his journal memory bank. Her own memories were not touched.`);
+}
 if(SEED_LOOKS){
   const sd=await getDoc(code.s),name=set0.charName||'Sephy';
   const found=charMems(((sd&&sd.memories)||[]),charAliases(name));
@@ -153,7 +172,7 @@ if(SEED){
   if(add.length)await patchDoc(cfgId,{journalMems:[...bank,...add].slice(-200),journalMemsAt:Date.now()},['journalMems','journalMemsAt']);
   done(`Seed: copied ${add.length} of her memories about him into his journal memory bank (${found.length-add.length} were already there). Her own memories were only read.`);
 }
-if(CHECK){const sd=await getDoc(code.s);const n=charMems(((sd&&sd.memories)||[]),charAliases(set0.charName||'Sephy')).length;done(n?`Check: ${n} of her memories describe him, so he can write in character from them.`:'Check: none of her memories mention him by name.');}
+if(CHECK){if(cfg.vapid?.pub)console.log('Device public key: '+cfg.vapid.pub);const sd=await getDoc(code.s);const n=charMems(((sd&&sd.memories)||[]),charAliases(set0.charName||'Sephy')).length;done(n?`Check: ${n} of her memories describe him, so he can write in character from them.`:'Check: none of her memories mention him by name.');}
 const set={charName:'Sephy',on:true,freq:'sometimes',cap:2,away:3,quietFrom:'23:00',quietTo:'09:00',showWords:false,model:'',topics:[],...(cfg.settings||{})};
 const subs=Object.entries(cfg.subs||{}).filter(([,s])=>s&&s.endpoint&&s.keys);
 if(!set.on)done('Off: reaching out is switched off in Bloodink.');

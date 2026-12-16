@@ -27,6 +27,10 @@ on:
         description: 'A note of hers to add to his journal memory bank (with seed_looks)'
         type: string
         default: ''
+      add_sealed:
+        description: 'Sealed memories to add to his journal memory bank'
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -54,3 +58,4 @@ jobs:
           SEED: ${{ github.event.inputs.seed == 'true' }}
           SEED_LOOKS: ${{ github.event.inputs.seed_looks == 'true' }}
           ADD_MEM: ${{ github.event.inputs.add_mem }}
+          ADD_SEALED: ${{ github.event.inputs.add_sealed }}
