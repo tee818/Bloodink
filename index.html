@@ -292,6 +292,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
         <label class="input-action-btn" title="Attach image"><input type="file" accept="image/*" multiple onchange="attachImage(event)" style="display:none;"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></label>
         <label class="input-action-btn" title="Attach document"><input type="file" accept=".pdf,.doc,.docx,.txt,.md,.rtf,.csv,.json,.html,.js,.py" multiple onchange="attachDocument(event)" style="display:none;"><svg viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M13 2v7h7"/></svg></label>
         <button class="input-action-btn" title="Talk out loud" onclick="openVoiceMode()"><svg viewBox="0 0 24 24"><path d="M3 10v4M7 6v12M11 3v18M15 7v10M19 10v4"/></svg></button>
+        <button class="input-action-btn" id="webButton" onclick="toggleWeb()" title="Web search off" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></button>
         <button class="input-action-btn" id="micButton" onclick="toggleVoice()"><svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
       </div>
       <button class="send-button" id="sendButton" onclick="sendMessage()" disabled><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
@@ -1114,7 +1115,7 @@ function setSyncStatus(text,cls){const el=document.getElementById('syncStatus');
 function saveAndSync(){saveLocal();if(db&&state.fbSyncKey)push();}
 
 async function init(){
-  await loadState();rebuildCustomModels();applyTheme();renderProjects();updateMemoryCount();populateModelSelect();loadModelInfo();
+  await loadState();rebuildCustomModels();applyTheme();updateWebButton();renderProjects();updateMemoryCount();populateModelSelect();loadModelInfo();
   const inp=document.getElementById('inputField');
   inp.addEventListener('input',function(){this.style.height='auto';this.style.height=this.scrollHeight+'px';syncSendBtn();});
   inp.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(this.value.trim()||pending.length)sendMessage();}});
@@ -1229,7 +1230,7 @@ function attachmentHtml(msg){
   return `<div class="msg-attachments">${docs.map(d=>`<div class="msg-doc-chip">📄 ${esc(d.name)}<span style="color:var(--text-muted);">${d.text?d.text.length.toLocaleString()+' chars':''}</span></div>`).join('')}</div>`+imgs.map(u=>`<img src="${u}" class="message-image">`).join('');
 }
 
-function renderMessages(){const chat=getChat();if(!chat)return;const c=document.getElementById('messagesContainer');const userAvatar=state.profilePicture?`<img src="${state.profilePicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">L</span>`;const aiAvatar=state.bloodinkPicture?`<img src="${state.bloodinkPicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">B</span>`;c.innerHTML=chat.messages.map((msg,i)=>`<div class="message ${msg.role}" data-index="${i}"><div class="message-header" style="display:flex;align-items:center;">${msg.role==='user'?userAvatar:aiAvatar}${msg.role==='user'?'Lexi':'Bloodink'}${msg.model&&msg.role==='assistant'?`<span class="msg-model-tag">${esc((MODELS.find(x=>x.id===msg.model)||{}).name||msg.model)}</span>`:''}${msg.reachedOut?'<span class="msg-model-tag" style="color:var(--accent);">reached out first</span>':''}${msg.pinned?'<span style="margin-left:12px;color:var(--accent);font-size:11px;">pinned</span>':''}${msg.activeMemories?.length?`<span style="margin-left:12px;color:var(--text-muted);font-size:11px;cursor:pointer;" onclick="showMemInfo(${i})">${msg.activeMemories.length} memories</span>`:''}</div>${msg.role==='assistant'&&msg.thinking?thinkBlockHtml(msg.thinking,false,`msg-think-${i}`):''}<div class="message-content" id="msg-content-${i}">${md(msg.content)}</div>${attachmentHtml(msg)}${msg.isSynthesis?'':`<div class="message-actions">${versionNav(msg,i)}<button class="message-action-btn" onclick="cpMsg(${i})">Copy</button>${msg.role==='assistant'?`<button class="message-action-btn" id="speak-btn-${i}" onclick="toggleSpeak(${i})">${speakingIdx===i?'■ Stop':'🔊 Listen'}</button>`:''}${msg.role==='user'?`<button class="message-action-btn" onclick="editMsg(${i})">Edit</button>`:''}${msg.role==='assistant'&&msg.interrupted&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="continueReply(${i})">Continue</button>`:''}${msg.role==='user'&&msg.failed&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="retryLast()">Retry</button>`:''}${msg.role==='assistant'&&!msg.reachedOut&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="regen(${i})">Regenerate</button>`:''}</div>`}</div>`).join('');c.scrollTop=c.scrollHeight;}
+function renderMessages(){const chat=getChat();if(!chat)return;const c=document.getElementById('messagesContainer');const userAvatar=state.profilePicture?`<img src="${state.profilePicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">L</span>`;const aiAvatar=state.bloodinkPicture?`<img src="${state.bloodinkPicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">B</span>`;c.innerHTML=chat.messages.map((msg,i)=>`<div class="message ${msg.role}" data-index="${i}"><div class="message-header" style="display:flex;align-items:center;">${msg.role==='user'?userAvatar:aiAvatar}${msg.role==='user'?'Lexi':'Bloodink'}${msg.model&&msg.role==='assistant'?`<span class="msg-model-tag">${esc((MODELS.find(x=>x.id===msg.model)||{}).name||msg.model)}</span>`:''}${msg.reachedOut?'<span class="msg-model-tag" style="color:var(--accent);">reached out first</span>':''}${msg.pinned?'<span style="margin-left:12px;color:var(--accent);font-size:11px;">pinned</span>':''}${msg.activeMemories?.length?`<span style="margin-left:12px;color:var(--text-muted);font-size:11px;cursor:pointer;" onclick="showMemInfo(${i})">${msg.activeMemories.length} memories</span>`:''}</div>${msg.role==='assistant'&&msg.thinking?thinkBlockHtml(msg.thinking,false,`msg-think-${i}`):''}<div class="message-content" id="msg-content-${i}">${md(msg.content)}</div>${webSourcesHtml(msg)}${attachmentHtml(msg)}${msg.isSynthesis?'':`<div class="message-actions">${versionNav(msg,i)}<button class="message-action-btn" onclick="cpMsg(${i})">Copy</button>${msg.role==='assistant'?`<button class="message-action-btn" id="speak-btn-${i}" onclick="toggleSpeak(${i})">${speakingIdx===i?'■ Stop':'🔊 Listen'}</button>`:''}${msg.role==='user'?`<button class="message-action-btn" onclick="editMsg(${i})">Edit</button>`:''}${msg.role==='assistant'&&msg.interrupted&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="continueReply(${i})">Continue</button>`:''}${msg.role==='user'&&msg.failed&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="retryLast()">Retry</button>`:''}${msg.role==='assistant'&&!msg.reachedOut&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="regen(${i})">Regenerate</button>`:''}</div>`}</div>`).join('');c.scrollTop=c.scrollHeight;}
 function showPendingThink(){
   const c=document.getElementById('messagesContainer');if(!c)return;
   document.getElementById('pendingThink')?.remove();
@@ -1763,6 +1764,57 @@ function setGenerating(on){generating=on;if(on){backgroundedDuringReply=false;la
 function stopGeneration(){if(currentAbort)currentAbort.abort();}
 window.stopGeneration=stopGeneration;
 
+// ── WEB SEARCH ─────────────────────────────────────────────────────────────
+// The globe button by the mic turns it on or off (this device only).
+// While it's on, before each reply a small helper (GPT-4.1 mini through your
+// OpenRouter key) reads your latest message and decides whether it needs the
+// web. If it does, it searches (Parallel search through OpenRouter, about half
+// a cent a search) and writes short notes with sources. Those notes go to
+// whichever model you're talking to, OpenRouter, Azure, Featherless or Tinker,
+// for this one reply only. They're never saved into the chat or memories;
+// only the source links are kept, shown under his reply.
+const WEB_HELPER='openai/gpt-4.1-mini';
+function updateWebButton(){const b=document.getElementById('webButton');if(!b)return;const on=!!state.webSearch;b.classList.toggle('recording',on);b.title=on?'Web search on':'Web search off';b.setAttribute('aria-pressed',on?'true':'false');}
+function toggleWeb(){state.webSearch=!state.webSearch;writeSettings();updateWebButton();showToast(state.webSearch?'Web search on: he can look things up before answering':'Web search off');}
+window.toggleWeb=toggleWeb;
+function safeUrl(u){try{const x=new URL(String(u||'').trim());return /^https?:$/.test(x.protocol)?x.href:'';}catch(_){return '';}}
+function webSourcesHtml(msg){
+  if(msg.role!=='assistant'||!Array.isArray(msg.sources)||!msg.sources.length)return '';
+  const links=msg.sources.map(s=>{const u=safeUrl(s.url);if(!u)return '';let host='';try{host=new URL(u).hostname.replace(/^www\./,'');}catch(_){}return `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:none;">${esc(s.title||host)}</a>`;}).filter(Boolean);
+  if(!links.length)return '';
+  return `<div class="web-sources" style="margin-top:8px;font-size:12px;color:var(--text-muted);line-height:1.6;">🌐 Looked up: ${links.join(' · ')}</div>`;
+}
+async function webLookup(chat,signal){
+  const recent=chat.messages.filter(m=>(m.role==='user'||m.role==='assistant')&&!m.isSynthesis)
+    .slice(-5).map(m=>({role:m.role,content:String(m.content||'').slice(0,1500)})).filter(m=>m.content.trim());
+  if(!recent.length||recent[recent.length-1].role!=='user')return null;
+  const now=new Date().toLocaleString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric',hour:'numeric',minute:'2-digit'});
+  const sys=`You are the research helper inside Bloodink, a private companion app. It is ${now}. Look at Lexi's latest message; earlier turns are only context. If answering it well needs facts that could be recent, or that a model might not know or might get wrong (news, prices, releases, products, apps, schedules, weather, events, people, places, how-tos, or anything she asks to look up, check or find), search the web, then write short factual notes, under 250 words: the key facts, names, dates and numbers, each followed by its source number like [1]. End with a line "Sources:" and one line per source: number, title, URL. If no lookup is needed (feelings, affection, roleplay, story or poetry writing, small talk), reply with exactly NONE.`;
+  const base={model:WEB_HELPER,messages:[{role:'system',content:sys},...recent],temperature:0.2,max_tokens:900};
+  const send=b=>fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${state.apiKey}`,'HTTP-Referer':window.location.origin,'X-Title':'Bloodink'},body:JSON.stringify(b),signal});
+  showToast('🌐 Checking whether this needs a look online…',60000);
+  try{
+    let r=await send({...base,tools:[{type:'openrouter:web_search',parameters:{engine:'parallel',max_results:5,max_uses:2}}]});
+    // Older OpenRouter form, used only if the search tool is refused
+    if(!r.ok&&r.status===400)r=await send({...base,plugins:[{id:'web',engine:'exa',max_results:4}]});
+    if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error?.message||('error '+r.status));}
+    const d=await r.json(),m=d.choices?.[0]?.message||{};
+    const text=String(m.content||'').trim();
+    if(!text||/^NONE\b/i.test(text)){showToast('No lookup needed for this one',1500);return null;}
+    const seen=new Set(),sources=[];
+    const add=(url,title)=>{const u=safeUrl(url);if(!u||seen.has(u)||sources.length>=6)return;seen.add(u);sources.push({url:u,title:String(title||'').slice(0,120)});};
+    (m.annotations||[]).forEach(a=>{const c=a&&(a.url_citation||a);if(c&&c.url)add(c.url,c.title);});
+    if(!sources.length){const tail=text.split(/\n\s*Sources:/i)[1]||'';(tail.match(/https?:\/\/[^\s)\]>"']+/g)||[]).forEach(u=>add(u.replace(/[.,;]+$/,''),''));}
+    showToast(sources.length?`🌐 Looked it up (${sources.length} source${sources.length>1?'s':''})`:'🌐 Looked it up',2000);
+    return {sources,note:`[FROM THE WEB: Lexi has web search on, and these notes were looked up just now (${now}) for her latest message. Use what helps, in your own voice and manner. Don't add facts beyond them; if they don't answer it, say so plainly. You can mention a source by name when it matters.]\n\n${text}`};
+  }catch(e){
+    if(e.name==='AbortError')throw e;
+    console.error('webLookup:',e);
+    showToast('Couldn’t search the web just now ('+e.message+'), so he’s answering without it',6000);
+    return null;
+  }
+}
+
 async function sendMessage(isRegen=false){
   if(generating)return;
   const inp=document.getElementById('inputField'),content=inp.value.trim();
@@ -1799,6 +1851,9 @@ async function sendMessage(isRegen=false){
   currentAbort=new AbortController();const signal=currentAbort.signal;let streamMsg=null;
   setGenerating(true);
   try{
+    let web=null;
+    if(state.webSearch){web=await webLookup(chat,signal);if(web)msgs.push({role:'system',content:web.note});}
+    const tagWeb=m=>{if(web&&web.sources.length)m.sources=web.sources;return m;};
     const tp=await thinkParams(chat.model);
     if(hasFn){
       const body=withThinking({model:chat.model,messages:msgs,temperature:state.temperature,repetition_penalty:state.repetitionPenalty,max_tokens:16000,tools:[MEM_TOOL]},tp);
@@ -1820,14 +1875,14 @@ async function sendMessage(isRegen=false){
           if(!r2.ok||!d2.choices?.[0])throw new Error(d2.error?.message||`API error: ${r2.status}`);
           const t2=[messageThinking(choice.message),messageThinking(d2.choices[0].message)].filter(Boolean).join('\n\n');
           if(!String(d2.choices[0].message.content||'').trim())throw new Error(emptyMsg(t2));
-          const am={role:'assistant',content:d2.choices[0].message.content,activeMemories:mems.map(m=>m.name)};if(t2)am.thinking=t2;
+          const am=tagWeb({role:'assistant',content:d2.choices[0].message.content,activeMemories:mems.map(m=>m.name)});if(t2)am.thinking=t2;
           chat.messages.push(am);
           showToast(`Memory saved: ${params.name}`);
         }
       }else{
         const t1=messageThinking(choice.message);
         if(!String(choice.message.content||'').trim())throw new Error(emptyMsg(t1));
-        const am={role:'assistant',content:choice.message.content,activeMemories:mems.map(m=>m.name)};if(t1)am.thinking=t1;
+        const am=tagWeb({role:'assistant',content:choice.message.content,activeMemories:mems.map(m=>m.name)});if(t1)am.thinking=t1;
         chat.messages.push(am);
       }
       chat.updatedAt=Date.now();renderMessages();saveAndSync();
@@ -1835,7 +1890,7 @@ async function sendMessage(isRegen=false){
       const body=withThinking({model:chat.model,messages:msgs,temperature:state.temperature,repetition_penalty:state.repetitionPenalty,max_tokens:16000,stream:true},tp);
       const r=await chatFetch(body,signal);
       if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error?.message||`API error: ${r.status}`);}
-      const assistantMsg={role:'assistant',content:'',activeMemories:mems.map(m=>m.name)};streamMsg=assistantMsg;
+      const assistantMsg=tagWeb({role:'assistant',content:'',activeMemories:mems.map(m=>m.name)});streamMsg=assistantMsg;
       chat.messages.push(assistantMsg);
       const msgIdx=chat.messages.length-1;
       renderMessages();
@@ -2519,7 +2574,7 @@ window.toggleSidebar=toggleSidebar;
 // Settings stay in localStorage; chats/memories/projects live in IndexedDB,
 // which has no 5MB cap — room for tens of thousands of conversations.
 const DB_NAME='bloodink',DB_STORE='kv',LS_KEY='bloodink_v4',LS_SETTINGS='bloodink_v4_settings';
-const SETTING_KEYS=['apiKey','groqKey','fbApiKey','fbProjectId','fbAppId','fbSyncKey','systemPrompt','model','theme','maxMemories','temperature','repetitionPenalty','ctxSize','recentCtx','synthFreq','thinkLevel','activeProjectId','activeChatId','isFirstLaunch','profilePicture','bloodinkPicture','avatarsAt','azureEndpoint','azureKey','azureDeployments','featherlessKey','featherlessModels','featherlessMaxTokens','tinkerKey','tinkerModels','voiceKey','voiceRegion','voiceName','voiceCustom','voiceAuto','deviceVoice','voiceEngine','kokoroVoice','kokoroSpeed','deepgramKey','deepgramVoice','deepgramSpeed'];
+const SETTING_KEYS=['apiKey','groqKey','fbApiKey','fbProjectId','fbAppId','fbSyncKey','systemPrompt','model','theme','maxMemories','temperature','repetitionPenalty','ctxSize','recentCtx','synthFreq','thinkLevel','activeProjectId','activeChatId','isFirstLaunch','profilePicture','bloodinkPicture','avatarsAt','azureEndpoint','azureKey','azureDeployments','featherlessKey','featherlessModels','featherlessMaxTokens','tinkerKey','tinkerModels','voiceKey','voiceRegion','voiceName','voiceCustom','voiceAuto','deviceVoice','voiceEngine','kokoroVoice','kokoroSpeed','deepgramKey','deepgramVoice','deepgramSpeed','webSearch'];
 let storageReady=false,saveTimer=null;
 
 function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(DB_STORE))r.result.createObjectStore(DB_STORE);};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
