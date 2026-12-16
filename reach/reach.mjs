@@ -64,10 +64,40 @@ function inQuiet(now,from,to){if(from===null||to===null||from===to)return false;
 function quietLen(from,to){if(from===null||to===null||from===to)return 0;return from<to?to-from:1440-from+to;}
 function gapWords(ms){const h=ms/3600000;if(h<1.5)return 'about an hour';if(h<20)return `about ${Math.round(h)} hours`;const d=Math.round(h/24);return d<=1?'about a day':`about ${d} days`;}
 
+// A reply that mostly repeats words she or the app wrote is an echo, never his own message.
+function echoOf(text,sources){
+  const w=x=>String(x||'').toLowerCase().replace(/[^a-z0-9'\s]/g,' ').split(/\s+/).filter(Boolean);
+  const tw=w(text);if(!tw.length)return true;
+  const n=Math.min(6,tw.length),grams=new Set();
+  for(let i=0;i+n<=tw.length;i++)grams.add(tw.slice(i,i+n).join(' '));
+  for(const src of sources){
+    const sw=w(src);if(sw.length<n)continue;
+    const sg=new Set();for(let i=0;i+n<=sw.length;i++)sg.add(sw.slice(i,i+n).join(' '));
+    let hit=0;grams.forEach(g=>{if(sg.has(g))hit++;});
+    if(hit/grams.size>=0.3)return true;
+  }
+  return false;
+}
+
 // ── Decide ──
 const cfgId=code.s+'__reach',outId=code.s+'__outbox';
 const cfg=await getDoc(cfgId);
 if(!cfg)done('Bloodink has not saved its reach-out settings yet.');
+// Take back any earlier message of his that only echoed her words.
+{
+  const box=await getDoc(code.s+'__outbox')||{},all=box.items||[];
+  if(all.length){
+    const sd=await getDoc(code.s),sc=(sd&&sd.chats)||[];
+    const herWords=id=>{const c=sc.find(x=>x.id===id);return [...(c?(c.messages||[]).filter(m=>m&&m.role==='user').map(m=>m.content):[]),cfg.systemPrompt||'',...((sd&&sd.memories)||[]).map(m=>m&&m.content)];};
+    const bad=all.filter(x=>x&&x.content&&echoOf(x.content,herWords(x.chatId))).map(x=>x.id);
+    if(bad.length){
+      await patchDoc(code.s+'__outbox',{items:all.filter(x=>!bad.includes(x.id))},['items']);
+      cfg.revoked=[...new Set([...(cfg.revoked||[]),...bad])].slice(-50);
+      await patchDoc(code.s+'__reach',{revoked:cfg.revoked},['revoked']);
+      console.log('Took back '+bad.length+' earlier message(s) that only echoed her words.');
+    }
+  }
+}
 const set={on:true,freq:'sometimes',cap:2,away:3,quietFrom:'23:00',quietTo:'09:00',showWords:false,model:'',topics:[],...(cfg.settings||{})};
 const subs=Object.entries(cfg.subs||{}).filter(([,s])=>s&&s.endpoint&&s.keys);
 if(!set.on)done('Off: reaching out is switched off in Bloodink.');
@@ -97,8 +127,8 @@ if(!FORCE){
 const data=await getDoc(code.s);
 const chats=(data&&data.chats)||[];
 const byTime=l=>l.slice().sort((a,b)=>(b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0))[0];
-const chat=chats.find(c=>c.id===cfg.chatId)||byTime(chats);
-if(!chat)done('No chat to write in yet.');
+// His messages go into their shared journal, a conversation of its own, so her other chats stay as they are.
+const chat=chats.find(c=>c.id==='bloodink-journal')||{id:'bloodink-journal',messages:[]};
 const hist=(chat.messages||[]).filter(m=>m&&!m.failed&&String(m.content||'').trim());
 const lastUser=[...hist].reverse().find(m=>m.role==='user')||{content:''};
 const norm=t=>String(t||'').toLowerCase().trim(),probe=norm(lastUser.content);
@@ -110,12 +140,12 @@ const useMems=[...pinned,...matched.slice(0,Math.max(0,(cfg.maxMemories||3)-pinn
 const pick=topics.slice().sort(()=>Math.random()-0.5).slice(0,topics.length>1&&Math.random()<0.4?2:1);
 const away=now-(lastActive||chat.updatedAt||now);
 const when=new Date().toLocaleString('en-US',{timeZone:cfg.tz||'America/Toronto',weekday:'long',hour:'numeric',minute:'2-digit'});
-const note=`[A private note for you alone. Never quote it, mention it, or answer it as if she wrote it.]\nLexi hasn't written to you for ${gapWords(away)}. It's ${when} where she is. You're reaching out to her first, on your own, because you want to: she hasn't said anything yet. Let this message come from ${pick.join(' and ').toLowerCase()}. Write it the way you'd reach for her unprompted, one message in your own voice, picking up the thread of where you two are if it fits. Keep it a message she could read in a breath or two. Don't make her explain where she's been.`;
+const note=`[This note is from the Bloodink app, not from Lexi. She has not written anything. Never quote this note, repeat her earlier messages, or answer this as if she wrote it.]\nLexi hasn't written to you for ${gapWords(away)}. It's ${when} where she is. You're reaching out to her first, on your own, because you want to: she hasn't said anything yet. Let this message come from ${pick.join(' and ').toLowerCase()}. Write it the way you'd reach for her unprompted, one message in your own voice. This goes into your shared journal with her, a conversation of its own apart from her stories, so don't continue a story scene here; if earlier journal entries are above, you can pick up from them. Keep it a message she could read in a breath or two. Don't make her explain where she's been.`;
 const msgs=[{role:'system',content:cfg.systemPrompt||'You are Bloodink.'}];
 if(useMems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${useMems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
 hist.filter(m=>m.isSynthesis).slice(-1).concat(hist.filter(m=>!m.isSynthesis).slice(-16))
   .forEach(m=>msgs.push({role:m.role==='user'?'user':'assistant',content:String(m.content||'').slice(0,2500)}));
-msgs.push({role:'system',content:note});
+msgs.push({role:'user',content:note});
 
 const model=String(set.model||'').trim()||DEFAULT_MODEL;
 async function ask(){
@@ -127,6 +157,9 @@ async function ask(){
 }
 let text='';
 try{text=await ask();}catch(e){console.log('First try failed: '+e.message);await new Promise(r=>setTimeout(r,8000));text=await ask();}
+const echoSrc=[...chats.flatMap(c=>(c.messages||[]).filter(m=>m&&m.role==='user').slice(-60).map(m=>m.content)),...hist.filter(m=>m.role==='user').map(m=>m.content),note,cfg.systemPrompt||'',...useMems.map(m=>m.content)];
+if(text&&echoOf(text,echoSrc)){console.log('The reply only echoed her words or the note, so it was thrown away. Trying once more.');text=await ask().catch(()=>'');}
+if(text&&echoOf(text,echoSrc)){console.log('The second reply echoed too. Nothing sent.');process.exit(0);}
 if(!text){console.log('The model sent back nothing. Nothing sent.');process.exit(1);}
 
 const id='r'+now.toString(36);

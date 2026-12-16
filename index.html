@@ -2521,11 +2521,18 @@ async function pushReachConfig(full){
 }
 
 // ── Where his message goes ──
-function reachTargetChat(){
-  const a=getChat();if(a)return a;
-  const by=l=>l.slice().sort((x,y)=>(y.updatedAt||y.createdAt||0)-(x.updatedAt||x.createdAt||0))[0];
-  return by(state.chats.filter(c=>c.projectId===state.activeProjectId))||by(state.chats)||null;
+// His messages live in their own ongoing conversation, your shared journal, so your other chats stay as they are.
+const REACH_JOURNAL_ID='bloodink-journal';
+function reachJournal(add=true){
+  let c=state.chats.find(x=>x.id===REACH_JOURNAL_ID);
+  if(!c){
+    const pid=(state.projects||[]).some(p=>p.id==='general')?'general':((state.projects||[])[0]?.id||state.activeProjectId||null);
+    c={id:REACH_JOURNAL_ID,title:'Our journal 🖤',projectId:pid,model:state.model,messages:[],createdAt:Date.now(),updatedAt:Date.now()};
+    if(add)state.chats.unshift(c);
+  }
+  return c;
 }
+function reachTargetChat(){return reachJournal(false);}
 function reachLastActivity(){let t=0;state.chats.forEach(c=>{t=Math.max(t,c.updatedAt||0);});return t;}
 // Every time he reached out (any device), newest last
 function reachAllTimes(){
@@ -2543,10 +2550,35 @@ function reachAllowedNow(){
   return Math.random()<f.chance;
 }
 function reachGap(ms){const h=ms/3600000;if(h<1.5)return 'about an hour';if(h<20)return `about ${Math.round(h)} hours`;const d=Math.round(h/24);return d<=1?'about a day':`about ${d} days`;}
+// A reply that mostly repeats words she or the app wrote is an echo, never his own message.
+function reachEchoOf(text,sources){
+  const w=x=>String(x||'').toLowerCase().replace(/[^a-z0-9'\s]/g,' ').split(/\s+/).filter(Boolean);
+  const tw=w(text);if(!tw.length)return true;
+  const n=Math.min(6,tw.length),grams=new Set();
+  for(let i=0;i+n<=tw.length;i++)grams.add(tw.slice(i,i+n).join(' '));
+  for(const src of sources){
+    const sw=w(src);if(sw.length<n)continue;
+    const sg=new Set();for(let i=0;i+n<=sw.length;i++)sg.add(sw.slice(i,i+n).join(' '));
+    let hit=0;grams.forEach(g=>{if(sg.has(g))hit++;});
+    if(hit/grams.size>=0.3)return true;
+  }
+  return false;
+}
+function reachHerWords(chat){return [...(chat?.messages||[]).filter(m=>m&&m.role==='user').map(m=>m.content),state.systemPrompt||'',...(state.memories||[]).map(m=>m&&m.content)];}
+// Takes back only his own reach-out messages that echoed her words (or that the phone job took back).
+function reachSweep(){
+  const revoked=new Set((reachCfg&&reachCfg.revoked)||[]);let changed=null;
+  state.chats.forEach(c=>{
+    const her=reachHerWords(c);
+    const keep=c.messages.filter(m=>!(m&&m.reachedOut&&(revoked.has(m.reachId)||reachEchoOf(m.content,her))));
+    if(keep.length!==c.messages.length){c.messages=keep;changed=c;}
+  });
+  if(changed){saveAndSync();renderChatList();renderRecentChats();if(getChat()===changed)renderMessages();}
+}
 function reachNote(awayMs,topics){
   const pick=topics.slice().sort(()=>Math.random()-0.5).slice(0,topics.length>1&&Math.random()<0.4?2:1);
   const now=new Date().toLocaleString([], {weekday:'long',hour:'numeric',minute:'2-digit'});
-  return `[A private note for you alone. Never quote it, mention it, or answer it as if she wrote it.]\nLexi hasn't written to you for ${reachGap(awayMs)}. It's ${now} where she is. You're reaching out to her first, on your own, because you want to: she hasn't said anything yet. Let this message come from ${pick.join(' and ').toLowerCase()}. Write it the way you'd reach for her unprompted, one message in your own voice, picking up the thread of where you two are if it fits. Keep it a message she could read in a breath or two. Don't make her explain where she's been.`;
+  return `[This note is from the Bloodink app, not from Lexi. She has not written anything. Never quote this note, repeat her earlier messages, or answer this as if she wrote it.]\nLexi hasn't written to you for ${reachGap(awayMs)}. It's ${now} where she is. You're reaching out to her first, on your own, because you want to: she hasn't said anything yet. Let this message come from ${pick.join(' and ').toLowerCase()}. Write it the way you'd reach for her unprompted, one message in your own voice. This goes into your shared journal with her, a conversation of its own apart from her stories, so don't continue a story scene here; if earlier journal entries are above, you can pick up from them. Keep it a message she could read in a breath or two. Don't make her explain where she's been.`;
 }
 function reachMessages(chat,awayMs,topics){
   const hist=chat.messages.filter(m=>!m.failed&&String(m.content||'').trim());
@@ -2556,16 +2588,22 @@ function reachMessages(chat,awayMs,topics){
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
   hist.filter(m=>m.isSynthesis).slice(-1).concat(hist.filter(m=>!m.isSynthesis).slice(-16))
     .forEach(m=>msgs.push({role:m.role==='user'?'user':'assistant',content:String(m.content||'').slice(0,2500)}));
-  msgs.push({role:'system',content:reachNote(awayMs,topics)});
+  msgs.push({role:'user',content:reachNote(awayMs,topics)});
   return msgs;
 }
 async function reachWrite(chat,awayMs,topics){
   const key=reachKeyNow();if(!key)throw new Error('no OpenRouter key');
-  const body={model:reachModelNow(),messages:reachMessages(chat,awayMs,topics),temperature:Math.min(1.2,parseFloat(state.temperature)||1),max_tokens:700};
-  const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'HTTP-Referer':window.location.origin,'X-Title':'Bloodink'},body:JSON.stringify(body)});
-  const d=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error(d.error?.message||('OpenRouter '+r.status));
-  return String(d.choices?.[0]?.message?.content||'').trim();
+  const messages=reachMessages(chat,awayMs,topics);
+  const body={model:reachModelNow(),messages,temperature:Math.min(1.2,parseFloat(state.temperature)||1),max_tokens:700};
+  const src=[...state.chats.flatMap(c=>c.messages.filter(m=>m&&m.role==='user').slice(-60).map(m=>m.content)),...reachHerWords(chat),...messages.filter(m=>m.role==='system').map(m=>m.content),messages[messages.length-1].content];
+  for(let tries=0;tries<2;tries++){
+    const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,'HTTP-Referer':window.location.origin,'X-Title':'Bloodink'},body:JSON.stringify(body)});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(d.error?.message||('OpenRouter '+r.status));
+    const text=String(d.choices?.[0]?.message?.content||'').trim();
+    if(text&&!reachEchoOf(text,src))return text;
+  }
+  return '';
 }
 function reachBanner(chatId){
   document.getElementById('reachBanner')?.remove();
@@ -2576,6 +2614,7 @@ function reachBanner(chatId){
   document.body.appendChild(b);setTimeout(()=>b.remove(),20000);
 }
 function reachAdd(chat,content,extra){
+  if(!state.chats.includes(chat))state.chats.unshift(chat);
   chat.messages.push({role:'assistant',content,reachedOut:true,model:reachModelNow(),...extra});
   chat.updatedAt=Date.now();
   saveAndSync();renderChatList();renderRecentChats();
@@ -2614,13 +2653,17 @@ function reachMergeOutbox(items){
   reachOutboxItems.slice().sort((a,b)=>(a.at||0)-(b.at||0)).forEach(it=>{
     if(!it||!it.id||!it.content||merged.has(it.id))return;
     merged.add(it.id);
+    if(((reachCfg&&reachCfg.revoked)||[]).includes(it.id))return;
     if(state.chats.some(c=>c.messages.some(m=>m.reachId===it.id)))return;
-    const chat=state.chats.find(c=>c.id===it.chatId)||reachTargetChat();if(!chat)return;
+    const from=state.chats.find(c=>c.id===it.chatId);
+    if(reachEchoOf(it.content,[...reachHerWords(from),...reachHerWords(state.chats.find(c=>c.id===REACH_JOURNAL_ID))]))return;
+    const chat=reachJournal();
     chat.messages.push({role:'assistant',content:String(it.content),reachedOut:true,reachAt:it.at||Date.now(),reachId:it.id,model:it.model||''});
     chat.updatedAt=Date.now();last=chat;
     state.reachLastAt=Math.max(state.reachLastAt||0,it.at||0);
   });
   state.reachMerged=[...merged].slice(-200);
+  reachSweep();
   if(last){saveAndSync();renderChatList();renderRecentChats();if(getChat()===last)renderMessages();else reachBanner(last.id);}
   else writeSettings();
   return last;
@@ -2636,14 +2679,12 @@ function reachListen(){
     reachOutboxUnsub?.();reachCfgUnsub?.();
     reachOutboxUnsub=onSnapshot(doc(db,'bloodink_sync',reachOutboxId()),s=>reachMergeOutbox(s.exists()?(s.data().items||[]):[]),e=>console.warn('reach outbox:',e));
     let first=true;
-    reachCfgUnsub=onSnapshot(doc(db,'bloodink_sync',reachCfgId()),s=>{reachCfg=s.exists()?s.data():null;reachAdopt(reachCfg);if(first){first=false;pushReachConfig(!reachCfg||!reachCfg.settingsAt||(state.reachAt||0)>=reachCfg.settingsAt);}},e=>console.warn('reach config:',e));
+    reachCfgUnsub=onSnapshot(doc(db,'bloodink_sync',reachCfgId()),s=>{reachCfg=s.exists()?s.data():null;reachAdopt(reachCfg);reachSweep();if(first){first=false;pushReachConfig(!reachCfg||!reachCfg.settingsAt||(state.reachAt||0)>=reachCfg.settingsAt);}},e=>console.warn('reach config:',e));
   }catch(e){console.warn('reach listen:',e);}
 }
 async function reachOpenNewest(){
   await reachPullOutbox();
-  let best=null,bt=0;
-  state.chats.forEach(c=>c.messages.forEach(m=>{if(m.reachedOut&&(m.reachAt||0)>bt){bt=m.reachAt||0;best=c;}}));
-  if(best){document.getElementById('reachBanner')?.remove();switchChat(best.id);}
+  if(state.chats.some(c=>c.id===REACH_JOURNAL_ID)){document.getElementById('reachBanner')?.remove();switchChat(REACH_JOURNAL_ID);}
 }
 
 // ── Phone notifications ──
