@@ -9,6 +9,7 @@ import webpush from 'web-push';
 const DEFAULT_MODEL='deepseek/deepseek-v3.2';
 const FREQ={rarely:{perDay:0.4,gapH:30},sometimes:{perDay:1,gapH:10},often:{perDay:2.5,gapH:4}};
 const FORCE=process.env.FORCE==='true';
+const CHECK=process.env.CHECK==='true';  // only report whether her memories describe his character; writes and sends nothing
 
 function done(msg){console.log(msg);process.exit(0);}
 if(!process.env.BLOODINK_CODE)done('Waiting for setup: add the BLOODINK_CODE (or BLOOD_INK) secret.');
@@ -79,6 +80,17 @@ function echoOf(text,sources){
   return false;
 }
 
+// The character he writes as, read from her memories (read only). Sephy and Sephtis are one name.
+function charAliases(name){const n=String(name||'').trim().toLowerCase();if(!n)return [];if(n==='sephy'||n==='sephtis')return ['sephy','sephtis'];return [n];}
+function charMems(mems,aliases){
+  if(!aliases.length)return [];
+  const re=new RegExp('\\b('+aliases.map(a=>a.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')\\b','i');
+  const rank=m=>(m.pinned?0:1)*10+({high:0,medium:1,low:2}[m.priority]??1);
+  const hit=mems.filter(m=>m&&!m.archived&&re.test(`${m.name||''} ${(m.keywords||[]).join(' ')} ${m.content||''}`)).sort((a,b)=>rank(a)-rank(b));
+  const out=[];let len=0;for(const m of hit){const t=String(m.content||'');if(len+t.length>12000)continue;out.push(m);len+=t.length;}
+  return out;
+}
+
 // ── Decide ──
 const cfgId=code.s+'__reach',outId=code.s+'__outbox';
 const cfg=await getDoc(cfgId);
@@ -98,7 +110,9 @@ if(!cfg)done('Bloodink has not saved its reach-out settings yet.');
     }
   }
 }
-const set={on:true,freq:'sometimes',cap:2,away:3,quietFrom:'23:00',quietTo:'09:00',showWords:false,model:'',topics:[],...(cfg.settings||{})};
+const set0={...(cfg.settings||{})};
+if(CHECK){const sd=await getDoc(code.s);const n=charMems(((sd&&sd.memories)||[]),charAliases(set0.charName||'Sephy')).length;done(n?`Check: ${n} of her memories describe him, so he can write in character from them.`:'Check: none of her memories mention him by name.');}
+const set={charName:'Sephy',on:true,freq:'sometimes',cap:2,away:3,quietFrom:'23:00',quietTo:'09:00',showWords:false,model:'',topics:[],...(cfg.settings||{})};
 const subs=Object.entries(cfg.subs||{}).filter(([,s])=>s&&s.endpoint&&s.keys);
 if(!set.on)done('Off: reaching out is switched off in Bloodink.');
 if(!subs.length||!cfg.vapid?.pub||!cfg.vapid?.priv)done('No phone has buzz turned on yet.');
@@ -132,17 +146,20 @@ const chat=chats.find(c=>c.id==='bloodink-journal')||{id:'bloodink-journal',mess
 const hist=(chat.messages||[]).filter(m=>m&&!m.failed&&String(m.content||'').trim());
 const lastUser=[...hist].reverse().find(m=>m.role==='user')||{content:''};
 const persona=String(set.persona||'').trim();
+const charName=String(set.charName||'').trim();
+const cMems=persona?[]:charMems((data.memories||[]),charAliases(charName));
 const norm=t=>String(t||'').toLowerCase().trim(),probe=norm(lastUser.content+' '+persona.slice(0,4000));
 const mems=(data.memories||[]).filter(x=>x&&!x.archived);
 const pinned=mems.filter(x=>x.pinned),matched=mems.filter(x=>!x.pinned&&(x.keywords||[]).map(norm).some(k=>k&&probe.includes(k)));
 matched.sort((a,b)=>({high:0,medium:1,low:2}[a.priority]??1)-({high:0,medium:1,low:2}[b.priority]??1));
-const useMems=[...pinned,...matched.slice(0,Math.max(0,(cfg.maxMemories||3)-pinned.length))];
+const useMems=[...pinned,...matched.slice(0,Math.max(0,(cfg.maxMemories||3)-pinned.length))].filter(m=>!cMems.includes(m));
 
 const pick=topics.slice().sort(()=>Math.random()-0.5).slice(0,topics.length>1&&Math.random()<0.4?2:1);
 const away=now-(lastActive||chat.updatedAt||now);
 const when=new Date().toLocaleString('en-US',{timeZone:cfg.tz||'America/Toronto',weekday:'long',hour:'numeric',minute:'2-digit'});
 const note=`[This note is from the Bloodink app, not from her. She has not written anything. Never quote this note, repeat her earlier messages, or answer this as if she wrote it.]\nShe hasn't written to you for ${gapWords(away)}. It's ${when} where she is. You're reaching out to her first, on your own, because you want to: she hasn't said anything yet. Let this message come from ${pick.join(' and ').toLowerCase()}. Write it the way you'd reach for her unprompted, one message in your own voice. This goes into your shared journal with her, a conversation of its own apart from her stories, so don't continue a story scene here; if earlier journal entries are above, you can pick up from them. ${pick.some(t=>/poem|poetry|letter/i.test(t))?'If it is a poem or a letter, let it have the shape of one, and keep it something she can read in a minute.':'Keep it a message she could read in a breath or two.'} Don't make her explain where she's been.`;
-const msgs=[{role:'system',content:persona?`${persona}\n\n---\nYou are this character. Write in first person, fully in character, in his own voice, the way he would reach for her. Never step out of character, never mention being an AI, an app, or Bloodink, and never describe yourself from the outside.`:(cfg.systemPrompt||'You are Bloodink.')}];
+const rpRules=`You are this character. Write in first person, fully in character, in his own voice, the way he would reach for her. Never step out of character, never mention being an AI, an app, or Bloodink, and never describe yourself from the outside.`;
+const msgs=[{role:'system',content:cMems.length?`You are ${charName}. Everything below is what she has saved about you, your world and the two of you, in her own memories.\n\n${cMems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}\n\n---\n${rpRules}`:persona?`${persona}\n\n---\nYou are this character. Write in first person, fully in character, in his own voice, the way he would reach for her. Never step out of character, never mention being an AI, an app, or Bloodink, and never describe yourself from the outside.`:(cfg.systemPrompt||'You are Bloodink.')}];
 if(useMems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${useMems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
 hist.filter(m=>m.isSynthesis).slice(-1).concat(hist.filter(m=>!m.isSynthesis).slice(-16))
   .forEach(m=>msgs.push({role:m.role==='user'?'user':'assistant',content:String(m.content||'').slice(0,2500)}));
@@ -158,7 +175,7 @@ async function ask(){
 }
 let text='';
 try{text=await ask();}catch(e){console.log('First try failed: '+e.message);await new Promise(r=>setTimeout(r,8000));text=await ask();}
-const echoSrc=[...chats.flatMap(c=>(c.messages||[]).filter(m=>m&&m.role==='user').slice(-60).map(m=>m.content)),...hist.filter(m=>m.role==='user').map(m=>m.content),note,cfg.systemPrompt||'',persona,...useMems.map(m=>m.content)];
+const echoSrc=[...chats.flatMap(c=>(c.messages||[]).filter(m=>m&&m.role==='user').slice(-60).map(m=>m.content)),...hist.filter(m=>m.role==='user').map(m=>m.content),note,cfg.systemPrompt||'',persona,...cMems.map(m=>m.content),...useMems.map(m=>m.content)];
 if(text&&echoOf(text,echoSrc)){console.log('The reply only echoed her words or the note, so it was thrown away. Trying once more.');text=await ask().catch(()=>'');}
 if(text&&echoOf(text,echoSrc)){console.log('The second reply echoed too. Nothing sent.');process.exit(0);}
 if(!text){console.log('The model sent back nothing. Nothing sent.');process.exit(1);}

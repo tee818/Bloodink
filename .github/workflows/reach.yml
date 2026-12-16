@@ -11,6 +11,10 @@ on:
         description: 'Have him write now (skips timing, chance and quiet hours)'
         type: boolean
         default: false
+      check:
+        description: 'Only check whether her memories describe him (writes and sends nothing)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -34,3 +38,4 @@ jobs:
         env:
           BLOODINK_CODE: ${{ secrets.BLOODINK_CODE || secrets.BLOOD_INK }}
           FORCE: ${{ github.event.inputs.force == 'true' }}
+          CHECK: ${{ github.event.inputs.check == 'true' }}
