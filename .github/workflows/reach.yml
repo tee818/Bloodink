@@ -1,6 +1,6 @@
 # Bloodink reaches out first: every hour this checks T's settings in Bloodink
 # and now and then has him write to her and buzz her phone. See reach/reach.mjs.
-# It needs one secret, BLOODINK_CODE, copied from Bloodink's Settings.
+# It needs one secret, BLOODINK_CODE (or BLOOD_INK), copied from Bloodink's Settings.
 name: Bloodink reaches out
 on:
   schedule:
@@ -32,5 +32,5 @@ jobs:
       - run: node reach.mjs
         working-directory: reach
         env:
-          BLOODINK_CODE: ${{ secrets.BLOODINK_CODE }}
+          BLOODINK_CODE: ${{ secrets.BLOODINK_CODE || secrets.BLOOD_INK }}
           FORCE: ${{ github.event.inputs.force == 'true' }}
