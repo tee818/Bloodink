@@ -339,7 +339,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     <div class="firebase-box">
       <div class="firebase-box-title">🪶 Featherless (open & fine-tuned models)</div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Featherless API Key</label><input type="password" class="form-input" id="featherlessKeyInput" placeholder="rc_..."></div>
-      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Models, one per line (copy the name from the model's Featherless page)</label><textarea class="form-input" id="featherlessModelsInput" rows="3" placeholder="SevenOfNine/Aura-4o-Rebirth-Gemma-4-E4B-Merged"></textarea></div>
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">More models, one per line (copy the name from the model's Featherless page). GPT-4o distil 70B, Helcyon Mercury 12B and Cydonia 24B are already in your list.</label><textarea class="form-input" id="featherlessModelsInput" rows="3" placeholder="SevenOfNine/Aura-4o-Rebirth-Gemma-4-E4B-Merged"></textarea></div>
       <div class="form-group" style="margin-bottom:0;"><label class="form-label">Longest reply (tokens): <span id="flMaxValue">4000</span></label><input type="range" class="form-input" id="featherlessMaxInput" min="1000" max="16000" step="500" value="4000" oninput="document.getElementById('flMaxValue').textContent=this.value"><small style="color:var(--text-muted);font-size:12px;">Most fine-tunes on Featherless hold about 32K tokens in total. If one errors about length, lower this or the context sliders below.</small></div>
     </div>
     <div class="firebase-box">
@@ -566,11 +566,23 @@ const MODELS=[
 // Models from your own Azure account and from Featherless join the list above
 // with ids that start "azure:" or "featherless:". Every other model still goes
 // to OpenRouter exactly as before, and existing chats are never changed.
+const FEATHERLESS_PICKS=[
+  {id:'KaraKaraModel/gpt4o-distil-paperwitch-abliteration-L33-70b',name:'GPT-4o distil 70B'},
+  {id:'XeyonAI/Mistral-Helcyon-Mercury-12b-v3.2',name:'Helcyon Mercury 12B'},
+  {id:'TheDrummer/Cydonia-24B-v4.3',name:'Cydonia 24B v4.3'},
+];
 function linesOf(t){return String(t||'').split(/[\n,]/).map(x=>x.trim()).filter(Boolean);}
 function rebuildCustomModels(){
   for(let i=MODELS.length-1;i>=0;i--)if(MODELS[i].custom)MODELS.splice(i,1);
   if(state.azureEndpoint&&state.azureKey)linesOf(state.azureDeployments).forEach(d=>MODELS.push({id:'azure:'+d,name:d+' (Azure)',provider:'Azure',hasFn:true,vision:true,custom:true}));
-  if(state.featherlessKey)linesOf(state.featherlessModels).forEach(m=>MODELS.push({id:'featherless:'+m,name:m.split('/').pop(),provider:'Featherless',hasFn:false,custom:true}));
+  if(state.featherlessKey){
+    const mine=linesOf(state.featherlessModels);
+    mine.forEach(m=>MODELS.push({id:'featherless:'+m,name:m.split('/').pop(),provider:'Featherless',hasFn:false,custom:true}));
+    // Writing models T picked (Dec 16). They show on every device with a Featherless key,
+    // next to whatever is typed in the box, and never twice.
+    const have=new Set(mine.map(m=>m.toLowerCase()));
+    FEATHERLESS_PICKS.forEach(p=>{if(!have.has(p.id.toLowerCase()))MODELS.push({id:'featherless:'+p.id,name:p.name,provider:'Featherless',hasFn:false,custom:true});});
+  }
   if(state.tinkerKey)tinkerModelList().forEach(m=>MODELS.push({id:'tinker:'+m,name:(m==='thinkingmachines/Inkling-2-Mini-Base'?'Inkling 2 Mini Base':m.split('/').pop())+' (Tinker)',provider:'Tinker',hasFn:false,custom:true}));
 }
 function tinkerModelList(){const l=linesOf(state.tinkerModels);return l.length?l:['thinkingmachines/Inkling-2-Mini-Base'];}
