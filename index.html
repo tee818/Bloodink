@@ -124,6 +124,15 @@ html,body{height:100%;background:var(--bg-primary);color:var(--text-primary);fon
 .msg-doc-chip{display:flex;align-items:center;gap:6px;background:var(--bg-tertiary);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--text-secondary)}
 .streaming-cursor{display:inline-block;width:2px;height:1em;background:var(--accent);margin-left:2px;animation:blink 0.7s infinite;vertical-align:text-bottom}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+#voiceMode{position:fixed;inset:0;z-index:9000;background:var(--bg-primary,#0b0b0f);display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(env(safe-area-inset-top,0px) + 24px) 20px calc(env(safe-area-inset-bottom,0px) + 28px)}
+#voiceMode.open{display:flex}
+#vmOrb{width:180px;height:180px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.35),var(--accent) 45%,rgba(0,0,0,.55));box-shadow:0 0 60px var(--accent);transition:transform .12s ease-out;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#voiceMode.thinking #vmOrb{animation:vmThink 1.1s ease-in-out infinite}
+#voiceMode.speaking #vmOrb{animation:vmSpeak .9s ease-in-out infinite}
+#voiceMode.idle #vmOrb{opacity:.55}
+@keyframes vmThink{0%,100%{transform:scale(.9);opacity:.7}50%{transform:scale(1);opacity:1}}
+@keyframes vmSpeak{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+.vm-btn{background:none;border:1px solid var(--accent);color:var(--text-primary);border-radius:24px;padding:10px 22px;font-size:15px;cursor:pointer}
 .voice-recording{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:var(--bg-secondary);border:1px solid var(--accent);padding:16px 24px;border-radius:24px;display:none;align-items:center;gap:12px;z-index:50;box-shadow:0 4px 20px var(--shadow);min-width:280px}
 .voice-recording.active{display:flex}
 .voice-recording{max-width:calc(100vw - 32px);box-sizing:border-box;flex-wrap:wrap;justify-content:center}
@@ -282,6 +291,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       <div class="input-actions">
         <label class="input-action-btn" title="Attach image"><input type="file" accept="image/*" multiple onchange="attachImage(event)" style="display:none;"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></label>
         <label class="input-action-btn" title="Attach document"><input type="file" accept=".pdf,.doc,.docx,.txt,.md,.rtf,.csv,.json,.html,.js,.py" multiple onchange="attachDocument(event)" style="display:none;"><svg viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M13 2v7h7"/></svg></label>
+        <button class="input-action-btn" title="Talk out loud" onclick="openVoiceMode()"><svg viewBox="0 0 24 24"><path d="M3 10v4M7 6v12M11 3v18M15 7v10M19 10v4"/></svg></button>
         <button class="input-action-btn" id="micButton" onclick="toggleVoice()"><svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
       </div>
       <button class="send-button" id="sendButton" onclick="sendMessage()" disabled><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
@@ -573,6 +583,15 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
 </div>
 
 <div class="toast" id="toast"></div>
+<div id="voiceMode" class="idle">
+  <div style="width:100%;display:flex;justify-content:space-between;align-items:center;"><span id="vmChatTitle" style="color:var(--text-secondary);font-size:14px;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span><button class="vm-btn" onclick="closeVoiceMode()">End</button></div>
+  <div style="display:flex;flex-direction:column;align-items:center;gap:26px;">
+    <div id="vmOrb" onclick="vmOrbTap()"></div>
+    <div id="vmStatus" style="color:var(--text-primary);font-size:18px;text-align:center;">Tap to start</div>
+    <div id="vmCaption" style="color:var(--text-secondary);font-size:14px;text-align:center;max-width:420px;min-height:40px;"></div>
+  </div>
+  <div style="display:flex;gap:12px;"><button class="vm-btn" id="vmPauseBtn" onclick="vmPauseToggle()">Pause</button></div>
+</div>
 <div id="updateBar" style="display:none;position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);z-index:9999;background:var(--accent);color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;box-shadow:0 4px 20px rgba(0,0,0,.5);cursor:pointer;max-width:92vw;text-align:center;">A newer Bloodink is ready. Tap to update — your chats and memories stay.</div>
 
 <script type="module">
@@ -1233,6 +1252,7 @@ function updateStreamingMessage(idx,content,done){
   const el=document.getElementById(`msg-content-${idx}`);
   if(!el)return;
   el.innerHTML=md(content)+(done?'':'<span class="streaming-cursor"></span>');
+  if(window._vmStream)window._vmStream(idx,content,done);
   const c=document.getElementById('messagesContainer');
   c.scrollTop=c.scrollHeight;
 }
@@ -1853,7 +1873,7 @@ async function sendMessage(isRegen=false){
       updateStreamingMessage(msgIdx,assistantMsg.content,true);
       chat.updatedAt=Date.now();
       saveAndSync();
-      if(state.voiceAuto&&getChat()===chat)setTimeout(()=>speakMsg(msgIdx),50);
+      if(state.voiceAuto&&getChat()===chat&&!vm.on)setTimeout(()=>speakMsg(msgIdx),50);
       bgMem(chat.messages,chat).catch(e=>console.error(e));
       runSynthesis(chat).catch(e=>console.error(e));
     }
@@ -2048,6 +2068,135 @@ async function deepgramSpeak(chunks,run,c){
     ws.onclose=ev=>{if(finished)return;if(!opened)fail('Deepgram didn\'t accept the connection. Check that the API key in Settings is right and that it still has credit');else fail('the connection to Deepgram closed early'+(ev&&ev.reason?' ('+ev.reason+')':''));};
   });
 }
+
+// ── Talk out loud: a full-screen voice conversation inside the open chat.
+// She speaks, Groq turns it into text and it's sent like any message (saved in this chat as usual),
+// he answers in his chosen voice sentence by sentence as the reply is written, then he listens again.
+const vm={on:false,paused:false,state:'idle',stream:null,rec:null,loop:null,speaker:null,run:0,followIdx:-1,spokenTo:0,wake:null,sendAt:0};
+function vmSet(st,txt){vm.state=st;const el=document.getElementById('voiceMode');el.classList.remove('idle','listening','thinking','speaking');el.classList.add(st);document.getElementById('vmStatus').textContent=txt;if(st!=='listening')document.getElementById('vmOrb').style.transform='';}
+function vmCaption(t){document.getElementById('vmCaption').textContent=t||'';}
+async function openVoiceMode(){
+  unlockVoiceAudio();wakeVoiceCtx();
+  let chat=getChat();if(!chat){createNewChat();chat=getChat();}
+  if(!state.groqKey&&!(window.SpeechRecognition||window.webkitSpeechRecognition)){showToast('Talking out loud needs your Groq key in Settings so he can hear you',8000);return;}
+  vm.on=true;vm.paused=false;document.getElementById('voiceMode').classList.add('open');document.getElementById('vmPauseBtn').textContent='Pause';
+  document.getElementById('vmChatTitle').textContent=chat?chat.title||'':'';vmCaption('');
+  try{if('wakeLock'in navigator)vm.wake=await navigator.wakeLock.request('screen');}catch(e){}
+  if(voiceEngineNow()==='kokoro')showToast('Bloodink\'s own free voice is slow on phones. Deepgram answers much faster',7000);
+  vmListen();
+}
+window.openVoiceMode=openVoiceMode;
+function vmStopListening(){if(vm.loop){clearInterval(vm.loop);vm.loop=null;}if(vm.rec){try{vm.rec.onstop=null;if(vm.rec.state!=='inactive')vm.rec.stop();}catch(e){}vm.rec=null;}if(vm.recog){try{vm.recog.onend=null;vm.recog.abort();}catch(e){}vm.recog=null;}}
+function closeVoiceMode(){vm.on=false;vm.run++;vmStopListening();stopSpeaking();if(vm.stream){vm.stream.getTracks().forEach(t=>t.stop());vm.stream=null;}try{vm.wake&&vm.wake.release();}catch(e){}vm.wake=null;document.getElementById('voiceMode').classList.remove('open');vmSet('idle','Tap to start');}
+window.closeVoiceMode=closeVoiceMode;
+function vmPauseToggle(){vm.paused=!vm.paused;document.getElementById('vmPauseBtn').textContent=vm.paused?'Resume':'Pause';if(vm.paused){vm.run++;vmStopListening();stopSpeaking();vmSet('idle','Paused. Tap Resume or the circle');}else vmListen();}
+window.vmPauseToggle=vmPauseToggle;
+function vmOrbTap(){unlockVoiceAudio();wakeVoiceCtx();
+  if(vm.paused){vmPauseToggle();return;}
+  if(vm.state==='speaking'||vm.state==='thinking'){vm.run++;stopSpeaking();vmListen();return;}   // interrupt him and talk
+  if(vm.state==='listening'&&vm.rec&&vm.heard){vm.forceStop=true;return;}                          // done talking, send now
+  if(vm.state==='idle')vmListen();}
+window.vmOrbTap=vmOrbTap;
+async function vmListen(){
+  if(!vm.on||vm.paused)return;vmStopListening();const run=++vm.run;vm.heard=false;vm.forceStop=false;
+  vmSet('listening','Listening…');
+  if(!state.groqKey)return vmListenBrowser(run);
+  try{if(!vm.stream||!vm.stream.active)vm.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
+  catch(e){vmSet('idle','Bloodink needs the microphone. Allow it, then tap the circle');return;}
+  if(run!==vm.run)return;
+  const ctx=getVoiceCtx();let an=null,data=null;
+  try{if(ctx){if(ctx.state!=='running')await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,600))]);if(vm.anStream!==vm.stream){const src=ctx.createMediaStreamSource(vm.stream);vm.an=ctx.createAnalyser();vm.an.fftSize=1024;src.connect(vm.an);vm.anStream=vm.stream;}an=vm.an;data=new Float32Array(an.fftSize);}}catch(e){an=null;}
+  const mime=pickVoiceMime();let rec;try{rec=new MediaRecorder(vm.stream,mime?{mimeType:mime,audioBitsPerSecond:32000}:undefined);}catch(e){rec=new MediaRecorder(vm.stream);}
+  const parts=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data);};vm.rec=rec;
+  rec.onstop=()=>{if(run!==vm.run)return;const type=rec.mimeType||mime||'audio/webm';vmTranscribe(new Blob(parts,{type}),type,run);};
+  rec.start(250);
+  const t0=Date.now();let floor=0,nFloor=0,voiced=0,lastVoice=0;
+  vm.loop=setInterval(()=>{
+    if(run!==vm.run){clearInterval(vm.loop);return;}
+    const now=Date.now();let rms=0;
+    if(an){an.getFloatTimeDomainData(data);for(let i=0;i<data.length;i++)rms+=data[i]*data[i];rms=Math.sqrt(rms/data.length);}
+    if(now-t0<350){floor+=rms;nFloor++;return;}
+    const thr=Math.max(0.012,(nFloor?floor/nFloor:0)*2.6);
+    document.getElementById('vmOrb').style.transform=`scale(${1+Math.min(.35,rms*6)})`;
+    if(rms>thr){voiced+=50;lastVoice=now;if(voiced>=200&&!vm.heard){vm.heard=true;vmSet('listening','Listening… (tap the circle when you\'re done, or just pause)');}}
+    const stop=vm.forceStop||(vm.heard&&now-lastVoice>1300)||(vm.heard&&now-t0>90000)||(!an&&now-t0>15000);
+    if(stop){clearInterval(vm.loop);vm.loop=null;if(!vm.heard&&an){return vmListen();}vmSet('thinking','Hearing you…');try{rec.stop();}catch(e){}}
+    else if(!vm.heard&&now-t0>30000){clearInterval(vm.loop);vm.loop=null;vmListen();}   // start fresh so a long quiet stretch isn't kept
+  },50);
+}
+function vmListenBrowser(run){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;const r=new SR();vm.recog=r;r.lang='en-US';r.interimResults=true;r.continuous=false;let final='';
+  r.onresult=e=>{let t='';for(const x of e.results){t+=x[0].transcript;if(x.isFinal)final=t;}vmCaption(t);};
+  r.onend=()=>{if(run!==vm.run)return;vm.recog=null;const t=(final||document.getElementById('vmCaption').textContent||'').trim();if(t)vmSend(t);else vmListen();};
+  r.onerror=e=>{if(e.error==='not-allowed'){vmSet('idle','Bloodink needs the microphone. Allow it, then tap the circle');vm.run++;}};
+  try{r.start();}catch(e){}
+}
+async function vmTranscribe(blob,type,run){
+  if(blob.size<2000){return vmListen();}
+  const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
+  let text='';
+  for(const model of['whisper-large-v3-turbo','whisper-large-v3']){
+    try{const fd=new FormData();fd.append('file',blob,'talk.'+ext);fd.append('model',model);fd.append('language','en');
+      const r=await fetch('https://api.groq.com/openai/v1/audio/transcriptions',{method:'POST',headers:{'Authorization':`Bearer ${state.groqKey}`},body:fd});
+      if(!r.ok){if(r.status===401){vmSet('idle','Groq didn\'t accept your key. Check it in Settings');return;}continue;}
+      text=((await r.json()).text||'').trim();break;}catch(e){}
+  }
+  if(run!==vm.run)return;
+  if(!text||/^(thank you\.?|thanks for watching!?|you)$/i.test(text)){return vmListen();}
+  vmSend(text);
+}
+async function vmSend(text){
+  if(!vm.on)return;const run=++vm.run;vmCaption('You: '+text);vmSet('thinking','Thinking…');
+  stopSpeaking();vm.speaker=vmMakeSpeaker(state);vm.followIdx=-1;vm.spokenTo=0;vm.sendAt=Date.now();
+  const inp=document.getElementById('inputField');inp.value=text;
+  try{await sendMessage();}catch(e){console.error(e);}
+  while(generating&&run===vm.run)await new Promise(r=>setTimeout(r,200));
+  if(run!==vm.run)return;
+  const sp=vm.speaker;
+  if(vm.followIdx<0){sp&&sp.stop();vmSet('idle','He didn\'t answer that time. Tap the circle to try again');return;}
+  const chat=getChat();const m=chat&&chat.messages[vm.followIdx];if(m)vmFeed(m.content||'',true);
+  try{await sp.done;}catch(e){if(run===vm.run)showToast('Voice: '+e.message,9000);}
+  if(run===vm.run&&vm.on&&!vm.paused)vmListen();
+}
+window._vmStream=(idx,content,done)=>{if(!vm.on||vm.state==='listening'||!vm.speaker)return;const chat=getChat();const m=chat&&chat.messages[idx];if(!m||m.role!=='assistant')return;if(vm.followIdx<0){if(Date.now()-vm.sendAt>600000)return;vm.followIdx=idx;}if(idx!==vm.followIdx)return;vmFeed(content||'',done);};
+// Hand finished sentences to his voice as soon as they're written.
+function vmFeed(content,done){const sp=vm.speaker;if(!sp)return;let rest=content.slice(vm.spokenTo);
+  if(!done){const re=/[.!?…]+["'”’)\]*_]*(\s|$)|\n+/g;let cut=-1,m;while((m=re.exec(rest)))cut=m.index+m[0].length;if(cut<=0)return;rest=rest.slice(0,cut);}
+  vm.spokenTo+=rest.length;const t=speakableText(rest.replace(/```[\s\S]*?(```|$)/g,' '));if(t){if(vm.state!=='speaking')vmSet('speaking','Speaking… (tap the circle to cut in)');sp.push(t);}if(done)sp.end();}
+// A speaker takes text bit by bit and plays it in order, in whichever voice is chosen.
+function vmMakeSpeaker(c){const engine=voiceEngineNow(c),run=speakRun;
+  if(engine==='deepgram'&&c.deepgramKey)return dgStreamSpeaker(c,run);
+  let q=[],ended=false,closed=false,res,rej;const done=new Promise((a,b)=>{res=a;rej=b;});let wake=null;
+  const loop=async()=>{try{for(;;){if(run!==speakRun){closed=true;return res();}
+      if(!q.length){if(ended){closed=true;return res();}await new Promise(r=>wake=r);wake=null;continue;}
+      const t=q.shift();
+      if(engine==='azure'&&c.voiceKey){const b=await azureSpeak(t,undefined,c);if(run!==speakRun)continue;await playBlob(b,run);}
+      else if(engine==='kokoro'){for(const ch of speechChunks(t,180)){const g=await kokoroSpeak(ch,c);if(run!==speakRun)break;if(g)await playPcm(g.pcm,g.sr,run);}}
+      else await deviceSpeak(speechChunks(t,220),run,c);}}catch(e){closed=true;rej(e);}};
+  loop();
+  return{push(t){q.push(t);wake&&wake();},end(){ended=true;wake&&wake();},stop(){ended=true;q=[];wake&&wake();},done};}
+function dgStreamSpeaker(c,run){
+  const SR=24000,ctx=getVoiceCtx();const speed=Math.min(1.5,Math.max(0.7,parseFloat(c.deepgramSpeed)||1));
+  const url=`wss://api.deepgram.com/v1/speak?model=${encodeURIComponent(c.deepgramVoice||'aura-2-jupiter-en')}&encoding=linear16&sample_rate=${SR}${speed!==1?'&speed='+speed:''}`;
+  let res,rej;const done=new Promise((a,b)=>{res=a;rej=b;});
+  let ws,open=false,ended=false,finished=false,buf='',sentFirst=false,q=[],outstanding=0,nextT=0,left=null,log=[],pumpT=null;
+  const finish=err=>{if(finished)return;finished=true;clearTimeout(pumpT);try{ws&&ws.readyState===1&&ws.send(JSON.stringify({type:'Close'}));}catch(e){}try{ws&&ws.close();}catch(e){}if(dgSocket===ws)dgSocket=null;
+    if(err)return rej(err);const wait=ctx?Math.max(0,(nextT-ctx.currentTime)*1000)+100:0;setTimeout(res,wait);};
+  const pump=()=>{if(finished)return;if(run!==speakRun)return finish();
+    while(open&&q.length){const t=q[0],now=Date.now();log=log.filter(x=>now-x.at<60000);const used=log.reduce((a,x)=>a+x.n,0);
+      if(used+t.length>2300&&log.length){clearTimeout(pumpT);pumpT=setTimeout(pump,Math.max(400,60000-(now-log[0].at)+200));return;}
+      q.shift();log.push({at:now,n:t.length});outstanding++;try{ws.send(JSON.stringify({type:'Speak',text:t}));ws.send(JSON.stringify({type:'Flush'}));}catch(e){return finish(new Error('the connection to Deepgram dropped'));}}
+    if(ended&&!q.length&&!buf&&outstanding===0&&open)finish();};
+  const take=force=>{if(buf&&(force||!sentFirst||buf.length>=160)){const t=buf.length>1900?buf.slice(0,1900):buf;buf=buf.slice(t.length);q.push(t);sentFirst=true;if(buf)return take(force);}};
+  try{ws=new WebSocket(url,['token',c.deepgramKey]);}catch(e){finish(new Error('Deepgram couldn\'t connect'));return{push(){},end(){},stop(){},done};}
+  ws.binaryType='arraybuffer';dgSocket=ws;
+  ws.onopen=()=>{open=true;pump();};
+  ws.onmessage=ev=>{if(run!==speakRun)return finish();
+    if(typeof ev.data==='string'){let m={};try{m=JSON.parse(ev.data);}catch(e){}if(m.type==='Flushed'){outstanding=Math.max(0,outstanding-1);pump();}else if(m.type==='Error'||m.err_msg)finish(new Error('Deepgram said: '+(m.description||m.err_msg)));return;}
+    if(!ctx)return;let b=new Uint8Array(ev.data);if(left){const j=new Uint8Array(left.length+b.length);j.set(left);j.set(b,left.length);b=j;left=null;}if(b.length&1){left=b.slice(-1);b=b.slice(0,-1);}if(!b.length)return;
+    const f=pcm16ToF32(b),ab=ctx.createBuffer(1,f.length,SR);ab.getChannelData(0).set(f);const s=ctx.createBufferSource();s.buffer=ab;s.connect(ctx.destination);const t=Math.max(ctx.currentTime+0.04,nextT);s.start(t);nextT=t+ab.duration;dgSources.push(s);s.onended=()=>{dgSources=dgSources.filter(x=>x!==s);};};
+  ws.onclose=ev=>{if(finished)return;finish(open?new Error('the connection to Deepgram closed early'):new Error('Deepgram didn\'t accept the connection. Check your Deepgram key in Settings and that it still has credit'));};
+  return{push(t){if(finished)return;buf+=(buf?' ':'')+t;take(false);pump();},end(){ended=true;take(true);pump();},stop(){ended=true;q=[];buf='';finish();},done};}
 function stopSpeaking(){speakRun++;speakingIdx=-1;dgStop();kokoroCancel();kokoroWaitStop();if(voiceSrc){try{voiceSrc.stop();}catch(e){}voiceSrc=null;}if(window._voiceAbort){try{window._voiceAbort.abort();}catch(e){}window._voiceAbort=null;}try{if(voiceAudio){voiceAudio.pause();voiceAudio.removeAttribute('src');voiceAudio.load();}}catch(e){}try{if('speechSynthesis'in window)speechSynthesis.cancel();}catch(e){}voiceUrls.forEach(u=>URL.revokeObjectURL(u));voiceUrls=[];setSpeakButtons();}
 window.stopSpeaking=stopSpeaking;
 async function speakText(raw,idx,cfg){
