@@ -1882,24 +1882,36 @@ window.showVoiceEngine=showVoiceEngine;
 // app never freezes). Downloaded once per device, then the browser keeps it. No key, no account, no cost.
 const KOKORO_LIB='https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/dist/kokoro.web.js';
 const KOKORO_MODEL='onnx-community/Kokoro-82M-v1.0-ONNX';
-let kokoroWorker=null,kokoroSeq=0,kokoroWaiting=new Map(),kokoroReady=false,kokoroFiles={},kokoroLastPct=-1;
+let kokoroWorker=null,kokoroSeq=0,kokoroWaiting=new Map(),kokoroReady=false,kokoroFiles={},kokoroLastPct=-1,kokoroStage='',kokoroStageAt=0,kokoroTicker=null,kokoroActive=0;
+// While he's getting ready, say what's happening every second so it never looks like nothing is going on.
+function kokoroWaitStart(){const t0=Date.now();kokoroActive=Math.max(kokoroActive,t0);kokoroWaitStop();kokoroTicker=setInterval(()=>{const sec=Math.round((Date.now()-t0)/1000);if(kokoroStage!=='gen'&&Date.now()-kokoroActive>180000){kokoroWaitStop();const err=new Error('his voice stopped responding while it loaded (3 minutes with no progress). Close Bloodink fully, reopen it and try again on Wi-Fi');kokoroWaiting.forEach(o=>o.rej(err));kokoroWaiting.clear();if(kokoroWorker){try{kokoroWorker.terminate();}catch(e){}kokoroWorker=null;}return;}let what=kokoroStage==='lib'?'Starting his voice':kokoroStage==='model'?(kokoroLastPct>=0&&kokoroLastPct<100?`Downloading his voice: ${kokoroLastPct}%`:'Setting up his voice on this device'):kokoroStage==='gen'?'Preparing his voice':'Waking his voice';const msg=`${what}… ${sec}s`;kokoroStatus(msg);showToast(msg,2500);},1000);}
+function kokoroWaitStop(){if(kokoroTicker){clearInterval(kokoroTicker);kokoroTicker=null;}}
+// Phones only let sound play straight from a tap, and making his voice takes a few seconds,
+// so the tap itself wakes a Web Audio player that stays allowed to play when the sound is ready.
+let voiceCtx=null,voiceSrc=null;
+function getVoiceCtx(){if(!voiceCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;try{voiceCtx=new AC();}catch(e){return null;}}return voiceCtx;}
+function wakeVoiceCtx(){const c=getVoiceCtx();if(!c)return;try{if(c.state!=='running')c.resume();const b=c.createBuffer(1,1,22050);const src=c.createBufferSource();src.buffer=b;src.connect(c.destination);src.start(0);}catch(e){}}
+async function playPcm(pcm,sr,run){if(run!==speakRun)return;const c=getVoiceCtx();if(c&&c.state!=='running'){try{await Promise.race([c.resume(),new Promise(r=>setTimeout(r,800))]);}catch(e){}}
+  if(!c||c.state!=='running')return playBlob(pcmToWav(pcm,sr),run);
+  return new Promise(res=>{const b=c.createBuffer(1,pcm.length,sr);b.getChannelData(0).set(pcm);const src=c.createBufferSource();src.buffer=b;src.connect(c.destination);voiceSrc=src;src.onended=()=>{if(voiceSrc===src)voiceSrc=null;res();};src.start(0);});}
 function kokoroWorkerCode(){return `
 let tts=null,loading=null,epoch=0,chain=Promise.resolve();
-async function load(){if(tts)return tts;if(!loading){loading=(async()=>{const {KokoroTTS}=await import(${JSON.stringify(KOKORO_LIB)});return await KokoroTTS.from_pretrained(${JSON.stringify(KOKORO_MODEL)},{dtype:'q8',device:'wasm',progress_callback:p=>{if(p&&p.status==='progress')postMessage({type:'progress',file:p.file,loaded:p.loaded,total:p.total});}});})();loading.catch(()=>{loading=null;});}tts=await loading;return tts;}
-onmessage=e=>{const d=e.data;if(d.type==='cancel'){epoch++;return;}const my=epoch;chain=chain.then(async()=>{try{const t=await load();if(d.text==null){postMessage({id:d.id,type:'ready'});return;}if(my!==epoch){postMessage({id:d.id,type:'skipped'});return;}const a=await t.generate(d.text,{voice:d.voice,speed:d.speed});const pcm=a.audio;postMessage({id:d.id,type:'audio',audio:pcm,sr:a.sampling_rate},[pcm.buffer]);}catch(err){postMessage({id:d.id,type:'error',message:String((err&&err.message)||err)});}});};`;}
+async function load(){if(tts)return tts;if(!loading){loading=(async()=>{postMessage({type:'stage',stage:'lib'});const {KokoroTTS}=await import(${JSON.stringify(KOKORO_LIB)});postMessage({type:'stage',stage:'model'});const m=await KokoroTTS.from_pretrained(${JSON.stringify(KOKORO_MODEL)},{dtype:'q8',device:'wasm',progress_callback:p=>{if(p&&p.status==='progress')postMessage({type:'progress',file:p.file,loaded:p.loaded,total:p.total});}});postMessage({type:'stage',stage:'ready'});return m;})();loading.catch(()=>{loading=null;});}tts=await loading;return tts;}
+onmessage=e=>{const d=e.data;if(d.type==='cancel'){epoch++;return;}const my=epoch;chain=chain.then(async()=>{try{const t=await load();if(d.text==null){postMessage({id:d.id,type:'ready'});return;}if(my!==epoch){postMessage({id:d.id,type:'skipped'});return;}postMessage({id:d.id,type:'stage',stage:'gen'});const a=await t.generate(d.text,{voice:d.voice,speed:d.speed});const pcm=a.audio;postMessage({id:d.id,type:'audio',audio:pcm,sr:a.sampling_rate},[pcm.buffer]);}catch(err){postMessage({id:d.id,type:'error',message:String((err&&err.message)||err)});}});};`;}
 function kokoroStatus(t){const el=document.getElementById('kokoroStatus');if(el&&t)el.textContent=t;}
 function getKokoroWorker(){
   if(kokoroWorker)return kokoroWorker;
   if(!('Worker'in window))throw new Error('this browser can\'t run Bloodink\'s own voice');
   const url=URL.createObjectURL(new Blob([kokoroWorkerCode()],{type:'text/javascript'}));
   kokoroWorker=new Worker(url,{type:'module'});
-  kokoroWorker.onmessage=e=>{const d=e.data;
+  kokoroWorker.onmessage=e=>{const d=e.data;kokoroActive=Date.now();
     if(d.type==='progress'){if(d.file&&d.total){kokoroFiles[d.file]={l:d.loaded||0,t:d.total};let l=0,t=0;for(const k in kokoroFiles){l+=kokoroFiles[k].l;t+=kokoroFiles[k].t;}const pct=Math.floor(l/t*100);if(pct!==kokoroLastPct&&t>5e6){kokoroLastPct=pct;const msg=`Getting his voice ready: ${pct}% of ${Math.round(t/1e6)} MB (only the first time on this device)`;kokoroStatus(msg);showToast(msg,6000);}}return;}
-    const w=kokoroWaiting.get(d.id);if(!w)return;kokoroWaiting.delete(d.id);
+    if(d.type==='stage'){kokoroStage=d.stage;kokoroStageAt=Date.now();if(d.stage==='gen'){const w=kokoroWaiting.get(d.id);if(w&&!w.timer)w.timer=setTimeout(()=>{if(kokoroWaiting.get(d.id)!==w)return;kokoroWaiting.delete(d.id);w.rej(new Error('he took over 2 minutes to make one sentence, so this phone may be too slow to run him. The device voice or Azure will still work'));},120000);}return;}
+    const w=kokoroWaiting.get(d.id);if(!w)return;kokoroWaiting.delete(d.id);if(w.timer)clearTimeout(w.timer);
     if(d.type==='error'){const msg=kokoroReady?d.message:'his voice couldn\'t load ('+d.message+'). Check the connection and try again';if(!kokoroReady){kokoroWorker=null;try{e.target.terminate();}catch(x){}kokoroWaiting.forEach(o=>o.rej(new Error(msg)));kokoroWaiting.clear();kokoroStatus('His voice didn\'t finish loading. Tap Hear to try again.');}w.rej(new Error(msg));return;}
     if(!kokoroReady){kokoroReady=true;kokoroStatus('His voice is saved on this device. Free forever, no key needed.');}
-    if(d.type==='audio')w.res(pcmToWav(d.audio,d.sr));else w.res(null);};
-  kokoroWorker.onerror=e=>{const msg=(e&&e.message)||'his voice couldn\'t load in this browser';kokoroWorker=null;kokoroWaiting.forEach(o=>o.rej(new Error(msg)));kokoroWaiting.clear();};
+    if(d.type==='audio')w.res({pcm:d.audio,sr:d.sr});else w.res(null);};
+  kokoroWorker.onerror=e=>{const msg='his voice stopped loading in this browser'+(e&&e.message?' ('+e.message+')':'');kokoroStage='';kokoroWorker=null;kokoroWaiting.forEach(o=>o.rej(new Error(msg)));kokoroWaiting.clear();};
   return kokoroWorker;
 }
 function kokoroSpeak(text,c){return new Promise((res,rej)=>{const w=getKokoroWorker();const id=++kokoroSeq;kokoroWaiting.set(id,{res,rej});if(!kokoroReady)kokoroStatus('Getting his voice ready…');w.postMessage({id,text,voice:c.kokoroVoice||'am_michael',speed:parseFloat(c.kokoroSpeed)||0.95});});}
@@ -1922,7 +1934,7 @@ async function azureSpeak(text,signal,c){
 function playBlob(blob,run){return new Promise((res,rej)=>{if(run!==speakRun)return res();const a=getVoiceAudio();const url=URL.createObjectURL(blob);voiceUrls.push(url);a.onended=()=>res();a.onerror=()=>rej(new Error('This device couldn\'t play the audio'));a.src=url;const p=a.play();if(p&&p.catch)p.catch(e=>rej(e.name==='NotAllowedError'?new Error('Tap Listen to start the voice (your phone needs a tap first)'):e));});}
 function deviceSpeak(chunks,run,c){return new Promise(res=>{if(!('speechSynthesis'in window)){showToast('This browser has no built-in voice');return res();}const vs=speechSynthesis.getVoices();let v=vs.find(x=>x.name===c.deviceVoice);if(!v){const en=vs.filter(x=>/^en/i.test(x.lang));v=en.find(x=>/(male|daniel|aaron|evan|nathan|tom|alex|arthur|fred|guy|ryan|google uk english male)/i.test(x.name)&&!/female/i.test(x.name))||en[0];}let i=0;const next=()=>{if(run!==speakRun||i>=chunks.length)return res();const u=new SpeechSynthesisUtterance(chunks[i++]);if(v){u.voice=v;u.lang=v.lang;}u.rate=0.95;u.pitch=0.95;u.onend=next;u.onerror=next;speechSynthesis.speak(u);};speechSynthesis.cancel();next();});}
 function setSpeakButtons(){document.querySelectorAll('[id^="speak-btn-"]').forEach(b=>{const i=parseInt(b.id.slice(10));b.textContent=speakingIdx===i?'■ Stop':'🔊 Listen';});}
-function stopSpeaking(){speakRun++;speakingIdx=-1;kokoroCancel();if(window._voiceAbort){try{window._voiceAbort.abort();}catch(e){}window._voiceAbort=null;}try{if(voiceAudio){voiceAudio.pause();voiceAudio.removeAttribute('src');voiceAudio.load();}}catch(e){}try{if('speechSynthesis'in window)speechSynthesis.cancel();}catch(e){}voiceUrls.forEach(u=>URL.revokeObjectURL(u));voiceUrls=[];setSpeakButtons();}
+function stopSpeaking(){speakRun++;speakingIdx=-1;kokoroCancel();kokoroWaitStop();if(voiceSrc){try{voiceSrc.stop();}catch(e){}voiceSrc=null;}if(window._voiceAbort){try{window._voiceAbort.abort();}catch(e){}window._voiceAbort=null;}try{if(voiceAudio){voiceAudio.pause();voiceAudio.removeAttribute('src');voiceAudio.load();}}catch(e){}try{if('speechSynthesis'in window)speechSynthesis.cancel();}catch(e){}voiceUrls.forEach(u=>URL.revokeObjectURL(u));voiceUrls=[];setSpeakButtons();}
 window.stopSpeaking=stopSpeaking;
 async function speakText(raw,idx,cfg){
   const c=cfg||state;stopSpeaking();const run=++speakRun;speakingIdx=idx;setSpeakButtons();
@@ -1930,10 +1942,18 @@ async function speakText(raw,idx,cfg){
   try{
     const engine=voiceEngineNow(c);
     if(engine==='kokoro'){
-      const chunks=speechChunks(text,260);
+      const chunks=speechChunks(text,180);
+      kokoroWaitStart();const t0=Date.now();
       // make the next sentence while the current one plays
       let pending=kokoroSpeak(chunks[0],c);
-      for(let k=0;k<chunks.length;k++){const blob=await pending;if(run!==speakRun)return;pending=k+1<chunks.length?kokoroSpeak(chunks[k+1],c):null;if(pending)pending.catch(()=>{});if(blob)await playBlob(blob,run);}
+      try{
+        for(let k=0;k<chunks.length;k++){const got=await pending;if(run!==speakRun)return;kokoroWaitStop();
+          if(k===0&&got){kokoroStatus(`His voice is ready on this device (his first words took ${Math.round((Date.now()-t0)/1000)}s). Free forever, no key needed.`);}
+          pending=k+1<chunks.length?kokoroSpeak(chunks[k+1],c):null;if(pending)pending.catch(()=>{});
+          if(got)await playPcm(got.pcm,got.sr,run);
+          if(run!==speakRun)return;
+          if(pending&&k+1<chunks.length){const wait=setTimeout(()=>{if(run===speakRun)kokoroWaitStart();},400);try{await Promise.race([pending.then(()=>{},()=>{})]);}finally{clearTimeout(wait);}}}
+      }finally{if(run===speakRun)kokoroWaitStop();}
     }else if(engine==='azure'){
       if(!c.voiceKey)throw new Error('add your Azure Speech key first, or pick Bloodink\'s own free voice');
       const ctl=new AbortController();window._voiceAbort=ctl;
@@ -1948,13 +1968,13 @@ async function speakText(raw,idx,cfg){
   finally{if(run===speakRun){speakingIdx=-1;setSpeakButtons();voiceUrls.forEach(u=>URL.revokeObjectURL(u));voiceUrls=[];}}
 }
 function speakMsg(i){const chat=getChat();const m=chat&&chat.messages[i];if(!m||m.role!=='assistant')return;speakText(m.content,i);}
-function toggleSpeak(i){unlockVoiceAudio();if(speakingIdx===i){stopSpeaking();return;}speakMsg(i);}
+function toggleSpeak(i){unlockVoiceAudio();wakeVoiceCtx();if(speakingIdx===i){stopSpeaking();return;}speakMsg(i);}
 window.toggleSpeak=toggleSpeak;window.speakMsg=speakMsg;
-function testVoice(){unlockVoiceAudio();speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,voiceFormValues());}
+function testVoice(){unlockVoiceAudio();wakeVoiceCtx();speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,voiceFormValues());}
 window.testVoice=testVoice;
-function hearDeviceVoice(){unlockVoiceAudio();const c=Object.assign(voiceFormValues(),{voiceEngine:'device'});speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,c);}
+function hearDeviceVoice(){unlockVoiceAudio();wakeVoiceCtx();const c=Object.assign(voiceFormValues(),{voiceEngine:'device'});speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,c);}
 window.hearDeviceVoice=hearDeviceVoice;
-function hearKokoroVoice(){unlockVoiceAudio();const c=Object.assign(voiceFormValues(),{voiceEngine:'kokoro'});speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,c);}
+function hearKokoroVoice(){unlockVoiceAudio();wakeVoiceCtx();const c=Object.assign(voiceFormValues(),{voiceEngine:'kokoro'});speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,c);}
 window.hearKokoroVoice=hearKokoroVoice;
 
 function openSettings(){document.getElementById('apiKeyInput').value=state.apiKey;document.getElementById('groqKeyInput').value=state.groqKey;document.getElementById('azureEndpointInput').value=state.azureEndpoint||'';document.getElementById('azureKeyInput').value=state.azureKey||'';document.getElementById('azureDeploymentsInput').value=state.azureDeployments||'';document.getElementById('featherlessKeyInput').value=state.featherlessKey||'';document.getElementById('featherlessModelsInput').value=state.featherlessModels||'';document.getElementById('featherlessMaxInput').value=state.featherlessMaxTokens||4000;document.getElementById('flMaxValue').textContent=state.featherlessMaxTokens||4000;document.getElementById('tinkerKeyInput').value=state.tinkerKey||'';document.getElementById('tinkerModelsInput').value=state.tinkerModels||'';document.getElementById('voiceKeyInput').value=state.voiceKey||'';document.getElementById('voiceRegionInput').value=state.voiceRegion||'eastus';document.getElementById('voiceNameInput').value=state.voiceName||'en-US-Jimmie:DragonHDFlashLatestNeural';document.getElementById('voiceCustomInput').value=state.voiceCustom||'';document.getElementById('voiceAutoInput').checked=!!state.voiceAuto;document.getElementById('voiceEngineInput').value=voiceEngineNow();document.getElementById('kokoroVoiceInput').value=state.kokoroVoice||'am_michael';document.getElementById('kokoroSpeedInput').value=state.kokoroSpeed||0.95;document.getElementById('kokoroSpeedValue').textContent=(parseFloat(state.kokoroSpeed)||0.95).toFixed(2);showVoiceEngine();fillDeviceVoices();document.getElementById('fbApiKey').value=state.fbApiKey;document.getElementById('fbProjectId').value=state.fbProjectId;document.getElementById('fbAppId').value=state.fbAppId;document.getElementById('fbSyncKey').value=state.fbSyncKey;document.getElementById('systemPromptInput').value=state.systemPrompt;document.getElementById('modelSelect').value=state.model;document.getElementById('temperatureInput').value=state.temperature;document.getElementById('tempValue').textContent=parseFloat(state.temperature).toFixed(3);document.getElementById('repetitionInput').value=state.repetitionPenalty;document.getElementById('repValue').textContent=state.repetitionPenalty;document.getElementById('ctxInput').value=state.ctxSize||20;document.getElementById('ctxValue').textContent=state.ctxSize||20;document.getElementById('recentCtxInput').value=state.recentCtx||12;document.getElementById('recentCtxValue').textContent=state.recentCtx||12;document.getElementById('synthInput').value=state.synthFreq||10;document.getElementById('synthValue').textContent=state.synthFreq||10;document.getElementById('thinkInput').value=Math.max(0,THINK_LEVELS.findIndex(l=>l.key===(state.thinkLevel||'default')));updateThinkNote();loadModelInfo();document.getElementById('settingsModal').classList.add('visible');}
