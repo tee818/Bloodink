@@ -350,7 +350,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     <div class="firebase-box">
       <div class="firebase-box-title">🪶 Featherless (open & fine-tuned models)</div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Featherless API Key</label><input type="password" class="form-input" id="featherlessKeyInput" placeholder="rc_..."></div>
-      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">More models, one per line (copy the name from the model's Featherless page). GPT-4o distil 70B, Helcyon Mercury 12B and Cydonia 24B are already in your list.</label><textarea class="form-input" id="featherlessModelsInput" rows="3" placeholder="SevenOfNine/Aura-4o-Rebirth-Gemma-4-E4B-Merged"></textarea></div>
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">More models, one per line (copy the name from the model's Featherless page). Bloodink's picks (the GPT-4o distils, Helcyon Mercury, Cydonia, Mag-Mell, Euryale and Rocinante) are already in your list.</label><textarea class="form-input" id="featherlessModelsInput" rows="3" placeholder="SevenOfNine/Aura-4o-Rebirth-Gemma-4-E4B-Merged"></textarea></div>
       <div class="form-group" style="margin-bottom:0;"><label class="form-label">Longest reply (tokens): <span id="flMaxValue">4000</span></label><input type="range" class="form-input" id="featherlessMaxInput" min="1000" max="16000" step="500" value="4000" oninput="document.getElementById('flMaxValue').textContent=this.value"><small style="color:var(--text-muted);font-size:12px;">Most fine-tunes on Featherless hold about 32K tokens in total. If one errors about length, lower this or the context sliders below.</small></div>
     </div>
     <div class="firebase-box">
@@ -693,6 +693,11 @@ const FEATHERLESS_PICKS=[
   {id:'KaraKaraModel/gpt4o-distil-paperwitch-abliteration-L33-70b',name:'GPT-4o distil 70B'},
   {id:'XeyonAI/Mistral-Helcyon-Mercury-12b-v3.2',name:'Helcyon Mercury 12B'},
   {id:'TheDrummer/Cydonia-24B-v4.3',name:'Cydonia 24B v4.3'},
+  {id:'MuXodious/gpt-4o-distil-Llama-3.3-70B-Instruct-PaperWitch-heresy',name:'GPT-4o distil 70B heresy'},
+  {id:'MuXodious/gpt-4o-distil-Llama-3.1-8B-Instruct-PaperWitch-heresy',name:'GPT-4o distil 8B heresy'},
+  {id:'inflatebot/MN-12B-Mag-Mell-R1',name:'Mag-Mell 12B'},
+  {id:'Sao10K/L3.3-70B-Euryale-v2.3',name:'Euryale 70B'},
+  {id:'TheDrummer/Rocinante-12B-v1.1',name:'Rocinante 12B'},
 ];
 function linesOf(t){return String(t||'').split(/[\n,]/).map(x=>x.trim()).filter(Boolean);}
 function rebuildCustomModels(){
