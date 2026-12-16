@@ -1,0 +1,11 @@
+<resources>
+    <color name="ground">#4A0E1B</color>
+    <color name="ground_deep">#2E0711</color>
+    <color name="ink">#FFFFFF</color>
+    <color name="soft">#F0C9D0</color>
+    <color name="muted">#E3B3BC</color>
+    <color name="accent">#FF6B81</color>
+    <color name="track">#7A2A39</color>
+    <color name="icon_bg">#1A090D</color>
+    <color name="icon_drop">#E8435E</color>
+</resources>

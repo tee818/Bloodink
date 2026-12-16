@@ -1,0 +1,8 @@
+<resources>
+    <color name="ground">#1A090D</color>
+    <color name="ground_deep">#0F0507</color>
+    <color name="soft">#D9B3BA</color>
+    <color name="muted">#A9858C</color>
+    <color name="accent">#E8435E</color>
+    <color name="track">#4A1E26</color>
+</resources>

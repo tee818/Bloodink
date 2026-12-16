@@ -1,0 +1,42 @@
+# Builds the Bloodink Android app (android-app/) and attaches Bloodink.apk to a release.
+name: Build Bloodink app
+on:
+  push:
+    branches: [bloodink-app]
+    paths: ['android-app/**', '.github/workflows/bloodink-app.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Build
+        run: gradle --no-daemon assembleRelease
+      - name: Name the file
+        run: cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Bloodink.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bloodink-app
+          path: ${{ runner.temp }}/Bloodink.apk
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep versionName app/build.gradle | grep -o "'[^']*'" | tr -d "'")
+          gh release delete "app-v$V" --yes --cleanup-tag || true
+          gh release create "app-v$V" "$RUNNER_TEMP/Bloodink.apk" --target "$GITHUB_SHA" \
+            --title "Bloodink app $V" \
+            --notes "Bloodink for Android with its Home screen widget. It opens your Bloodink inside Chrome, so your chats and memories are there."

@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' }
+
+def ks = System.getenv('BI_KS')
+
+android {
+    namespace 'io.github.tee818.bloodink'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'io.github.tee818.bloodink'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        if (ks) {
+            mine {
+                storeFile file(ks)
+                storePassword System.getenv('BI_PW')
+                keyAlias 'bloodink'
+                keyPassword System.getenv('BI_PW')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Her own key when it is given; otherwise the build machine's debug key.
+            signingConfig ks ? signingConfigs.mine : signingConfigs.debug
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies { implementation 'androidx.browser:browser:1.8.0' }
