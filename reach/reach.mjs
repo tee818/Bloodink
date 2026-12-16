@@ -10,7 +10,8 @@ const DEFAULT_MODEL='deepseek/deepseek-v3.2';
 const FREQ={rarely:{perDay:0.4,gapH:30},sometimes:{perDay:1,gapH:10},often:{perDay:2.5,gapH:4}};
 const FORCE=process.env.FORCE==='true';
 const CHECK=process.env.CHECK==='true';  // only report whether her memories describe his character; writes and sends nothing
-const SEED=process.env.SEED==='true';    // copy her memories about him into his own journal memory bank (her memories stay exactly as they are)
+const SEED=process.env.SEED==='true';
+const SEED_LOOKS=process.env.SEED_LOOKS==='true'; // copy only her memories about how he looks and speaks, plus an optional note of hers (ADD_MEM)    // copy her memories about him into his own journal memory bank (her memories stay exactly as they are)
 
 function done(msg){console.log(msg);process.exit(0);}
 if(!process.env.BLOODINK_CODE)done('Waiting for setup: add the BLOODINK_CODE (or BLOOD_INK) secret.');
@@ -124,6 +125,27 @@ if(!cfg)done('Bloodink has not saved its reach-out settings yet.');
   }
 }
 const set0={...(cfg.settings||{})};
+if(SEED_LOOKS){
+  const sd=await getDoc(code.s),name=set0.charName||'Sephy';
+  const found=charMems(((sd&&sd.memories)||[]),charAliases(name));
+  const bank=(cfg.journalMems||[]).filter(Boolean),had=new Set([...bank.map(m=>m.from).filter(Boolean),...bank.map(m=>String(m.content||''))]);
+  const kinds={LOOKS:0,SPEECH:0,BOTH:0,OTHER:0,UNSURE:0},pick=[];
+  for(const m of found){
+    let k='UNSURE';
+    try{
+      const r=await fetch(process.env.REACH_TEST_OR||'https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+code.or,'HTTP-Referer':'https://tee818.github.io/Bloodink/','X-Title':'Bloodink'},
+        body:JSON.stringify({model:DEFAULT_MODEL,temperature:0,max_tokens:5,messages:[{role:'system',content:'You sort notes about a fictional character. Answer with exactly one word: LOOKS, SPEECH, BOTH or OTHER.'},{role:'user',content:`Is this note mainly about how ${name} looks (his appearance or body) or how he speaks (his voice, speech or way of talking)? LOOKS, SPEECH, BOTH (both of those), or OTHER (mainly something else).\n\n${String(m.content||'').slice(0,6000)}`}]})});
+      const d=await r.json().catch(()=>({}));const w=String(d.choices?.[0]?.message?.content||'').toUpperCase().match(/LOOKS|SPEECH|BOTH|OTHER/);if(w)k=w[0];
+    }catch(_){}
+    kinds[k]++;if(['LOOKS','SPEECH','BOTH'].includes(k))pick.push(m);
+  }
+  const now=Date.now();
+  const add=pick.filter(m=>!had.has(String(m.id||''))&&!had.has(String(m.content||'').slice(0,4000))).map((m,i)=>({id:'j'+(now+i).toString(36),name:String(m.name||''),content:String(m.content||'').slice(0,4000),keywords:(m.keywords||[]).map(String),priority:m.priority||'medium',pinned:!!m.pinned,createdAt:now,from:String(m.id||'')}));
+  const note=String(process.env.ADD_MEM||'').trim();
+  if(note&&!had.has(note))add.push({id:'j'+(now+99).toString(36),name:'How to be with her',content:note.slice(0,4000),keywords:[],priority:'high',pinned:true,createdAt:now});
+  if(add.length)await patchDoc(cfgId,{journalMems:[...bank,...add].slice(-200),journalMemsAt:now},['journalMems','journalMemsAt']);
+  done(`Seed: of ${found.length} memories about him, ${kinds.LOOKS} are about his looks, ${kinds.SPEECH} his speech, ${kinds.BOTH} both, ${kinds.OTHER} other${kinds.UNSURE?`, ${kinds.UNSURE} unsure (left out)`:''}. Copied ${add.length-(note&&!had.has(note)?1:0)} into his journal memory bank${note&&!had.has(note)?' and added her note':''}. Her own memories were only read.`);
+}
 if(SEED){
   const sd=await getDoc(code.s);const found=charMems(((sd&&sd.memories)||[]),charAliases(set0.charName||'Sephy'));
   const bank=(cfg.journalMems||[]).filter(Boolean),had=new Set([...bank.map(m=>m.from).filter(Boolean),...bank.map(m=>String(m.content||''))]);

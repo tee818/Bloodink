@@ -19,6 +19,14 @@ on:
         description: 'Copy her memories about him into his own journal memory bank (hers stay as they are)'
         type: boolean
         default: false
+      seed_looks:
+        description: 'Copy only her memories about how he looks and speaks into his journal memory bank'
+        type: boolean
+        default: false
+      add_mem:
+        description: 'A note of hers to add to his journal memory bank (with seed_looks)'
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -44,3 +52,5 @@ jobs:
           FORCE: ${{ github.event.inputs.force == 'true' }}
           CHECK: ${{ github.event.inputs.check == 'true' }}
           SEED: ${{ github.event.inputs.seed == 'true' }}
+          SEED_LOOKS: ${{ github.event.inputs.seed_looks == 'true' }}
+          ADD_MEM: ${{ github.event.inputs.add_mem }}
