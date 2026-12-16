@@ -2398,6 +2398,9 @@ function updateQuickModelSwitch(){const select=document.getElementById('quickMod
 }catch(e){console.error('Update check:',e);}})();
 
 init();
+// If Bloodink's own voice is the chosen engine, get him ready quietly a few seconds after the app opens,
+// so the slow setup is already done by the time she taps Listen.
+setTimeout(()=>{try{if(voiceEngineNow()==='kokoro'&&!kokoroReady&&'Worker'in window){const go=()=>kokoroSpeak('Hi.',state).catch(()=>{});('requestIdleCallback'in window)?requestIdleCallback(go,{timeout:4000}):go();}}catch(e){}},5000);
 </script>
 </body>
 </html>
