@@ -172,7 +172,12 @@ if(SEED){
   if(add.length)await patchDoc(cfgId,{journalMems:[...bank,...add].slice(-200),journalMemsAt:Date.now()},['journalMems','journalMemsAt']);
   done(`Seed: copied ${add.length} of her memories about him into his journal memory bank (${found.length-add.length} were already there). Her own memories were only read.`);
 }
-if(CHECK){if(cfg.vapid?.pub)console.log('Device public key: '+cfg.vapid.pub);const sd=await getDoc(code.s);const n=charMems(((sd&&sd.memories)||[]),charAliases(set0.charName||'Sephy')).length;done(n?`Check: ${n} of her memories describe him, so he can write in character from them.`:'Check: none of her memories mention him by name.');}
+if(CHECK){if(cfg.vapid?.pub)console.log('Device public key: '+cfg.vapid.pub);const sd=await getDoc(code.s);
+  {const s=set0,lm=localMinutes(cfg.tz),h=x=>Math.round((Date.now()-x)/360000)/10;
+   const ob=((await getDoc(outId))||{}).items||[];const jc=((sd&&sd.chats)||[]).filter(c=>String(c.id||'').startsWith('bloodink-journal'));
+   const inJ=new Set(jc.flatMap(c=>(c.messages||[]).map(m=>m&&m.reachId).filter(Boolean)));
+   console.log(`Status: time zone ${cfg.tz||'(none, Toronto used)'}, her local time ${String(Math.floor(lm/60)).padStart(2,'0')}:${String(lm%60).padStart(2,'0')}, quiet ${s.quietFrom||'23:00'} to ${s.quietTo||'09:00'}, on ${s.on!==false}, how often ${s.freq||'sometimes'}, daily limit ${s.cap||2}, away ${s.away||3}h, topics ticked ${(s.topics||[]).filter(t=>t&&t.on).length}, phones ${Object.keys(cfg.subs||{}).length}.`);
+   console.log(`Status: she was last active ${cfg.lastActive?h(cfg.lastActive)+'h ago':'never'}; outbox has ${ob.length} messages, newest ${ob.length?h(Math.max(...ob.map(x=>x.at||0)))+'h ago':'none'}; app-written ${(cfg.localReaches||[]).length}; journal chats ${jc.length} with ${jc.reduce((n,c)=>n+(c.messages||[]).length,0)} messages; outbox messages missing from the journal: ${ob.filter(x=>!inJ.has(x.id)).map(x=>h(x.at)+'h ago').join(', ')||'none'}; revoked ${(cfg.revoked||[]).length}.`);}const n=charMems(((sd&&sd.memories)||[]),charAliases(set0.charName||'Sephy')).length;done(n?`Check: ${n} of her memories describe him, so he can write in character from them.`:'Check: none of her memories mention him by name.');}
 const set={charName:'Sephy',on:true,freq:'sometimes',cap:2,away:3,quietFrom:'23:00',quietTo:'09:00',showWords:false,model:'',topics:[],...(cfg.settings||{})};
 const subs=Object.entries(cfg.subs||{}).filter(([,s])=>s&&s.endpoint&&s.keys);
 if(!set.on)done('Off: reaching out is switched off in Bloodink.');
