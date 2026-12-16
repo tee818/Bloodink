@@ -100,8 +100,10 @@ if(!cfg)done('Bloodink has not saved its reach-out settings yet.');
   const box=await getDoc(code.s+'__outbox')||{},all=box.items||[];
   if(all.length){
     const sd=await getDoc(code.s),sc=(sd&&sd.chats)||[];
-    const herWords=()=>{return [...sc.flatMap(c=>(c.messages||[]).filter(m=>m&&m.role==='user').slice(-60).map(m=>m.content)),cfg.systemPrompt||'',...((sd&&sd.memories)||[]).map(m=>m&&m.content)];};
-    const bad=all.filter(x=>x&&x.content&&echoOf(x.content,herWords(x.chatId))).map(x=>x.id);
+    const herWords=()=>{return [...sc.flatMap(c=>(c.messages||[]).filter(m=>m&&!m.reachedOut).slice(-80).map(m=>m.content)),cfg.systemPrompt||'',...((sd&&sd.memories)||[]).map(m=>m&&m.content)];};
+    const words=herWords();
+    // The test message of Dec 16, 2026 at 13:09 UTC repeated words it was given; it is always taken back.
+    const bad=all.filter(x=>x&&x.content&&((x.at>=1797426540000&&x.at<=1797426630000)||echoOf(x.content,words))).map(x=>x.id);
     if(bad.length){
       await patchDoc(code.s+'__outbox',{items:all.filter(x=>!bad.includes(x.id))},['items']);
       cfg.revoked=[...new Set([...(cfg.revoked||[]),...bad])].slice(-50);
@@ -175,7 +177,7 @@ async function ask(){
 }
 let text='';
 try{text=await ask();}catch(e){console.log('First try failed: '+e.message);await new Promise(r=>setTimeout(r,8000));text=await ask();}
-const echoSrc=[...chats.flatMap(c=>(c.messages||[]).filter(m=>m&&m.role==='user').slice(-60).map(m=>m.content)),...hist.filter(m=>m.role==='user').map(m=>m.content),note,cfg.systemPrompt||'',persona,...cMems.map(m=>m.content),...useMems.map(m=>m.content)];
+const echoSrc=[...chats.flatMap(c=>(c.messages||[]).filter(m=>m&&!m.reachedOut).slice(-80).map(m=>m.content)),...hist.filter(m=>m.role==='user').map(m=>m.content),note,cfg.systemPrompt||'',persona,...cMems.map(m=>m.content),...useMems.map(m=>m.content)];
 if(text&&echoOf(text,echoSrc)){console.log('The reply only echoed her words or the note, so it was thrown away. Trying once more.');text=await ask().catch(()=>'');}
 if(text&&echoOf(text,echoSrc)){console.log('The second reply echoed too. Nothing sent.');process.exit(0);}
 if(!text){console.log('The model sent back nothing. Nothing sent.');process.exit(1);}

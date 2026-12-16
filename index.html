@@ -2586,7 +2586,7 @@ function reachEchoOf(text,sources){
   }
   return false;
 }
-function reachAllHerWords(){return [...state.chats.flatMap(c=>c.messages.filter(m=>m&&m.role==='user').slice(-60).map(m=>m.content)),state.systemPrompt||'',...(state.memories||[]).map(m=>m&&m.content)];}
+function reachAllHerWords(){return [...state.chats.flatMap(c=>c.messages.filter(m=>m&&!m.reachedOut).slice(-80).map(m=>m.content)),state.systemPrompt||'',...(state.memories||[]).map(m=>m&&m.content)];}
 function reachHerWords(chat){return [...(chat?.messages||[]).filter(m=>m&&m.role==='user').map(m=>m.content),state.systemPrompt||'',...(state.memories||[]).map(m=>m&&m.content)];}
 // Takes back only his own reach-out messages that echoed her words (or that the phone job took back).
 function reachSweep(){
