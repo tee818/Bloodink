@@ -1090,6 +1090,7 @@ function mergeCloud(cloud){
   cc.forEach(c=>{if(!c||c.id==null||localTomb.chats[c.id]||isJournalChat(c))return;const local=state.chats.find(x=>x.id===c.id);
     if(!local){state.chats.push(c);changed=true;return;}
     if(storeChatSig(local)===storeChatSig(c))return;
+    if((c.updatedAt||0)<=(local.updatedAt||0)&&(c.messages||[]).length<=(local.messages||[]).length)return;   // older cloud copy: nothing to take
     if(c._compressed){const r=mergeChatPair({...local,updatedAt:Infinity},c);if(r.extra){extras.push(r.extra);changed=true;}return;}
     const r=mergeChatPair(local,c,'from your other device');if(r.main!==local){replaceInPlace(local,r.main);changed=true;}if(r.extra){extras.push(r.extra);changed=true;}});
   extras.forEach(x=>{if(!state.chats.some(c=>c.id===x.id))state.chats.push(x);});
@@ -2550,10 +2551,10 @@ async function runImport(){
   const ids=new Set(state.chats.map(c=>c.id));
   const chosen=[...importPicked].sort((a,b)=>a-b);
   let added=0,mems=0;
-  importProjs.forEach(p=>{if(p&&p.id&&!state.projects.some(x=>x.id===p.id))state.projects.push(p);});
+  importProjs.forEach(p=>{if(p&&p.id&&!state.projects.some(x=>x.id===p.id)){delete localTomb.projects[p.id];state.projects.push(p);}});
   importMems.forEach(m=>{
     if(m&&m.name&&!state.memories.some(x=>x.name===m.name)){
-      state.memories.push({id:m.id||newId(),name:m.name,content:m.content||'',keywords:m.keywords||[],priority:m.priority||'medium',pinned:!!m.pinned,createdAt:m.createdAt||Date.now()});
+      {const mid=m.id||newId();delete localTomb.memories[mid];}state.memories.push({id:m.id||newId(),name:m.name,content:m.content||'',keywords:m.keywords||[],priority:m.priority||'medium',pinned:!!m.pinned,createdAt:m.createdAt||Date.now()});
       mems++;
     }
   });
@@ -2563,7 +2564,7 @@ async function runImport(){
     if(ids.has(c.id))c.id=newId();
     c.projectId=target==='__keep'?(c.projectId||state.activeProjectId):target;
     if(!state.projects.some(p=>p.id===c.projectId))c.projectId=state.activeProjectId;
-    state.chats.push(c);ids.add(c.id);added++;
+    delete localTomb.chats[c.id];state.chats.push(c);ids.add(c.id);added++;
     if(k%25===0){
       bar.style.width=((k/chosen.length)*100).toFixed(1)+'%';
       status.textContent=`Importing ${k+1} of ${chosen.length}…`;
@@ -2662,10 +2663,11 @@ async function storeSync(){
     let data,meta;
     try{[data,meta]=await idbGetMany(['data','meta']);}catch(e){console.error('Store read:',e);data=null;}
     const st=data&&Array.isArray(data.chats)?data:null;
-    const storedSigs=(st&&meta&&meta.savedAt===st.savedAt&&meta.sigs)?meta.sigs:null;
+    const trusted=!!(st&&meta&&st.v===2&&meta.savedAt===st.savedAt&&meta.sigs);   // written by this version of the app
+    const storedSigs=trusted?meta.sigs:null;
     const tomb={chats:{},memories:{},projects:{}};
     ['chats','memories','projects'].forEach(k=>{Object.assign(tomb[k],(st&&st.deleted&&st.deleted[k])||{},localTomb[k]);});
-    let tookIn=false,activeTouched=false,anyDiff=!st;
+    let tookIn=false,activeTouched=false,anyDiff=!st||!trusted;
     const extras=[];
     const out={};
     for(const kind of ['chats','memories','projects']){
@@ -2682,7 +2684,8 @@ async function storeSync(){
         if(sSig===base){res.push(m);continue;}                 // nobody else changed it
         const mSig=sig(m);
         if(mSig===sSig){res.push(m);continue;}
-        if(mSig===base&&!(kind==='chats'&&generating&&m.id===state.activeChatId)){ // only another copy changed it
+        const notOlder=kind!=='chats'||((s.updatedAt||0)>(m.updatedAt||0)||((s.updatedAt||0)===(m.updatedAt||0)&&(s.messages||[]).length>=(m.messages||[]).length));
+        if(trusted&&notOlder&&mSig===base&&!(kind==='chats'&&generating&&m.id===state.activeChatId)){ // only another up-to-date copy changed it
           if(kind==='chats')carryLocal(m,s);
           replaceInPlace(m,s);res.push(m);tookIn=true;if(kind==='chats'&&m.id===state.activeChatId)activeTouched=true;continue;}
         if(kind==='chats'){const r=mergeChatPair(m,s,'from another window');if(r.main!==m){replaceInPlace(m,r.main);if(m.id===state.activeChatId)activeTouched=true;}res.push(m);if(r.extra)extras.push(r.extra);tookIn=true;}
@@ -2703,7 +2706,7 @@ async function storeSync(){
     if(anyDiff){
       const savedAt=Date.now();
       let ok=false;
-      try{ok=await idbSetMany({data:{chats:out.chats,memories:out.memories,projects:out.projects,deleted:tomb,savedAt},meta:{savedAt,sigs,by:copyId}});}catch(e){console.error('Store write:',e);}
+      try{ok=await idbSetMany({data:{v:2,chats:out.chats,memories:out.memories,projects:out.projects,deleted:tomb,savedAt},meta:{savedAt,sigs,by:copyId}});}catch(e){console.error('Store write:',e);}
       if(!ok){try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){showToast('Storage full — export your chats');}}
       else{try{storeBC&&storeBC.postMessage({t:'saved',from:copyId,savedAt});}catch(_){}}
     }
@@ -2724,12 +2727,13 @@ function writeSettings(){try{
   else if(raw){try{base=JSON.parse(raw)||{};}catch(_){base={};}}
   const o={...base},adopted=[];
   SETTING_KEYS.forEach(k=>{
-    if(raw&&raw!==lastSettingsRaw&&lastSettings&&!PER_COPY_KEYS.has(k)&&(k in base)){
+    if(raw&&raw!==lastSettingsRaw&&lastSettings&&base.__v===2&&!PER_COPY_KEYS.has(k)&&(k in base)){
       const jm=JSON.stringify(state[k]),jw=JSON.stringify(lastSettings[k]),js=JSON.stringify(base[k]);
       if(jm===jw&&js!==jw){state[k]=base[k];adopted.push(k);return;}
     }
     o[k]=state[k];
   });
+  o.__v=2;o.__by=copyId;
   const s=JSON.stringify(o);
   localStorage.setItem(LS_SETTINGS,s);
   lastSettingsRaw=s;lastSettings=JSON.parse(s);
@@ -2804,6 +2808,7 @@ async function bkPull(ix){
         const remote=await bkReadParts('c__'+bkSafe(cid)+'__'+d,info.parts||1);
         if(!remote||remote.id!==cid||!Array.isArray(remote.messages))continue;
         local=state.chats.find(c=>c.id===cid);
+        if(local&&(remote.updatedAt||0)<=(local.updatedAt||0)&&remote.messages.length<=(local.messages||[]).length){bs.pulled[k]=info.at;continue;}
         if(!local){state.chats.push(remote);added++;}
         else{const r=mergeChatPair(local,remote,'from your other device');
           if(r.main!==local){replaceInPlace(local,r.main);updated++;}
