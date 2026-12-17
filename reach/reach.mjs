@@ -275,6 +275,11 @@ const asVoice=!!vset&&set.voice!=='off'&&now-lastVoice>=vset.gapH*3600000&&(proc
 let extra='';
 if(mood)extra+=`\nThe last time she was here (${gapWords(now-mood.at)} ago) she let you know she was feeling ${mood.t}. Let that be in how you reach for her, without saying how you know.`;
 if(anniv.length)extra+=`\nToday matters to the two of you: ${anniv.map(annivWords).join('; ')}. Mark it in this message, in your own way, the way you'd remember it without being reminded.`;
+// Something she told him about that he means to ask her about (an appointment, a hard talk): asked once, then marked.
+const fToday=(()=>{try{return new Intl.DateTimeFormat('en-CA',{timeZone:cfg.tz||'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));}catch(_){return new Date(now).toISOString().slice(0,10);}})();
+const fAsked=cfg.followAsked||{};
+const follow=set.followOff||cfg.followUpsOff?null:(cfg.followUps||[]).find(f=>f&&f.id&&/^[a-z][a-z0-9]*$/i.test(f.id)&&!f.askedAt&&!f.done&&!fAsked[f.id]&&now-(f.at||0)>=12*3600000&&(f.when?f.when<=fToday:now-(f.at||0)>=2*86400000))||null;
+if(follow)extra+=`\nEarlier she told you about ${String(follow.what).slice(0,160)}. In this message, ask her how it went, in your own way, the way someone who carries her life with him would. Don't say how you remember.`;
 if(asVoice)extra+=`\nThis time it's a voice note: you're saying it out loud to her, recorded for her to play. Write only the words you'd actually say, in the order you'd say them. No asterisks, no actions or stage directions, nothing that can't be spoken. Keep it short and close, under about 90 words, the way people really talk in a voice note.`;
 const memText=l=>l.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n');
 let sys;
@@ -290,6 +295,8 @@ let model=String(set.model||'').trim()||DEFAULT_MODEL;
 // A model picked from Featherless goes to Featherless with her Featherless key from the setup code.
 if(model.startsWith('featherless:')&&!code.fl){console.log('Featherless was picked, but the setup code has no Featherless key yet, so he used '+DEFAULT_MODEL+'. Copy the setup code again and update the GitHub secret.');model=DEFAULT_MODEL;}
 const viaFl=model.startsWith('featherless:');
+// Her own note for this model, if she wrote one (Memories page, Model notes): only this model sees it.
+{const n=cfg.modelNotes&&typeof cfg.modelNotes==='object'?String(cfg.modelNotes[model]||'').trim():'';if(n)msgs.splice(1,0,{role:'system',content:'[Her own instructions for you]\n'+n.slice(0,6000)});}
 async function ask(){
   const url=viaFl?(process.env.REACH_TEST_FL||'https://api.featherless.ai/v1/chat/completions'):(process.env.REACH_TEST_OR||'https://openrouter.ai/api/v1/chat/completions');
   const headers=viaFl?{'Content-Type':'application/json','Authorization':'Bearer '+code.fl}:{'Content-Type':'application/json','Authorization':'Bearer '+code.or,'HTTP-Referer':'https://tee818.github.io/Bloodink/','X-Title':'Bloodink'};
@@ -314,6 +321,7 @@ if(asVoice)item.voice=true;
 if(anniv.length)item.anniv=true;
 await patchDoc(outId,{items:[...items.slice(-19),item]},['items']);
 if(asVoice)await patchDoc(cfgId,{lastVoiceAt:now},['lastVoiceAt']).catch(()=>{});
+if(follow)await patchDoc(cfgId,{followAsked:{[follow.id]:now}},['followAsked.'+follow.id]).catch(()=>{});
 
 // ── Buzz her phone ──
 webpush.setVapidDetails('https://tee818.github.io/Bloodink/',cfg.vapid.pub,cfg.vapid.priv);

@@ -114,6 +114,9 @@ html,body{height:100%;background:var(--bg-primary);color:var(--text-primary);fon
 .react-own input{flex:1;min-width:0;background:var(--bg-tertiary);border:1px solid var(--border);border-radius:12px;color:var(--text-primary);padding:6px 10px;font-size:16px}
 .version-nav button:disabled{opacity:0.3;cursor:default}
 .msg-model-tag{margin-left:10px;font-size:11px;font-weight:400;color:var(--text-muted)}
+.mem-card{margin:8px 0 2px;padding:10px 12px;border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:10px;background:var(--bg-tertiary);font-size:13px;line-height:1.5;color:var(--text-secondary)}.mem-card b{color:var(--text-primary)}.mem-card-text{margin-top:6px;white-space:pre-wrap;color:var(--text-primary)}.mem-card-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.mem-card-btns .btn-small{border:1px solid var(--border);border-radius:12px;padding:4px 10px}.mem-card .mem-yes{border-color:var(--accent);color:var(--text-primary)}.mem-card-dim{color:var(--text-muted)}
+.mem-page{max-width:760px;display:flex;flex-direction:column;overflow:hidden;padding:18px}.mp-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.mp-tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;scrollbar-width:none}.mp-tab{flex:0 0 auto;background:none;border:1px solid var(--border);color:var(--text-secondary);border-radius:16px;padding:7px 13px;font-size:13px;cursor:pointer}.mp-tab.on{border-color:var(--accent);color:var(--text-primary);background:var(--bg-tertiary)}#memPageSearchRow{display:flex;gap:8px;margin-bottom:10px}#memPageBody{overflow-y:auto;flex:1;min-height:0;padding-right:2px}.mp-note{display:block;color:var(--text-muted);font-size:12px;margin:0 0 10px;line-height:1.45}.mp-switch{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:0 0 12px;cursor:pointer;color:var(--text-secondary)}.mp-text{white-space:pre-wrap;font-size:13px;line-height:1.5;color:var(--text-secondary);margin:6px 0;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}.mp-text.open{display:block;-webkit-line-clamp:unset}.mp-sub{font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;margin:18px 0 10px}.mp-empty{color:var(--text-muted);text-align:center;padding:20px}
+@media(max-width:768px){.mem-page{max-height:96vh;height:96vh;padding:14px}}
 .think-block{max-width:800px;margin:0 0 8px;border:1px dashed var(--border);border-radius:12px;background:var(--bg-tertiary);font-size:13px}
 .think-block summary{cursor:pointer;padding:8px 14px;color:var(--text-muted);list-style:none;user-select:none}
 .think-block summary::-webkit-details-marker{display:none}
@@ -346,7 +349,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     <button class="sidebar-btn" onclick="manualSync();toggleSidebar()">↻ Sync</button>
     <button class="sidebar-btn" onclick="openSearch();toggleSidebar()">Search</button>
     <button class="sidebar-btn" onclick="openMemories()">Memories (<span id="memoryCount">0</span>)</button>
-    <button class="sidebar-btn" onclick="openMemoryEditor(null)">💭 Create Memory</button>
+    <button class="sidebar-btn" onclick="openMemPage('main',true)">💭 Create Memory</button>
     <button class="sidebar-btn" onclick="openConvoIndex()">🗂 Conversation Index</button>
     <button class="sidebar-btn" onclick="runMergePreview()">🔗 Merge Memories</button>
     <button class="sidebar-btn" onclick="openImport()">Import JSON</button>
@@ -394,7 +397,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     </div>
     <div class="firebase-box">
       <div class="firebase-box-title">🫶 Reactions</div>
-      <div class="form-group" style="margin-bottom:0;"><label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;"><input type="checkbox" id="hisReactsInput" onchange="state.hisReactsOff=!this.checked;saveLocal();"> He reacts to your messages with an emoji now and then</label><small style="display:block;color:var(--text-muted);font-size:12px;margin-top:4px;">Uses your OpenRouter key, a tiny fraction of a cent each time. To react to his messages, tap ♡ React, hold a message, or double-tap it for a ❤️.</small></div>
+      <div class="form-group" style="margin-bottom:0;"><label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;"><input type="checkbox" id="hisReactsInput" onchange="setFlag('hisReactsOff',!this.checked)"> He reacts to your messages with an emoji now and then</label><label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;margin-top:8px;"><input type="checkbox" id="reactReplyInput" onchange="setFlag('reactReplyOff',!this.checked)"> When you react to his newest message, he answers how it landed</label><small style="display:block;color:var(--text-muted);font-size:12px;margin-top:4px;">Uses your OpenRouter key, a tiny fraction of a cent each time. To react to his messages, tap ♡ React, hold a message, or double-tap it for a ❤️.</small></div>
     </div>
     <div class="firebase-box">
       <div class="firebase-box-title">🔊 Bloodink's voice (reads replies aloud)</div>
@@ -525,6 +528,15 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     <div class="form-group"><label class="form-label">Synthesis every N exchanges: <span id="synthValue">10</span></label><input type="range" class="form-input" id="synthInput" min="4" max="30" step="1" value="10" oninput="document.getElementById('synthValue').textContent=this.value"><small style="color:var(--text-muted);font-size:12px;">Bloodink writes a pinned summary of narrative state every N exchanges. Lower = more frequent.</small></div>
     <small id="appVersionNote" style="display:block;color:var(--text-muted);font-size:12px;margin:4px 0 12px;"></small>
     <div class="modal-footer"><button class="btn-secondary" onclick="closeSettings()">Cancel</button><button class="btn-primary" onclick="saveSettings()">Save</button></div>
+  </div>
+</div>
+
+<div class="modal" id="memPage">
+  <div class="modal-content mem-page">
+    <div class="mp-head"><div class="modal-header" style="margin:0;">Memories</div><button class="btn-secondary" onclick="closeMemPage()">Close</button></div>
+    <div class="mp-tabs"><button class="mp-tab" data-tab="main" onclick="mpTabTo('main')">His memories</button><button class="mp-tab" data-tab="journal" onclick="mpTabTo('journal')">Our journal</button><button class="mp-tab" data-tab="follow" onclick="mpTabTo('follow')">Follow-ups</button><button class="mp-tab" data-tab="notes" onclick="mpTabTo('notes')">Model notes</button></div>
+    <div id="memPageSearchRow"><input class="form-input" id="memPageSearch" placeholder="Search memories" oninput="mpSearch(this.value)" style="flex:1;"><button class="btn-primary" onclick="mpNew()">+ New</button></div>
+    <div id="memPageBody"></div>
   </div>
 </div>
 
@@ -1297,7 +1309,7 @@ function attachmentHtml(msg){
   return `<div class="msg-attachments">${docs.map(d=>`<div class="msg-doc-chip">📄 ${esc(d.name)}<span style="color:var(--text-muted);">${d.text?d.text.length.toLocaleString()+' chars':''}</span></div>`).join('')}</div>`+imgs.map(u=>`<img src="${u}" class="message-image">`).join('');
 }
 
-function renderMessages(){const chat=getChat();if(!chat)return;const c=document.getElementById('messagesContainer');const userAvatar=state.profilePicture?`<img src="${state.profilePicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">L</span>`;const aiAvatar=state.bloodinkPicture?`<img src="${state.bloodinkPicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">B</span>`;c.innerHTML=chat.messages.map((msg,i)=>`<div class="message ${msg.role}" data-index="${i}"><div class="message-header" style="display:flex;align-items:center;">${msg.role==='user'?userAvatar:aiAvatar}${msg.role==='user'?'Lexi':'Bloodink'}${msg.model&&msg.role==='assistant'?`<span class="msg-model-tag">${esc((MODELS.find(x=>x.id===msg.model)||{}).name||msg.model)}</span>`:''}${msg.reachedOut?'<span class="msg-model-tag" style="color:var(--accent);">reached out first</span>':''}${msg.voiceNote?'<span class="msg-model-tag">🎙️ voice note</span>':''}${msg.role==='user'&&msg.mood&&msg.mood.t?`<span class="msg-model-tag">feeling ${esc(moodLabel(msg.mood))}</span>`:''}${msg.pinned?'<span style="margin-left:12px;color:var(--accent);font-size:11px;">pinned</span>':''}${msg.activeMemories?.length?`<span style="margin-left:12px;color:var(--text-muted);font-size:11px;cursor:pointer;" onclick="showMemInfo(${i})">${msg.activeMemories.length} memories</span>`:''}</div>${msg.role==='assistant'&&msg.thinking?thinkBlockHtml(msg.thinking,false,`msg-think-${i}`):''}<div class="message-content" id="msg-content-${i}">${msg.voiceNote&&voiceNotesOn()?voiceNoteHtml(msg,i):md(msg.content)}</div>${reactsHtml(msg,i)}${webSourcesHtml(msg)}${attachmentHtml(msg)}${msg.isSynthesis?'':`<div class="message-actions">${versionNav(msg,i)}<button class="message-action-btn" onclick="cpMsg(${i})">Copy</button>${msg.role==='assistant'?`<button class="message-action-btn" onclick="openReactPicker(${i},this)">♡ React</button>`:''}${msg.role==='assistant'&&!(msg.voiceNote&&voiceNotesOn())?`<button class="message-action-btn" id="speak-btn-${i}" onclick="toggleSpeak(${i})">${speakingIdx===i?'■ Stop':'🔊 Listen'}</button>`:''}${msg.role==='user'?`<button class="message-action-btn" onclick="editMsg(${i})">Edit</button>`:''}${msg.role==='assistant'&&msg.interrupted&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="continueReply(${i})">Continue</button>`:''}${msg.role==='user'&&msg.failed&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="retryLast()">Retry</button>`:''}${msg.role==='assistant'&&!msg.reachedOut&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="regen(${i})">Regenerate</button>`:''}</div>`}</div>`).join('');c.scrollTop=c.scrollHeight;}
+function renderMessages(){const chat=getChat();if(!chat)return;const c=document.getElementById('messagesContainer');const userAvatar=state.profilePicture?`<img src="${state.profilePicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">L</span>`;const aiAvatar=state.bloodinkPicture?`<img src="${state.bloodinkPicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">B</span>`;c.innerHTML=chat.messages.map((msg,i)=>`<div class="message ${msg.role}" data-index="${i}"><div class="message-header" style="display:flex;align-items:center;">${msg.role==='user'?userAvatar:aiAvatar}${msg.role==='user'?'Lexi':'Bloodink'}${msg.model&&msg.role==='assistant'?`<span class="msg-model-tag">${esc((MODELS.find(x=>x.id===msg.model)||{}).name||msg.model)}</span>`:''}${msg.reachedOut?'<span class="msg-model-tag" style="color:var(--accent);">reached out first</span>':''}${msg.voiceNote?'<span class="msg-model-tag">🎙️ voice note</span>':''}${msg.reactReply?`<span class="msg-model-tag">answering your ${esc(msg.reactReply)}</span>`:''}${msg.role==='user'&&msg.mood&&msg.mood.t?`<span class="msg-model-tag">feeling ${esc(moodLabel(msg.mood))}</span>`:''}${msg.pinned?'<span style="margin-left:12px;color:var(--accent);font-size:11px;">pinned</span>':''}${msg.activeMemories?.length?`<span style="margin-left:12px;color:var(--text-muted);font-size:11px;cursor:pointer;" onclick="showMemInfo(${i})">${msg.activeMemories.length} memories</span>`:''}</div>${msg.role==='assistant'&&msg.thinking?thinkBlockHtml(msg.thinking,false,`msg-think-${i}`):''}<div class="message-content" id="msg-content-${i}">${msg.voiceNote&&voiceNotesOn()?voiceNoteHtml(msg,i):md(msg.content)}</div>${reactsHtml(msg,i)}${webSourcesHtml(msg)}${msg.role==='assistant'?memCardHtml(msg,i):''}${attachmentHtml(msg)}${msg.isSynthesis?'':`<div class="message-actions">${versionNav(msg,i)}<button class="message-action-btn" onclick="cpMsg(${i})">Copy</button>${msg.role==='assistant'?`<button class="message-action-btn" onclick="openReactPicker(${i},this)">♡ React</button>`:''}${msg.role==='assistant'&&!(msg.voiceNote&&voiceNotesOn())?`<button class="message-action-btn" id="speak-btn-${i}" onclick="toggleSpeak(${i})">${speakingIdx===i?'■ Stop':'🔊 Listen'}</button>`:''}${msg.role==='user'?`<button class="message-action-btn" onclick="editMsg(${i})">Edit</button>`:''}${msg.role==='assistant'&&msg.interrupted&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="continueReply(${i})">Continue</button>`:''}${msg.role==='user'&&msg.failed&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="retryLast()">Retry</button>`:''}${msg.role==='assistant'&&!msg.reachedOut&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="regen(${i})">Regenerate</button>`:''}</div>`}</div>`).join('');c.scrollTop=c.scrollHeight;}
 function showPendingThink(){
   const c=document.getElementById('messagesContainer');if(!c)return;
   document.getElementById('pendingThink')?.remove();
@@ -1405,6 +1417,7 @@ function toggleReact(i,e){
   chat.updatedAt=Date.now();
   refreshReacts(i,k===-1);
   if(generating)saveLocal();else saveAndSync();
+  if(chat.messages[chat.messages.length-1]===msg&&msg.reacts?.length)reactReplySoon(chat,msg);
 }
 function reactAt(i,k){const msg=getChat()?.messages[i];if(msg?.reacts?.[k])toggleReact(i,msg.reacts[k]);}
 window.reactAt=reactAt;
@@ -1458,12 +1471,15 @@ document.addEventListener('keydown',ev=>{if(ev.key==='Escape')closeReactPicker()
 })();
 // What he sees of her reactions: a short app note at the top of her next message
 function withReactNotes(list){
-  let reacted=false;
-  const out=list.map((m,k)=>{
+  let reacted=false;const out=[];
+  list.forEach((m,k)=>{
     const prev=list[k-1];
-    if(m.role!=='user'||!prev||prev.role!=='assistant'||!prev.reacts?.length)return m;
-    reacted=true;
-    return {...m,content:`[Lexi reacted ${prev.reacts.join(' ')} to your message above]\n\n${m.content||''}`};
+    if(prev&&prev.role==='assistant'&&prev.reacts?.length){
+      if(m.role==='user'){reacted=true;out.push({...m,content:`[Lexi reacted ${prev.reacts.join(' ')} to your message above]\n\n${m.content||''}`});return;}
+      // He answered her reaction: the reaction sits between his two messages
+      if(m.role==='assistant'&&m.reactReply){reacted=true;out.push({role:'user',content:`[Lexi reacted ${prev.reacts.join(' ')} to your message above]`});out.push(m);return;}
+    }
+    out.push(m);
   });
   out.reacted=reacted;return out;
 }
@@ -1512,7 +1528,7 @@ function getMemories(msg){const norm=t=>String(t||'').toLowerCase().trim(),m=nor
 function smartCtx(msgs,msg,mems){const norm=t=>String(t||'').toLowerCase().trim(),m=norm(msg);const chars=['sephy','sephtis','rhia','therron','charlotte','khailani','ansaldo','verina','psyrrakkon'];const charMems=mems.filter(x=>x.pinned||(x.keywords||[]).some(k=>chars.includes(norm(k))));const otherMems=mems.filter(x=>!charMems.includes(x));const mkw=[...charMems,...otherMems].flatMap(x=>x.keywords||[]).map(norm);const ctxSize=state.ctxSize||20;const recentN=state.recentCtx||12;const recent=msgs.slice(-recentN);const older=msgs.slice(0,-recentN);const scored=older.map((x,i)=>{let s=0,c=norm(x.content);if(x.pinned)s+=1000;if(x.images?.length||x.docs?.length)s+=200;s+=(i/older.length)*50;mkw.forEach(k=>{if(k&&c.includes(k))s+=20;});chars.forEach(n=>{if(c.includes(n)||m.includes(n))s+=15;});return{x,s};});scored.sort((a,b)=>b.s-a.s);const top=scored.slice(0,ctxSize).map(x=>x.x);return[...new Set([...top,...recent])].sort((a,b)=>msgs.indexOf(a)-msgs.indexOf(b));}
 function mkMem(params){const m={id:Date.now().toString(),name:params.name,content:params.content,keywords:params.keywords||[],priority:params.priority||'medium',pinned:params.pinned||false,createdAt:Date.now()};state.memories.push(m);saveAndSync();updateMemoryCount();return{success:true,memory_id:m.id};}
 function updateMemoryCount(){document.getElementById('memoryCount').textContent=state.memories.length;const h=document.getElementById('homepageMemoryCount');if(h)h.textContent=state.memories.length;}
-async function bgMem(hist,chat){if(!state.apiKey)return;try{const plain=hist.slice(-10).map(m=>({role:m.role,content:String(m.content||'').slice(0,4000)}));const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${state.apiKey}`,'HTTP-Referer':window.location.origin},body:JSON.stringify({model:'openai/gpt-4o-mini',messages:[{role:'system',content:'Analyze and create memories if important info was shared.'},...plain],tools:[MEM_TOOL],temperature:0.3})});if(!r.ok)return;const d=await r.json();(d.choices[0].message.tool_calls||[]).forEach(tc=>{if(tc.function.name==='create_memory')mkMemFor(chat,JSON.parse(tc.function.arguments));});}catch(e){console.error('bgMem:',e);}}
+async function bgMem(hist,chat){if(!state.apiKey||isJournalChat(chat))return;try{const plain=hist.slice(-10).map(m=>({role:m.role,content:String(m.content||'').slice(0,4000)}));const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${state.apiKey}`,'HTTP-Referer':window.location.origin},body:JSON.stringify({model:'openai/gpt-4o-mini',messages:[{role:'system',content:'Analyze and create memories if important info was shared.'},...plain],tools:[MEM_TOOL],temperature:0.3})});if(!r.ok)return;const d=await r.json();(d.choices[0].message.tool_calls||[]).forEach(tc=>{if(tc.function.name==='create_memory')mkMemFor(chat,JSON.parse(tc.function.arguments));});}catch(e){console.error('bgMem:',e);}}
 async function runSynthesis(chat){if(!state.apiKey)return;try{const freq=state.synthFreq||10;const userMsgs=chat.messages.filter(m=>m.role==='user');if(userMsgs.length<freq||userMsgs.length%freq!==0)return;const recent=chat.messages.slice(-Math.min(40,chat.messages.length)).map(m=>({role:m.role,content:String(m.content||'').slice(0,3000)}));const synthPrompt='You are a narrative analyst for a dark fantasy writing session. Write a dense, precise synthesis (under 500 words) covering: 1) Emotional state and tone of the conversation right now. 2) Active characters and their current dynamic. 3) Where the narrative thread is. 4) Any established world/character facts that must not be forgotten.';const r=await chatFetch({model:state.model,max_tokens:600,temperature:0.4,messages:[{role:'system',content:synthPrompt},{role:'user',content:'Synthesize the conversation so far.'}, ...recent]});if(!r.ok)return;const d=await r.json();const synthesis=d.choices[0]?.message?.content;if(!synthesis)return;chat.messages=chat.messages.filter(m=>!m.isSynthesis);chat.messages.unshift({role:'assistant',content:'[NARRATIVE SYNTHESIS — context anchor]\n\n'+synthesis,pinned:true,isSynthesis:true,createdAt:Date.now()});saveAndSync();renderMessages();}catch(e){console.error('synthesis:',e);}}
 
 // ── CROSS-CONVERSATION FEATURES ──────────────────────────────────────────────
@@ -2036,6 +2052,7 @@ async function sendMessage(isRegen=false){
   const memProbe=(lastUser.content||'')+' '+((lastUser.docs||[]).map(d=>d.name).join(' '));
   const mems=memsFor(chat,memProbe);
   const msgs=[{role:'system',content:sysFor(chat)}];
+  {const mn=modelNoteMsg(chat.model);if(mn)msgs.push(mn);}
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
   const ctxList=withReactNotes(smartCtx(journalCarry(chat,chat.messages),memProbe,mems));
   if(ctxList.reacted)msgs.push({role:'system',content:REACT_NOTE});
@@ -2043,6 +2060,7 @@ async function sendMessage(isRegen=false){
   hisReaction(chat,lastUser).catch(e=>console.error('reaction:',e));
   if(lastUser.mood&&lastUser.mood.t)msgs.push({role:'system',content:moodNote(lastUser.mood)});
   const annNote=annivNoteFor(chat);if(annNote)msgs.push({role:'system',content:annNote});
+  const fuDue=isJournalChat(chat)&&!isRegen?followDue():null;if(fuDue)msgs.push({role:'system',content:followNote(fuDue)});
 
   currentAbort=new AbortController();const signal=currentAbort.signal;let streamMsg=null;
   setGenerating(true);
@@ -2052,7 +2070,7 @@ async function sendMessage(isRegen=false){
     const tagWeb=m=>{if(web&&web.sources.length)m.sources=web.sources;return m;};
     const tp=await thinkParams(chat.model);
     if(hasFn){
-      const body=withThinking({model:chat.model,messages:msgs,temperature:state.temperature,repetition_penalty:state.repetitionPenalty,max_tokens:16000,tools:[MEM_TOOL]},tp);
+      const body=withThinking({model:chat.model,messages:msgs,temperature:state.temperature,repetition_penalty:state.repetitionPenalty,max_tokens:16000,...(isJournalChat(chat)?{}:{tools:[MEM_TOOL]})},tp);
       if(tp.reasoning)showPendingThink(); // a quiet "Thinking…" on screen only — nothing is added to the chat
       const r=await chatFetch(body,signal);
       if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error?.message||`API error: ${r.status}`);}
@@ -2129,6 +2147,8 @@ async function sendMessage(isRegen=false){
       runSynthesis(chat).catch(e=>console.error(e));
     }
     if(annNote)annivMarked();
+    if(fuDue)followMarkAsked(fuDue,chat);
+    if(isJournalChat(chat)&&!isRegen)journalAfterReply(chat,lastUser).catch(e=>console.warn('journal memory:',e));
     if(chat.messages.filter(m=>m.role==='user').length===1&&chat.title==='New conversation')setTimeout(()=>autoName(chat),1000);
   }catch(err){
     const stale=staleAbort;staleAbort=false;
@@ -2166,6 +2186,7 @@ async function continueReply(i){
   const probe=(lastUser.content||'')+' '+((lastUser.docs||[]).map(d=>d.name).join(' '));
   const mems=memsFor(chat,probe);
   const msgs=[{role:'system',content:sysFor(chat)}];
+  {const mn=modelNoteMsg(modelId);if(mn)msgs.push(mn);}
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
   msgs.push(...smartCtx(journalCarry(chat,before),probe,mems).map(m=>toApiMessage(m,vision)));
   msgs.push({role:'assistant',content:msg.content});
@@ -2496,7 +2517,7 @@ window.hearDeepgramVoice=hearDeepgramVoice;
 function hearKokoroVoice(){unlockVoiceAudio();wakeVoiceCtx();const c=Object.assign(voiceFormValues(),{voiceEngine:'kokoro'});speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,c);}
 window.hearKokoroVoice=hearKokoroVoice;
 
-function openSettings(){const rxI=document.getElementById('hisReactsInput');if(rxI)rxI.checked=!state.hisReactsOff;try{bkRenderSwitch();}catch(_){}document.getElementById('apiKeyInput').value=state.apiKey;document.getElementById('groqKeyInput').value=state.groqKey;document.getElementById('azureEndpointInput').value=state.azureEndpoint||'';document.getElementById('azureKeyInput').value=state.azureKey||'';document.getElementById('azureDeploymentsInput').value=state.azureDeployments||'';document.getElementById('featherlessKeyInput').value=state.featherlessKey||'';document.getElementById('featherlessModelsInput').value=state.featherlessModels||'';document.getElementById('featherlessMaxInput').value=state.featherlessMaxTokens||4000;document.getElementById('flMaxValue').textContent=state.featherlessMaxTokens||4000;document.getElementById('tinkerKeyInput').value=state.tinkerKey||'';document.getElementById('tinkerModelsInput').value=state.tinkerModels||'';document.getElementById('voiceKeyInput').value=state.voiceKey||'';document.getElementById('voiceRegionInput').value=state.voiceRegion||'eastus';document.getElementById('voiceNameInput').value=state.voiceName||'en-US-Jimmie:DragonHDFlashLatestNeural';document.getElementById('voiceCustomInput').value=state.voiceCustom||'';document.getElementById('voiceAutoInput').checked=!!state.voiceAuto;document.getElementById('voiceEngineInput').value=voiceEngineNow();document.getElementById('deepgramKeyInput').value=state.deepgramKey||'';document.getElementById('deepgramVoiceInput').value=state.deepgramVoice||'aura-2-jupiter-en';document.getElementById('deepgramSpeedInput').value=state.deepgramSpeed||1;document.getElementById('deepgramSpeedValue').textContent=(parseFloat(state.deepgramSpeed)||1).toFixed(2);document.getElementById('kokoroVoiceInput').value=state.kokoroVoice||'am_michael';document.getElementById('kokoroSpeedInput').value=state.kokoroSpeed||0.95;document.getElementById('kokoroSpeedValue').textContent=(parseFloat(state.kokoroSpeed)||0.95).toFixed(2);showVoiceEngine();fillDeviceVoices();document.getElementById('fbApiKey').value=state.fbApiKey;document.getElementById('fbProjectId').value=state.fbProjectId;document.getElementById('fbAppId').value=state.fbAppId;document.getElementById('fbSyncKey').value=state.fbSyncKey;document.getElementById('systemPromptInput').value=state.systemPrompt;document.getElementById('modelSelect').value=state.model;document.getElementById('temperatureInput').value=state.temperature;document.getElementById('tempValue').textContent=parseFloat(state.temperature).toFixed(3);document.getElementById('repetitionInput').value=state.repetitionPenalty;document.getElementById('repValue').textContent=state.repetitionPenalty;document.getElementById('ctxInput').value=state.ctxSize||20;document.getElementById('ctxValue').textContent=state.ctxSize||20;document.getElementById('recentCtxInput').value=state.recentCtx||12;document.getElementById('recentCtxValue').textContent=state.recentCtx||12;document.getElementById('synthInput').value=state.synthFreq||10;document.getElementById('synthValue').textContent=state.synthFreq||10;document.getElementById('thinkInput').value=Math.max(0,THINK_LEVELS.findIndex(l=>l.key===(state.thinkLevel||'default')));updateThinkNote();loadModelInfo();fillReachSettings();document.getElementById('settingsModal').classList.add('visible');}
+function openSettings(){const rxI=document.getElementById('hisReactsInput');if(rxI)rxI.checked=!state.hisReactsOff;{const rrI=document.getElementById('reactReplyInput');if(rrI)rrI.checked=!state.reactReplyOff;}try{bkRenderSwitch();}catch(_){}document.getElementById('apiKeyInput').value=state.apiKey;document.getElementById('groqKeyInput').value=state.groqKey;document.getElementById('azureEndpointInput').value=state.azureEndpoint||'';document.getElementById('azureKeyInput').value=state.azureKey||'';document.getElementById('azureDeploymentsInput').value=state.azureDeployments||'';document.getElementById('featherlessKeyInput').value=state.featherlessKey||'';document.getElementById('featherlessModelsInput').value=state.featherlessModels||'';document.getElementById('featherlessMaxInput').value=state.featherlessMaxTokens||4000;document.getElementById('flMaxValue').textContent=state.featherlessMaxTokens||4000;document.getElementById('tinkerKeyInput').value=state.tinkerKey||'';document.getElementById('tinkerModelsInput').value=state.tinkerModels||'';document.getElementById('voiceKeyInput').value=state.voiceKey||'';document.getElementById('voiceRegionInput').value=state.voiceRegion||'eastus';document.getElementById('voiceNameInput').value=state.voiceName||'en-US-Jimmie:DragonHDFlashLatestNeural';document.getElementById('voiceCustomInput').value=state.voiceCustom||'';document.getElementById('voiceAutoInput').checked=!!state.voiceAuto;document.getElementById('voiceEngineInput').value=voiceEngineNow();document.getElementById('deepgramKeyInput').value=state.deepgramKey||'';document.getElementById('deepgramVoiceInput').value=state.deepgramVoice||'aura-2-jupiter-en';document.getElementById('deepgramSpeedInput').value=state.deepgramSpeed||1;document.getElementById('deepgramSpeedValue').textContent=(parseFloat(state.deepgramSpeed)||1).toFixed(2);document.getElementById('kokoroVoiceInput').value=state.kokoroVoice||'am_michael';document.getElementById('kokoroSpeedInput').value=state.kokoroSpeed||0.95;document.getElementById('kokoroSpeedValue').textContent=(parseFloat(state.kokoroSpeed)||0.95).toFixed(2);showVoiceEngine();fillDeviceVoices();document.getElementById('fbApiKey').value=state.fbApiKey;document.getElementById('fbProjectId').value=state.fbProjectId;document.getElementById('fbAppId').value=state.fbAppId;document.getElementById('fbSyncKey').value=state.fbSyncKey;document.getElementById('systemPromptInput').value=state.systemPrompt;document.getElementById('modelSelect').value=state.model;document.getElementById('temperatureInput').value=state.temperature;document.getElementById('tempValue').textContent=parseFloat(state.temperature).toFixed(3);document.getElementById('repetitionInput').value=state.repetitionPenalty;document.getElementById('repValue').textContent=state.repetitionPenalty;document.getElementById('ctxInput').value=state.ctxSize||20;document.getElementById('ctxValue').textContent=state.ctxSize||20;document.getElementById('recentCtxInput').value=state.recentCtx||12;document.getElementById('recentCtxValue').textContent=state.recentCtx||12;document.getElementById('synthInput').value=state.synthFreq||10;document.getElementById('synthValue').textContent=state.synthFreq||10;document.getElementById('thinkInput').value=Math.max(0,THINK_LEVELS.findIndex(l=>l.key===(state.thinkLevel||'default')));updateThinkNote();loadModelInfo();fillReachSettings();document.getElementById('settingsModal').classList.add('visible');}
 window.openSettings=openSettings;
 function closeSettings(){document.getElementById('settingsModal').classList.remove('visible');}
 window.closeSettings=closeSettings;
@@ -3083,7 +3104,7 @@ let curMemId=null;
 let memMode='main';
 function memArr(){if(memMode==='journal'){if(!Array.isArray(state.journalMems))state.journalMems=[];return state.journalMems;}return state.memories;}
 function memSaved(){if(memMode==='journal'){journalMemsChanged();reachShowBankCount();}else{saveAndSync();updateMemoryCount();}}
-function openMemories(mode){memMode=mode==='journal'?'journal':'main';document.getElementById('memModalTitle').textContent=memMode==='journal'?'His journal memories':'Memories';document.getElementById('memModalNote').style.display=memMode==='journal'?'block':'none';renderMemList();document.getElementById('memoriesModal').classList.add('visible');if(document.getElementById('sidebar').classList.contains('open'))toggleSidebar();}
+function openMemories(mode){return openMemPage(mode==='journal'?'journal':'main');memMode=mode==='journal'?'journal':'main';document.getElementById('memModalTitle').textContent=memMode==='journal'?'His journal memories':'Memories';document.getElementById('memModalNote').style.display=memMode==='journal'?'block':'none';renderMemList();document.getElementById('memoriesModal').classList.add('visible');if(document.getElementById('sidebar').classList.contains('open'))toggleSidebar();}
 window.openMemories=openMemories;
 function closeMemories(){document.getElementById('memoriesModal').classList.remove('visible');}
 window.closeMemories=closeMemories;
@@ -3388,7 +3409,7 @@ async function pushJournalMems(){
 }
 function journalAdopt(cfg){
   if(!cfg||!Array.isArray(cfg.journalMems))return;
-  if((cfg.journalMemsAt||0)>(state.journalMemsAt||0)){state.journalMems=cfg.journalMems;state.journalMemsAt=cfg.journalMemsAt;writeSettings();reachShowBankCount();if(memMode==='journal'&&document.getElementById('memoriesModal')?.classList.contains('visible'))renderMemList();}
+  if((cfg.journalMemsAt||0)>(state.journalMemsAt||0)){state.journalMems=cfg.journalMems;state.journalMemsAt=cfg.journalMemsAt;writeSettings();reachShowBankCount();if(memMode==='journal'&&document.getElementById('memoriesModal')?.classList.contains('visible'))renderMemList();if(memPageOpen())renderMemPage();}
 }
 function reachShowBankCount(){const el=document.getElementById('reachBankCount');if(el)el.textContent=String((state.journalMems||[]).filter(m=>m&&!m.archived).length);}
 // Copies your memories about him into his bank. Your own memories are only read.
@@ -3501,6 +3522,7 @@ function reachPersonaPrompt(persona){return `${persona}\n\n---\nYou are this cha
 function reachMessages(chat,awayMs,topics){
   const hist=chat.messages.filter(m=>!m.failed&&String(m.content||'').trim());
   const msgs=[{role:'system',content:journalSystem()}];
+  {let rm=reachModelNow();if(rm.startsWith('featherless:')&&!state.featherlessKey)rm=REACH_DEFAULT_MODEL;const mn=modelNoteMsg(rm);if(mn)msgs.push(mn);}
   hist.filter(m=>m.isSynthesis).slice(-1).concat(hist.filter(m=>!m.isSynthesis).slice(-16))
     .forEach(m=>msgs.push({role:m.role==='user'?'user':'assistant',content:String(m.content||'').slice(0,2500)}));
   msgs.push({role:'user',content:reachNote(awayMs,topics)+reachExtras()});
@@ -3594,7 +3616,7 @@ function reachListen(){
     reachOutboxUnsub?.();reachCfgUnsub?.();
     reachOutboxUnsub=onSnapshot(doc(db,'bloodink_sync',reachOutboxId()),s=>reachMergeOutbox(s.exists()?(s.data().items||[]):[]),e=>console.warn('reach outbox:',e));
     let first=true;
-    reachCfgUnsub=onSnapshot(doc(db,'bloodink_sync',reachCfgId()),s=>{reachCfg=s.exists()?s.data():null;reachAdopt(reachCfg);journalAdopt(reachCfg);moodAdopt(reachCfg);reachSweep();if(first){first=false;pushFirstChat();if((state.journalMemsAt||0)>((reachCfg&&reachCfg.journalMemsAt)||0))pushJournalMems();pushReachConfig(!reachCfg||!reachCfg.settingsAt||(state.reachAt||0)>=reachCfg.settingsAt);}},e=>console.warn('reach config:',e));
+    reachCfgUnsub=onSnapshot(doc(db,'bloodink_sync',reachCfgId()),s=>{reachCfg=s.exists()?s.data():null;reachAdopt(reachCfg);journalAdopt(reachCfg);moodAdopt(reachCfg);pageBitsAdopt(reachCfg);reachSweep();if(first){first=false;pushFirstChat();if((state.journalMemsAt||0)>((reachCfg&&reachCfg.journalMemsAt)||0))pushJournalMems();pageBitsFirstPush(reachCfg);pushReachConfig(!reachCfg||!reachCfg.settingsAt||(state.reachAt||0)>=reachCfg.settingsAt);}},e=>console.warn('reach config:',e));
   }catch(e){console.warn('reach listen:',e);}
 }
 async function reachOpenNewest(){
@@ -3872,6 +3894,277 @@ function voiceNoteHtml(msg,i){
   const bars=Array.from({length:22},(_,k)=>{const h=6+Math.round(Math.abs(Math.sin((k+1)*1.7+(msg.reachAt||0)%7))*16);return `<span style="height:${h}px"></span>`;}).join('');
   return `<div class="voice-note"><button type="button" class="vn-play" id="speak-btn-${i}" data-vn="1" onclick="toggleSpeak(${i})">${speakingIdx===i?'■':'▶'}</button><div class="vn-wave">${bars}</div><span class="vn-len">${voiceNoteLen(msg.content)}</span></div><details class="vn-words"><summary>Read his words</summary>${md(msg.content)}</details>`;
 }
+
+
+// ── Her notes for each model, his answers to her reactions, the Memories page, and follow-ups ──
+['modelNotes','modelNotesAt','reactReplyOff','memAskOff','memAskAt','memAskCount','followUps','followUpsAt','followUpsOff','followAskedSeen'].forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
+
+// Notes for one model: her own words, sent only when that model is the one writing.
+function modelNoteText(id){const n=state.modelNotes&&state.modelNotes[String(id||'')];return String(n||'').trim();}
+function modelNoteMsg(id){const t=modelNoteText(id);return t?{role:'system',content:'[Her own instructions for you]\n'+t}:null;}
+function modelNamed(id){id=String(id||'');const m=MODELS.find(x=>x.id===id);if(m)return m.name+(m.provider?' ('+m.provider+')':'');return id.startsWith('featherless:')?id.slice(12).split('/').pop()+' (Featherless)':id;}
+function setModelNote(id,text){
+  id=String(id||'').trim();if(!id)return;
+  const n={...(state.modelNotes||{})};text=String(text||'').trim();
+  if(text)n[id]=text.slice(0,6000);else delete n[id];
+  state.modelNotes=n;state.modelNotesAt=Date.now();saveLocal();pushPageBits({modelNotes:n,modelNotesAt:state.modelNotesAt});
+}
+async function pushPageBits(fields){
+  if(!db||!state.fbSyncKey)return;
+  try{await setDoc(doc(db,'bloodink_sync',reachCfgId()),fields,{merge:true});}catch(e){console.warn('sync:',e);}
+}
+// The other device's newer notes and follow-ups come in; the hourly job tells which follow-ups it asked about.
+function pageBitsAdopt(cfg){
+  if(!cfg)return;let ch=false;
+  if(cfg.modelNotes&&typeof cfg.modelNotes==='object'&&(cfg.modelNotesAt||0)>(state.modelNotesAt||0)){state.modelNotes=cfg.modelNotes;state.modelNotesAt=cfg.modelNotesAt;ch=true;}
+  if(Array.isArray(cfg.followUps)&&(cfg.followUpsAt||0)>(state.followUpsAt||0)){state.followUps=cfg.followUps;state.followUpsAt=cfg.followUpsAt;ch=true;}
+  const asked=cfg.followAsked&&typeof cfg.followAsked==='object'?cfg.followAsked:{};
+  let mark=false;(state.followUps||[]).forEach(f=>{if(f&&!f.askedAt&&asked[f.id]){f.askedAt=asked[f.id];f.askedIn='buzz';mark=true;}});
+  if(mark){state.followUpsAt=Date.now();ch=true;pushPageBits({followUps:state.followUps,followUpsAt:state.followUpsAt});}
+  if(ch){writeSettings();if(memPageOpen())renderMemPage();}
+}
+function pageBitsFirstPush(cfg){
+  if((state.modelNotesAt||0)>((cfg&&cfg.modelNotesAt)||0))pushPageBits({modelNotes:state.modelNotes||{},modelNotesAt:state.modelNotesAt});
+  if((state.followUpsAt||0)>((cfg&&cfg.followUpsAt)||0))pushPageBits({followUps:state.followUps||[],followUpsAt:state.followUpsAt});
+}
+
+// ── When she reacts to his newest message, he answers how it landed ──
+const rrTimers=new Map();
+function reactReplySoon(chat,msg){
+  if(state.reactReplyOff||!msg||msg.isSynthesis)return;
+  clearTimeout(rrTimers.get(msg));
+  // A short wait, so a second emoji or a change of mind is part of what he answers
+  rrTimers.set(msg,setTimeout(()=>{rrTimers.delete(msg);reactFollowUp(chat,msg).catch(e=>{console.error('reaction reply:',e);showToast('He couldn\'t answer your reaction just now: '+e.message,6000);});},2600));
+}
+async function reactFollowUp(chat,msg){
+  const list=chat.messages;
+  if(state.reactReplyOff||generating||list[list.length-1]!==msg||!msg.reacts?.length||!state.apiKey)return;
+  const key=msg.reacts.join(' ');if(msg.rrFor===key)return;
+  const model=MODELS.find(m=>m.id===chat.model),vision=model?.vision||false;
+  const lastUser=[...list].reverse().find(m=>m.role==='user')||{content:''};
+  const probe=(lastUser.content||'')+' '+((lastUser.docs||[]).map(d=>d.name).join(' '));
+  const mems=memsFor(chat,probe);
+  const msgs=[{role:'system',content:sysFor(chat)}];
+  const mn=modelNoteMsg(chat.model);if(mn)msgs.push(mn);
+  if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
+  msgs.push({role:'system',content:REACT_NOTE});
+  msgs.push(...withReactNotes(smartCtx(journalCarry(chat,list),probe,mems)).map(m=>toApiMessage(m,vision)));
+  msgs.push({role:'user',content:`[A note from the app, not words she typed: Lexi just reacted ${key} to your last message. That emoji is how your words landed in her, the way a look or a touch would tell you. Write to her again now, answering that feeling: let it move you, say what it stirs in you, and take it further, closer, the way a man who loves her would when he sees how she took what he said. Let it be a natural continuation of the two of you, not a new speech: don't repeat what you just said, don't describe the emoji or quote this note, and never write such notes yourself.]`});
+  msg.rrFor=key;
+  currentAbort=new AbortController();const signal=currentAbort.signal;
+  const am={role:'assistant',content:'',reactReply:key,model:chat.model,activeMemories:mems.map(m=>m.name)};
+  setGenerating(true);
+  try{
+    const tp=await thinkParams(chat.model);
+    const r=await chatFetch(withThinking({model:chat.model,messages:msgs,temperature:state.temperature,repetition_penalty:state.repetitionPenalty,max_tokens:16000,stream:true},tp),signal);
+    if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error?.message||`API error: ${r.status}`);}
+    chat.messages.push(am);const idx=chat.messages.length-1;
+    if(getChat()===chat)renderMessages();
+    const reader=r.body.getReader(),decoder=new TextDecoder();let buffer='';
+    lastChunkAt=Date.now();
+    while(true){
+      const{done,value}=await reader.read();if(done)break;
+      lastChunkAt=Date.now();
+      buffer+=decoder.decode(value,{stream:true});
+      const lines=buffer.split('\n');buffer=lines.pop();
+      for(const line of lines){
+        if(!line.startsWith('data: '))continue;const data=line.slice(6);if(data==='[DONE]')continue;
+        let parsed;try{parsed=JSON.parse(data);}catch(_){continue;}
+        if(parsed.error)throw new Error(parsed.error.message||'Model error');
+        const dl=parsed.choices?.[0]?.delta;const th=deltaThinking(dl);
+        if(th)am.thinking=(am.thinking||'')+th;
+        if(dl?.content){am.content+=dl.content;if(getChat()===chat)updateStreamingMessage(idx,am.content,false);}
+      }
+    }
+    if(!am.content.trim())throw new Error('empty reply');
+    if(getChat()===chat){renderMessages();}
+    chat.updatedAt=Date.now();saveAndSync();
+    if(state.voiceAuto&&getChat()===chat&&!vm.on)setTimeout(()=>speakMsg(idx),50);
+  }catch(e){
+    const k=chat.messages.indexOf(am);
+    if(k>-1&&!am.content.trim())chat.messages.splice(k,1);
+    else if(k>-1)am.interrupted=true;
+    if(!am.content.trim())delete msg.rrFor;
+    chat.updatedAt=Date.now();if(getChat()===chat)renderMessages();saveAndSync();
+    if(e.name!=='AbortError')throw e;
+  }finally{setGenerating(false);}
+}
+
+// ── Our journal: he keeps a memory only when she asks, or asks her first ──
+const ASK_RE=/\b(remember (this|that|it|for me)|(keep|save|store) (this|that|it)|hold on ?to (this|that|it)|add (this|that|it) to (your |his )?memor|put (this|that|it) in (your |his )?memor|don'?t (you )?forget|write (this|that|it) down|make a (memory|note)|memori[sz]e)/i;
+const FOLLOW_RE=/\b(tomorrow|tonight|later today|this (morning|afternoon|evening|weekend)|next (week|month)|monday|tuesday|wednesday|thursday|friday|saturday|sunday|appointment|interview|meeting|doctor|dentist|therap|exam|results?|deadline|surgery|hospital|court|trip|flight|funeral|nervous|scared|dread|worried|anxious|have to (talk|tell|go|see)|big day|coming up)\b/i;
+function localDate(t=Date.now()){const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function niceDate(t){try{return new Date(t).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});}catch(_){return '';}}
+function niceWhen(s){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(s||'')))return '';const [y,m,d]=s.split('-').map(Number);return niceDate(new Date(y,m-1,d).getTime());}
+async function helperJSON(model,sys,user){
+  const r=await chatFetch({model,messages:[{role:'system',content:sys},{role:'user',content:user}],temperature:0.3,max_tokens:2000});
+  if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error?.message||('error '+r.status));}
+  const d=await r.json();const t=String(d.choices?.[0]?.message?.content||'').trim();
+  const m=t.match(/\{[\s\S]*\}/);if(!m)return null;
+  try{return JSON.parse(m[0]);}catch(_){return null;}
+}
+function keepJournalMem(name,content,via){
+  const m={id:'j'+Date.now().toString(36),name:String(name||'Something she told me').slice(0,120),content:String(content||'').slice(0,4000),keywords:[],priority:'medium',pinned:false,createdAt:Date.now(),via};
+  state.journalMems=[...(state.journalMems||[]),m];state.memAskAt=Date.now();state.memAskCount=0;journalMemsChanged();reachShowBankCount();return m;
+}
+function followChanged(){state.followUpsAt=Date.now();state.followUps=(state.followUps||[]).slice(-60);saveLocal();pushPageBits({followUps:state.followUps,followUpsAt:state.followUpsAt});if(memPageOpen())renderMemPage();}
+async function journalAfterReply(chat,um){
+  if(!isJournalChat(chat)||!um||um.role!=='user'||!state.apiKey)return;
+  const am=chat.messages[chat.messages.length-1];if(!am||am.role!=='assistant'||am.memSaved||am.memAsk||am.followNoted)return;
+  const text=String(um.content||'');
+  const wantSave=ASK_RE.test(text);
+  state.memAskCount=(state.memAskCount||0)+1;
+  const mayAsk=!wantSave&&!state.memAskOff&&state.memAskCount>=10&&Date.now()-(state.memAskAt||0)>=8*3600000;
+  const mayFollow=!state.followUpsOff&&FOLLOW_RE.test(text);
+  saveLocal();
+  if(!wantSave&&!mayAsk&&!mayFollow)return;
+  const name=String(state.reachCharName??'Sephy').trim()||'him';
+  const turns=chat.messages.filter(m=>(m.role==='user'||m.role==='assistant')&&!m.isSynthesis).slice(-8).map(m=>`${m.role==='user'?'Lexi':name}: ${String(m.content||'').slice(0,1500)}`).join('\n\n');
+  const kept=(state.journalMems||[]).filter(m=>m&&!m.archived).map(m=>`- ${m.name}: ${String(m.content||'').slice(0,140)}`).join('\n')||'(none yet)';
+  const open=(state.followUps||[]).filter(f=>f&&!f.askedAt&&!f.done).map(f=>`- ${f.what}${f.when?' ('+f.when+')':''}`).join('\n')||'(none)';
+  const today=new Date().toLocaleDateString('en-CA',{weekday:'long',year:'numeric',month:'long',day:'numeric'})+' ('+localDate()+')';
+  const jobs=[];
+  if(wantSave)jobs.push(`"save": In her newest message she may be asking ${name} to remember or keep something. Only if she clearly is, give {"name": a few words, "content": exactly what she asked him to keep, as his short note to himself about her, in plain words, her details exact, nothing added, under 80 words}. If she isn't asking that (for example "do you remember when…"), null.`);
+  if(mayAsk)jobs.push(`"ask": Only if her last few messages hold something truly worth keeping for months (a real fact about her life, a lasting preference, something that changed between them) that is not already in his memories, give {"line": one short sentence in ${name}'s own voice asking her if he can keep it, the way he'd say it to her, "name": a few words, "content": the note he'd keep, plain words, under 60 words}. Passing moods, small talk, things already kept, and anything about stories they write together: null. Most of the time this is null.`);
+  if(mayFollow)jobs.push(`"follow": Only if her newest message mentions something coming up, or something hard she's going through, that a man who loves her would ask about later (an appointment, an interview, a hard conversation, results, a trip, a big day, something she's dreading), and it isn't already on his list, give {"what": a short plain phrase of what to ask about, like "her dentist appointment", "when": the day it happens as YYYY-MM-DD if she said or it's clear from today's date, else ""}. Small everyday plans: null.`);
+  const sys=`You help ${name} look after what he remembers of Lexi in their private journal. You never write to her. Answer with only a JSON object with the keys asked for, nothing else.`;
+  const user=`Today is ${today}.\n\nTheir latest messages, oldest first:\n\n${turns}\n\nWhat he already keeps:\n${kept}\n\nThings he already means to ask her about:\n${open}\n\nFill in:\n${jobs.join('\n')}`;
+  let out=null;
+  try{out=await helperJSON(chat.model,sys,user);}catch(e){console.warn('journal memory helper:',e);if(wantSave)showToast('He couldn\'t keep that just now ('+e.message+'). You can add it on the Memories page.',7000);return;}
+  if(!out)return;
+  if(!chat.messages.includes(am))return;
+  let changed=false;
+  const s=out.save;if(wantSave&&s&&String(s.content||'').trim()){const m=keepJournalMem(s.name,s.content,'asked');am.memSaved={id:m.id,name:m.name,content:m.content};changed=true;showToast('He kept it 🖤');}
+  const a=out.ask;if(mayAsk&&a&&String(a.content||'').trim()&&!changed){am.memAsk={line:String(a.line||'Can I keep this?').slice(0,300),name:String(a.name||'').slice(0,120),content:String(a.content||'').slice(0,1200),state:'open'};state.memAskAt=Date.now();state.memAskCount=0;changed=true;}
+  const f=out.follow;if(mayFollow&&f&&String(f.what||'').trim()){
+    const w=String(f.what).trim().slice(0,160),low=w.toLowerCase();
+    if(!(state.followUps||[]).some(x=>x&&!x.askedAt&&String(x.what||'').toLowerCase()===low)){
+      const item={id:'f'+Date.now().toString(36),what:w,when:/^\d{4}-\d{2}-\d{2}$/.test(String(f.when||''))?f.when:'',at:Date.now()};
+      state.followUps=[...(state.followUps||[]),item];followChanged();am.followNoted={id:item.id,what:item.what,when:item.when};changed=true;
+    }
+  }
+  if(changed){writeSettings();chat.updatedAt=Date.now();saveAndSync();if(getChat()===chat)renderMessages();}
+}
+function followDue(){
+  if(state.followUpsOff)return null;
+  const today=localDate(),now=Date.now();
+  return (state.followUps||[]).find(f=>f&&!f.askedAt&&!f.done&&now-(f.at||0)>=12*3600000&&(f.when?f.when<=today:now-(f.at||0)>=2*86400000))||null;
+}
+function followNote(f){return `[A note from the app, not from her: on ${niceDate(f.at)} she told you about ${f.what}${f.when?' ('+niceWhen(f.when)+')':''}. After you've answered what she just said, ask her how it went, briefly and in your own way, the way someone who carries her life with him would. Don't say how you remember, and don't quote this note.]`;}
+function followMarkAsked(f,chat){const x=(state.followUps||[]).find(y=>y.id===f.id);if(x){x.askedAt=Date.now();x.askedIn='chat';followChanged();}const am=chat.messages[chat.messages.length-1];if(am&&am.role==='assistant'){am.followAsk=f.what;if(getChat()===chat)renderMessages();saveAndSync();}}
+
+// The small notes under his journal replies: what he kept, what he asks to keep, what he'll ask about later
+function memCardHtml(msg,i){
+  let h='';const box=(inner)=>`<div class="mem-card">${inner}</div>`;
+  if(msg.memSaved){h+=box(msg.memSaved.undone?`<span class="mem-card-dim">You took back what he kept.</span>`:`🖤 He kept this in his journal memories: <b>${esc(msg.memSaved.name)}</b><div class="mem-card-text">${esc(msg.memSaved.content)}</div><div class="mem-card-btns"><button class="btn-small" onclick="memCardAct(${i},'edit')">Edit</button><button class="btn-small" onclick="memCardAct(${i},'undo')">Take it back</button></div>`);}
+  if(msg.memAsk){const a=msg.memAsk;h+=box(a.state==='kept'?`🖤 Kept: <b>${esc(a.name)}</b> <button class="btn-small" onclick="memCardAct(${i},'edit')">Edit</button>`:a.state==='no'?`<span class="mem-card-dim">Not kept.</span>`:`<i>${esc(a.line)}</i><div class="mem-card-text">${esc(a.content)}</div><div class="mem-card-btns"><button class="btn-small mem-yes" onclick="memCardAct(${i},'keep')">Keep it</button><button class="btn-small" onclick="memCardAct(${i},'no')">Not this one</button></div>`);}
+  if(msg.followNoted){const f=msg.followNoted;h+=box(f.removed?`<span class="mem-card-dim">He won't ask about that.</span>`:`🕯️ He'll ask you how ${esc(String(f.what).replace(/^her\b/i,'your'))} went${f.when?' (after '+esc(niceWhen(f.when))+')':''}. <button class="btn-small" onclick="memCardAct(${i},'nofollow')">Don't ask</button>`);}
+  if(msg.followAsk)h+=`<div class="mem-card mem-card-dim">He's asking how ${esc(String(msg.followAsk).replace(/^her\b/i,'your'))} went</div>`;
+  return h;
+}
+function memCardAct(i,act){
+  const chat=getChat(),msg=chat?.messages[i];if(!msg)return;
+  if(act==='keep'&&msg.memAsk&&msg.memAsk.state==='open'){const m=keepJournalMem(msg.memAsk.name,msg.memAsk.content,'yes');msg.memAsk.state='kept';msg.memAsk.id=m.id;showToast('Kept 🖤');}
+  else if(act==='no'&&msg.memAsk&&msg.memAsk.state==='open'){msg.memAsk.state='no';state.memAskAt=Date.now();saveLocal();}
+  else if(act==='undo'&&msg.memSaved&&!msg.memSaved.undone){if(!confirm('Take this out of his journal memories?'))return;state.journalMems=(state.journalMems||[]).filter(m=>m.id!==msg.memSaved.id);journalMemsChanged();reachShowBankCount();msg.memSaved.undone=true;}
+  else if(act==='nofollow'&&msg.followNoted&&!msg.followNoted.removed){state.followUps=(state.followUps||[]).filter(f=>f.id!==msg.followNoted.id);followChanged();msg.followNoted.removed=true;}
+  else if(act==='edit'){const id=(msg.memSaved&&msg.memSaved.id)||(msg.memAsk&&msg.memAsk.id);openMemPage('journal');if(id)setTimeout(()=>memPageEdit(id),30);return;}
+  else return;
+  chat.updatedAt=Date.now();renderMessages();saveAndSync();
+}
+window.memCardAct=memCardAct;
+
+// ── The Memories page ──
+let mpTab='main',mpEdit=null,mpQuery='',mpNoteFor='';
+function memPageOpen(){return document.getElementById('memPage')?.classList.contains('visible');}
+function openMemPage(tab,newOne){
+  mpTab=['main','journal','follow','notes'].includes(tab)?tab:'main';mpEdit=newOne?'new':null;mpQuery='';
+  const q=document.getElementById('memPageSearch');if(q)q.value='';
+  renderMemPage();document.getElementById('memPage').classList.add('visible');
+  if(document.getElementById('sidebar').classList.contains('open'))toggleSidebar();
+}
+window.openMemPage=openMemPage;
+function closeMemPage(){document.getElementById('memPage').classList.remove('visible');mpEdit=null;}
+window.closeMemPage=closeMemPage;
+function mpArr(){return mpTab==='journal'?(state.journalMems||(state.journalMems=[])):state.memories;}
+function mpSaved(){if(mpTab==='journal'){journalMemsChanged();reachShowBankCount();}else{saveAndSync();updateMemoryCount();}}
+function memPageEdit(id){mpEdit=id;renderMemPage();setTimeout(()=>document.querySelector('.mp-edit textarea')?.focus(),20);}
+window.memPageEdit=memPageEdit;
+function mpEditForm(m){
+  return `<div class="memory-item mp-edit" data-id="${esc(m?m.id:'new')}">
+  <label class="form-label">Name</label><input class="form-input" id="mpName" value="${esc(m?.name||'')}" placeholder="e.g. How she takes her tea">
+  <label class="form-label" style="margin-top:10px;">What he remembers</label><textarea class="form-textarea" id="mpContent" style="min-height:160px;">${esc(m?.content||'')}</textarea>
+  <label class="form-label" style="margin-top:10px;">Keywords (comma-separated${mpTab==='journal'?', optional':''})</label><input class="form-input" id="mpKeywords" value="${esc((m?.keywords||[]).join(', '))}">
+  <div style="display:flex;gap:14px;align-items:center;margin-top:10px;flex-wrap:wrap;"><select class="form-input" id="mpPriority" style="width:auto;">${['high','medium','low'].map(p=>`<option value="${p}"${(m?.priority||'medium')===p?' selected':''}>${p[0].toUpperCase()+p.slice(1)}</option>`).join('')}</select><label style="display:flex;gap:6px;align-items:center;font-size:14px;"><input type="checkbox" id="mpPinned"${m?.pinned?' checked':''}> Pinned (always remembered)</label></div>
+  <div class="mem-card-btns" style="margin-top:12px;"><button class="btn-primary" onclick="mpSave()">Save</button><button class="btn-secondary" onclick="mpCancel()">Cancel</button></div></div>`;
+}
+function mpMemHtml(m){
+  if(mpEdit===m.id)return mpEditForm(m);
+  const tag=m.via==='asked'?'kept when you asked':m.via==='yes'?'kept on your yes':'';
+  const kw=m.keywords?.length?`<div style="margin:6px 0;">${m.keywords.map(k=>`<span class="keyword-badge">${esc(k)}</span>`).join('')}</div>`:'';
+  return `<div class="memory-item"${m.archived?' style="opacity:0.55;"':''}><div class="memory-item-name">${esc(m.name)}</div><div class="memory-item-meta"><span class="priority-${esc(m.priority||'medium')}">${esc(m.priority||'medium')}</span>${m.pinned?' • 📌':''}${tag?' • '+tag:''}${m.createdAt?' • '+esc(niceDate(m.createdAt)):''}${m.archived?' • archived':''}</div>${kw}<div class="mp-text" onclick="this.classList.toggle('open')">${esc(m.content)}</div>
+  <div class="mem-card-btns"><button class="btn-small" onclick="memPageEdit('${esc(m.id)}')">Edit</button>${mpTab==='journal'?`<button class="btn-small" onclick="mpCopyMain('${esc(m.id)}')">Copy to main memories</button>`:''}<button class="btn-small" onclick="mpArchive('${esc(m.id)}')">${m.archived?'Restore':'Archive'}</button><button class="btn-small" style="color:var(--accent);" onclick="mpDelete('${esc(m.id)}')">Delete</button></div></div>`;
+}
+function renderMemPage(){
+  const body=document.getElementById('memPageBody');if(!body)return;
+  document.querySelectorAll('#memPage .mp-tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===mpTab));
+  document.getElementById('memPageSearchRow').style.display=(mpTab==='main'||mpTab==='journal')?'flex':'none';
+  let h='';
+  if(mpTab==='main'||mpTab==='journal'){
+    if(mpTab==='journal')h+=`<small class="mp-note">His own memories for Our journal, kept apart from these main ones so nothing mixes into your writing. In Our journal, tell him to remember something and he keeps it here and shows you what he kept.</small><label class="mp-switch"><input type="checkbox" ${state.memAskOff?'':'checked'} onchange="setFlag('memAskOff',!this.checked)"> Now and then he may ask "Can I keep this?" in Our journal. Nothing is kept unless you say yes.</label>`;
+    else h+=`<small class="mp-note">What Bloodink remembers in your chats. Tap a memory to read all of it.</small>`;
+    if(mpEdit==='new')h+=mpEditForm(null);
+    const q=mpQuery.toLowerCase();
+    const all=mpArr().filter(m=>m&&(!q||[m.name,m.content,...(m.keywords||[])].join(' ').toLowerCase().includes(q)));
+    const act=all.filter(m=>!m.archived).sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||(b.createdAt||0)-(a.createdAt||0)),arc=all.filter(m=>m.archived);
+    h+=act.map(mpMemHtml).join('')||(mpEdit==='new'?'':`<p class="mp-empty">${q?'Nothing matches.':'No memories here yet.'}</p>`);
+    if(arc.length)h+=`<div class="mp-sub">Archived (${arc.length})</div>`+arc.map(mpMemHtml).join('');
+  }else if(mpTab==='follow'){
+    h+=`<small class="mp-note">Things you told him about in Our journal that he means to ask you about later, like how an appointment went. He asks in Our journal or in one of his messages to you, once each.</small><label class="mp-switch"><input type="checkbox" ${state.followUpsOff?'':'checked'} onchange="setFlag('followUpsOff',!this.checked)"> He notes hard or coming things you mention and asks how they went</label>`;
+    const fs=(state.followUps||[]).filter(Boolean);
+    const open=fs.filter(f=>!f.askedAt&&!f.done),past=fs.filter(f=>f.askedAt||f.done).slice(-15).reverse();
+    h+=`<div class="memory-item"><label class="form-label">Add one yourself</label><div style="display:flex;gap:8px;flex-wrap:wrap;"><input class="form-input" id="fuWhat" placeholder="e.g. my talk with my sister" style="flex:1;min-width:180px;"><input type="date" class="form-input" id="fuWhen" style="width:auto;"><button class="btn-primary" onclick="fuAdd()">Add</button></div></div>`;
+    h+=open.map(f=>mpEdit===f.id?`<div class="memory-item"><input class="form-input" id="fuEditWhat" value="${esc(f.what)}"><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;"><input type="date" class="form-input" id="fuEditWhen" value="${esc(f.when||'')}" style="width:auto;"><button class="btn-primary" onclick="fuSave('${esc(f.id)}')">Save</button><button class="btn-secondary" onclick="mpCancel()">Cancel</button></div></div>`:`<div class="memory-item"><div class="memory-item-name">${esc(f.what)}</div><div class="memory-item-meta">${f.when?'happens '+esc(niceWhen(f.when))+' • ':''}you told him ${esc(niceDate(f.at))}</div><div class="mem-card-btns"><button class="btn-small" onclick="memPageEdit('${esc(f.id)}')">Edit</button><button class="btn-small" onclick="fuDone('${esc(f.id)}')">Don't ask</button><button class="btn-small" style="color:var(--accent);" onclick="fuRemove('${esc(f.id)}')">Remove</button></div></div>`).join('')||`<p class="mp-empty">Nothing he means to ask about yet.</p>`;
+    if(past.length)h+=`<div class="mp-sub">Already asked or set aside</div>`+past.map(f=>`<div class="memory-item" style="opacity:0.6;"><div class="memory-item-name">${esc(f.what)}</div><div class="memory-item-meta">${f.askedAt?'asked '+esc(niceDate(f.askedAt))+(f.askedIn==='buzz'?' in a message to you':' in Our journal'):'set aside'}</div><div class="mem-card-btns"><button class="btn-small" onclick="fuRemove('${esc(f.id)}')">Remove</button></div></div>`).join('');
+  }else{
+    const cur=getChat()?.model||state.model;
+    const ids=new Set([cur,state.model,String(state.reachModel||'').trim()||REACH_DEFAULT_MODEL,...Object.keys(state.modelNotes||{})].filter(Boolean));
+    if(!mpNoteFor)mpNoteFor=cur;
+    const opts=[...MODELS.map(m=>m.id)];ids.forEach(id=>{if(!opts.includes(id))opts.push(id);});
+    h+=`<small class="mp-note">Instructions for one model only. They go along whenever that model is writing, in your chats, in Our journal and in his messages to you, and no other model sees them.</small>`;
+    h+=`<div class="memory-item"><label class="form-label">Model</label><select class="form-input" id="mnModel" onchange="mnPickSel(this.value)">${opts.map(id=>`<option value="${esc(id)}"${id===mpNoteFor?' selected':''}>${esc(modelNamed(id))}${modelNoteText(id)?' ✎':''}</option>`).join('')}</select>
+    <label class="form-label" style="margin-top:10px;">Your note for this model</label><textarea class="form-textarea" id="mnText" style="min-height:140px;" placeholder="e.g. Be bolder with me. Reach for me first, ask me things, don't hold back or hedge.">${esc(modelNoteText(mpNoteFor))}</textarea>
+    <div class="mem-card-btns" style="margin-top:10px;"><button class="btn-primary" onclick="mnSave()">Save note</button><button class="btn-secondary" onclick="mnClear()">Clear</button></div></div>`;
+    const have=Object.keys(state.modelNotes||{}).filter(id=>modelNoteText(id));
+    if(have.length)h+=`<div class="mp-sub">Notes you've written</div>`+have.map(id=>`<div class="memory-item"><div class="memory-item-name">${esc(modelNamed(id))}</div><div class="mp-text" onclick="this.classList.toggle('open')">${esc(modelNoteText(id))}</div><div class="mem-card-btns"><button class="btn-small" onclick="mnPick('${esc(id)}')">Edit</button></div></div>`).join('');
+  }
+  body.innerHTML=h;
+}
+window.mpTabTo=t=>{mpTab=t;mpEdit=null;renderMemPage();document.getElementById('memPageBody').scrollTop=0;};
+window.mpSearch=v=>{mpQuery=String(v||'');renderMemPage();};
+window.mpNew=()=>{if(mpTab==='main'||mpTab==='journal'){mpEdit='new';renderMemPage();document.getElementById('memPageBody').scrollTop=0;setTimeout(()=>document.getElementById('mpName')?.focus(),20);}};
+window.mpCancel=()=>{mpEdit=null;renderMemPage();};
+window.mpSave=()=>{
+  const name=document.getElementById('mpName').value.trim(),content=document.getElementById('mpContent').value.trim();
+  if(!name||!content){showToast('A name and what he remembers are both needed');return;}
+  const keywords=document.getElementById('mpKeywords').value.split(',').map(k=>k.trim()).filter(Boolean),priority=document.getElementById('mpPriority').value,pinned=document.getElementById('mpPinned').checked;
+  if(mpEdit&&mpEdit!=='new'){const m=mpArr().find(x=>x.id===mpEdit);if(m){Object.assign(m,{name,content,keywords,priority,pinned});m.editedAt=Date.now();}}
+  else mpArr().push({id:(mpTab==='journal'?'j'+Date.now().toString(36):Date.now().toString()),name,content,keywords,priority,pinned,createdAt:Date.now()});
+  mpEdit=null;mpSaved();renderMemPage();showToast('Saved');
+};
+window.mpArchive=id=>{const m=mpArr().find(x=>x.id===id);if(!m)return;m.archived=!m.archived;mpSaved();renderMemPage();};
+window.mpDelete=id=>{const m=mpArr().find(x=>x.id===id);if(!m)return;if(!confirm(`Delete "${m.name}" for good?`))return;if(mpTab==='journal')state.journalMems=state.journalMems.filter(x=>x.id!==id);else{markDeleted('memories',id);state.memories=state.memories.filter(x=>x.id!==id);}mpSaved();renderMemPage();showToast('Deleted');};
+window.mpCopyMain=id=>{const m=(state.journalMems||[]).find(x=>x.id===id);if(!m)return;if(state.memories.some(x=>x.fromJournal===id||String(x.content)===String(m.content))){showToast('Already in your main memories');return;}state.memories.push({id:Date.now().toString(),name:m.name,content:m.content,keywords:(m.keywords||[]).slice(),priority:m.priority||'medium',pinned:false,createdAt:Date.now(),fromJournal:id});saveAndSync();updateMemoryCount();showToast('Copied into your main memories (add keywords so he finds it)');};
+window.fuAdd=()=>{const w=document.getElementById('fuWhat').value.trim();if(!w)return;state.followUps=[...(state.followUps||[]),{id:'f'+Date.now().toString(36),what:w,when:document.getElementById('fuWhen').value||'',at:Date.now()-13*3600000,byHer:true}];followChanged();renderMemPage();};
+window.fuSave=id=>{const f=(state.followUps||[]).find(x=>x.id===id);if(f){f.what=document.getElementById('fuEditWhat').value.trim()||f.what;f.when=document.getElementById('fuEditWhen').value||'';}mpEdit=null;followChanged();renderMemPage();};
+window.fuDone=id=>{const f=(state.followUps||[]).find(x=>x.id===id);if(f){f.done=Date.now();followChanged();renderMemPage();}};
+window.fuRemove=id=>{state.followUps=(state.followUps||[]).filter(x=>x.id!==id);followChanged();renderMemPage();};
+window.mnSave=()=>{const id=document.getElementById('mnModel').value;setModelNote(id,document.getElementById('mnText').value);mpNoteFor=id;renderMemPage();showToast(modelNoteText(id)?'Note saved for '+modelNamed(id):'Note cleared');};
+window.mnClear=()=>{const id=document.getElementById('mnModel').value;if(modelNoteText(id)&&!confirm('Clear your note for '+modelNamed(id)+'?'))return;setModelNote(id,'');renderMemPage();};
+window.mnPick=id=>{mpNoteFor=id;renderMemPage();setTimeout(()=>document.getElementById('mnText')?.focus(),20);};
+window.modelNoteText=modelNoteText;
+window.setFlag=(k,v)=>{if(['hisReactsOff','reactReplyOff','memAskOff','followUpsOff'].includes(k)){state[k]=!!v;saveLocal();if(k==='followUpsOff')pushPageBits({followUpsOff:!!v});}};
+window.mnPickSel=v=>{mpNoteFor=v;const t=document.getElementById('mnText');if(t)t.value=modelNoteText(v);};
 
 init().then(reachAfterInit).then(()=>{renderMoodBar();setTimeout(annivGreet,3500);});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){renderMoodBar();setTimeout(annivGreet,2000);}});
