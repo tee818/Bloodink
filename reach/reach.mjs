@@ -74,6 +74,30 @@ async function journalEntries(sd){
   if(fromDoc.length)return fromDoc;
   return (((sd&&sd.chats)||[]).filter(c=>String(c.id||'').startsWith('bloodink-journal')));
 }
+// The days that matter to her (from Bloodink's settings): each comes back every year, and her first chat
+// is also marked at 100, 500, 1000… days. Dates are YYYY-MM-DD; today is read in her time zone.
+function localYMD(tz,t=Date.now()){try{const s=new Intl.DateTimeFormat('en-CA',{timeZone:tz||'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t));const[y,m,d]=s.split('-').map(Number);return{y,mo:m,da:d};}catch(_){const d=new Date(t);return{y:d.getUTCFullYear(),mo:d.getUTCMonth()+1,da:d.getUTCDate()};}}
+function annivToday(set,cfg,tz,t=Date.now()){
+  const own=(Array.isArray(set.days)?set.days:[]).filter(x=>x&&x.d);
+  const list=own.filter(x=>x.id!=='first');
+  if(!set.firstOff){
+    const fix=own.find(x=>x.id==='first');
+    let d=fix?fix.d:'';
+    if(!d&&cfg.firstChatAt){const p=localYMD(tz,cfg.firstChatAt);d=`${p.y}-${String(p.mo).padStart(2,'0')}-${String(p.da).padStart(2,'0')}`;}
+    if(d)list.unshift({id:'first',t:(fix&&fix.t)||'Our first chat',d});
+  }
+  const n=localYMD(tz,t),today=Date.UTC(n.y,n.mo-1,n.da),out=[];
+  const leap=y=>(y%4===0&&y%100!==0)||y%400===0;
+  for(const x of list){
+    const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(x.d||''));if(!m)continue;
+    const y=+m[1],mo=+m[2],da=+m[3];let pd=da;if(mo===2&&da===29&&!leap(n.y))pd=28;
+    const days=Math.round((today-Date.UTC(y,mo-1,da))/86400000);if(days<=0)continue;
+    if(mo===n.mo&&pd===n.da)out.push({t:String(x.t||''),years:n.y-y,days});
+    else if(x.id==='first'&&(days===100||days%500===0))out.push({t:String(x.t||''),years:0,days});
+  }
+  return out;
+}
+const annivWords=a=>a.years>0?`"${a.t}", ${a.years} year${a.years===1?'':'s'} ago today`:`"${a.t}", ${a.days} days ago today`;
 function quietLen(from,to){if(from===null||to===null||from===to)return 0;return from<to?to-from:1440-from+to;}
 function gapWords(ms){const h=ms/3600000;if(h<1.5)return 'about an hour';if(h<20)return `about ${Math.round(h)} hours`;const d=Math.round(h/24);return d<=1?'about a day':`about ${d} days`;}
 
@@ -202,18 +226,23 @@ const times=[...items.map(x=>x.at),...(cfg.localReaches||[])].filter(Boolean).so
 const lastActive=cfg.lastActive||0;
 const f=FREQ[set.freq]||FREQ.sometimes;
 const qFrom=hm(set.quietFrom),qTo=hm(set.quietTo);
+// On a day that matters, he makes sure to write once (still never in quiet hours, over the daily limit, or while his last message waits).
+const anniv=annivToday(set,cfg,cfg.tz,now);
+const dayNow=dayKey(cfg.tz,now);
+const markDay=anniv.length&&!items.some(x=>x.day===dayNow&&x.anniv);
 if(!FORCE){
   if(inQuiet(localMinutes(cfg.tz),qFrom,qTo))done('Skipped: quiet hours.');
-  if(now-lastActive<(parseFloat(set.away)||3)*3600000)done('Skipped: she was here recently.');
+  if(now-lastActive<(markDay?1:(parseFloat(set.away)||3))*3600000)done('Skipped: she was here recently.');
   if(items.some(x=>x.at>lastActive))done('Skipped: his last message is still waiting for her.');
   if(times.filter(t=>now-t<86400000).length>=(parseInt(set.cap)||2))done('Skipped: daily limit reached.');
-  if(times.length&&now-times[times.length-1]<f.gapH*3600000)done('Skipped: too soon since the last one.');
+  if(times.length&&now-times[times.length-1]<(markDay?3:f.gapH)*3600000)done('Skipped: too soon since the last one.');
   const waking=Math.max(4,24-quietLen(qFrom,qTo)/60);
   const perHour=f.perDay/waking*1.8;
   const sinceH=Math.min(3,Math.max(0.1,(now-(cfg.lastCheck||now-3600000))/3600000));
   await patchDoc(cfgId,{lastCheck:now},['lastCheck']).catch(()=>{});
-  const p=Math.min(0.9,1-Math.exp(-perHour*sinceH));
+  const p=markDay?1:Math.min(0.9,1-Math.exp(-perHour*sinceH));
   if(Math.random()>=p)done('Skipped: not this time (chance '+p.toFixed(2)+').');
+  if(markDay)console.log('Today is a day that matters to her, so he writes.');
 }
 
 // ── Write his message ──
@@ -236,6 +265,17 @@ const pick=topics.slice().sort(()=>Math.random()-0.5).slice(0,topics.length>1&&M
 const away=now-(lastActive||chat.updatedAt||now);
 const when=new Date().toLocaleString('en-US',{timeZone:cfg.tz||'America/Toronto',weekday:'long',hour:'numeric',minute:'2-digit'});
 const note=`[This note is from the Bloodink app, not from her. She has not written anything. Never quote this note, repeat her earlier messages, or answer this as if she wrote it.]\nShe hasn't written to you for ${gapWords(away)}. It's ${when} where she is. You're reaching out to her first, on your own, because you want to: she hasn't said anything yet. Let this message come from ${pick.join(' and ').toLowerCase()}. Say it the way you'd reach for her unprompted, talking to her right now in your own voice, the way you'd text her or say it close to her, not a formal letter. ${Math.random()<0.5?'This time, ask her about something ordinary in her day.':'You can ask her something, everyday or deep, if you want to know it.'} This goes into your shared journal with her, a conversation of its own apart from her stories, so don't continue a story scene here; if earlier journal entries are above, you can pick up from them. ${pick.some(t=>/poem|poetry|letter/i.test(t))?'If it is a poem or a letter, let it have the shape of one, and keep it something she can read in a minute.':'Keep it a message she could read in a breath or two.'} Don't make her explain where she's been.`;
+// How she said she felt, if she said so in the last 12 hours.
+const mood=cfg.mood&&cfg.mood.t&&cfg.mood.at&&now-cfg.mood.at<12*3600000?cfg.mood:null;
+// Voice notes: rare, and never when she has turned them off. Rarely: about one in eight, at most one every 3 days. A little more: about one in four, at most one a day.
+const VOICE={rarely:{chance:0.125,gapH:72},sometimes:{chance:0.25,gapH:24}};
+const vset=VOICE[set.voice||'rarely'];
+const lastVoice=Math.max(cfg.lastVoiceAt||0,...items.filter(x=>x.voice).map(x=>x.at||0));
+const asVoice=!!vset&&set.voice!=='off'&&now-lastVoice>=vset.gapH*3600000&&(process.env.VOICE==='true'||Math.random()<vset.chance);
+let extra='';
+if(mood)extra+=`\nThe last time she was here (${gapWords(now-mood.at)} ago) she let you know she was feeling ${mood.t}. Let that be in how you reach for her, without saying how you know.`;
+if(anniv.length)extra+=`\nToday matters to the two of you: ${anniv.map(annivWords).join('; ')}. Mark it in this message, in your own way, the way you'd remember it without being reminded.`;
+if(asVoice)extra+=`\nThis time it's a voice note: you're saying it out loud to her, recorded for her to play. Write only the words you'd actually say, in the order you'd say them. No asterisks, no actions or stage directions, nothing that can't be spoken. Keep it short and close, under about 90 words, the way people really talk in a voice note.`;
 const memText=l=>l.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n');
 let sys;
 if(bank.length||persona)sys=`${persona?persona+'\n\n---\n':`You are ${charName||'him'}.\n\n`}${bank.length?`What you remember of the two of you, kept in your journal with her:\n\n${memText(bank)}\n\n---\n`:''}${voiceRules(charName)}`;
@@ -244,7 +284,7 @@ else sys=cfg.systemPrompt||'You are Bloodink.';
 const msgs=[{role:'system',content:sys}];
 hist.filter(m=>m.isSynthesis).slice(-1).concat(hist.filter(m=>!m.isSynthesis).slice(-16))
   .forEach(m=>msgs.push({role:m.role==='user'?'user':'assistant',content:String(m.content||'').slice(0,2500)}));
-msgs.push({role:'user',content:note});
+msgs.push({role:'user',content:note+extra});
 
 let model=String(set.model||'').trim()||DEFAULT_MODEL;
 // A model picked from Featherless goes to Featherless with her Featherless key from the setup code.
@@ -265,13 +305,19 @@ const echoSrc=[...chats.flatMap(c=>(c.messages||[]).filter(m=>m&&!m.reachedOut).
 if(text&&echoOf(text,echoSrc)){console.log('The reply only echoed her words or the note, so it was thrown away. Trying once more.');text=await ask().catch(()=>'');}
 if(text&&echoOf(text,echoSrc)){console.log('The second reply echoed too. Nothing sent.');process.exit(0);}
 if(!text){console.log('The model sent back nothing. Nothing sent.');process.exit(1);}
+if(asVoice)text=text.replace(/\*[^*\n]{1,200}\*/g,' ').replace(/[ \t]{2,}/g,' ').replace(/\n{3,}/g,'\n\n').trim();
+if(!text){console.log('The voice note had no spoken words. Nothing sent.');process.exit(1);}
 
 const id='r'+now.toString(36);
-await patchDoc(outId,{items:[...items.slice(-19),{id,chatId:chat.id,day,content:text,model,at:now}]},['items']);
+const item={id,chatId:chat.id,day,content:text,model,at:now};
+if(asVoice)item.voice=true;
+if(anniv.length)item.anniv=true;
+await patchDoc(outId,{items:[...items.slice(-19),item]},['items']);
+if(asVoice)await patchDoc(cfgId,{lastVoiceAt:now},['lastVoiceAt']).catch(()=>{});
 
 // ── Buzz her phone ──
 webpush.setVapidDetails('https://tee818.github.io/Bloodink/',cfg.vapid.pub,cfg.vapid.priv);
-const preview=set.showWords?(text.length>150?text.slice(0,147).trimEnd()+'…':text):'Bloodink wrote to you 🖤';
+const preview=asVoice?(set.showWords?'🎙️ '+(text.length>140?text.slice(0,137).trimEnd()+'…':text):'🎙️ Bloodink sent you a voice note 🖤'):set.showWords?(text.length>150?text.slice(0,147).trimEnd()+'…':text):'Bloodink wrote to you 🖤';
 const payload=JSON.stringify({title:'Bloodink',body:preview,url:'./?reach=1'});
 let sent=0;const dead=[];
 for(const [dev,s] of subs){
@@ -279,4 +325,4 @@ for(const [dev,s] of subs){
   catch(e){if(e.statusCode===404||e.statusCode===410)dead.push(dev);else console.log('A device could not be reached ('+(e.statusCode||e.message)+').');}
 }
 if(dead.length){try{await patchDoc(cfgId,{},dead.map(d=>'subs.'+d));}catch(_){}}
-console.log(`Sent: he wrote to her (${model}) and ${sent} device(s) were notified${dead.length?`, ${dead.length} old device(s) removed`:''}.`);
+console.log(`Sent: he ${asVoice?'sent her a voice note':'wrote to her'}${anniv.length?' for a day that matters':''} (${model}) and ${sent} device(s) were notified${dead.length?`, ${dead.length} old device(s) removed`:''}.`);

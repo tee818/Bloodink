@@ -31,6 +31,10 @@ on:
         description: 'Sealed memories to add to his journal memory bank'
         type: string
         default: ''
+      voice:
+        description: 'With force: make this one a voice note (still not if voice notes are off)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -59,3 +63,4 @@ jobs:
           SEED_LOOKS: ${{ github.event.inputs.seed_looks == 'true' }}
           ADD_MEM: ${{ github.event.inputs.add_mem }}
           ADD_SEALED: ${{ github.event.inputs.add_sealed }}
+          VOICE: ${{ github.event.inputs.voice == 'true' }}

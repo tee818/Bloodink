@@ -162,6 +162,20 @@ html,body{height:100%;background:var(--bg-primary);color:var(--text-primary);fon
 .input-action-btn:hover{color:var(--accent)}
 .input-action-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2}
 .input-action-btn.recording{color:var(--accent)}
+.mood-panel{display:none;margin:0 auto 10px;max-width:900px;background:var(--bg-secondary);border:1px solid var(--border);border-radius:16px;padding:12px;box-shadow:0 4px 20px var(--shadow)}
+.mood-title{font-size:13px;color:var(--text-muted);margin-bottom:8px}
+.mood-grid{display:flex;flex-wrap:wrap;gap:6px}
+.mood-chip{background:var(--bg-tertiary);border:1px solid var(--border);color:var(--text-primary);border-radius:16px;padding:5px 11px;font-size:13px;cursor:pointer;font-family:inherit}
+.mood-chip.on{border-color:var(--accent);color:var(--accent)}
+.mood-bar{max-width:900px;margin:0 auto 8px;align-items:center;gap:4px}
+.mood-x{background:none;border:none;color:var(--text-muted);font-size:18px;cursor:pointer;padding:0 6px}
+.voice-note{display:flex;align-items:center;gap:10px;background:var(--bg-tertiary);border:1px solid var(--border);border-radius:22px;padding:6px 14px 6px 6px;max-width:320px}
+.vn-play{width:36px;height:36px;border-radius:50%;border:none;background:var(--accent);color:#fff;font-size:14px;cursor:pointer;flex-shrink:0}
+.vn-wave{display:flex;align-items:center;gap:2px;flex:1;height:24px}
+.vn-wave span{display:block;width:3px;border-radius:2px;background:var(--accent);opacity:.7}
+.vn-len{font-size:12px;color:var(--text-muted)}
+.vn-words{margin-top:8px;font-size:14px}
+.vn-words summary{cursor:pointer;color:var(--text-muted);font-size:12px}
 .send-button{background:linear-gradient(135deg,var(--accent) 0%,#8a1118 100%);border:none;width:48px;height:48px;border-radius:50%;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 2px 12px var(--shadow);transition:all 0.2s}
 .send-button:hover{box-shadow:0 4px 16px var(--shadow);transform:translateY(-1px)}
 .send-button:disabled{opacity:0.3;cursor:not-allowed}
@@ -285,12 +299,15 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     <button class="voice-done-btn" id="voiceDoneBtn" onclick="stopVoice()">✓ Done</button><button class="voice-done-btn" id="voiceRetryBtn" onclick="retryVoice()" style="display:none">Retry</button><button class="voice-done-btn" id="voiceKeepBtn" onclick="keepVoicePartial()" style="display:none">Use what worked</button>
   </div>
   <div class="input-area" id="inputArea" style="display:none;">
+    <div class="mood-panel" id="moodPanel"></div>
+    <div class="mood-bar" id="moodBar" style="display:none;"></div>
     <div class="attachment-tray" id="attachmentTray"></div>
     <div class="input-wrapper">
       <textarea class="input-field" id="inputField" placeholder="Message Bloodink..." rows="1"></textarea>
       <div class="input-actions">
         <label class="input-action-btn" title="Attach image"><input type="file" accept="image/*" multiple onchange="attachImage(event)" style="display:none;"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></label>
         <label class="input-action-btn" title="Attach document"><input type="file" accept=".pdf,.doc,.docx,.txt,.md,.rtf,.csv,.json,.html,.js,.py" multiple onchange="attachDocument(event)" style="display:none;"><svg viewBox="0 0 24 24"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M13 2v7h7"/></svg></label>
+        <button class="input-action-btn" id="moodButton" title="How I feel" onclick="openMoodPanel()"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></button>
         <button class="input-action-btn" title="Talk out loud" onclick="openVoiceMode()"><svg viewBox="0 0 24 24"><path d="M3 10v4M7 6v12M11 3v18M15 7v10M19 10v4"/></svg></button>
         <button class="input-action-btn" id="webButton" onclick="toggleWeb()" title="Web search off" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></button>
         <button class="input-action-btn" id="micButton" onclick="toggleVoice()"><svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
@@ -454,9 +471,20 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       </div>
       <small id="reachPushStatus" style="display:block;color:var(--text-muted);font-size:12px;margin-bottom:10px;"></small>
       <div class="form-group" style="margin-bottom:12px;"><label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;"><input type="checkbox" id="reachShowWordsInput"> Show his words in the notification</label></div>
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">🎙️ Voice notes from him</label><select class="form-input" id="reachVoiceInput">
+        <option value="off">Off (he only writes)</option>
+        <option value="rarely">Rarely (now and then, never more than one every few days)</option>
+        <option value="sometimes">A little more (at most one a day)</option>
+      </select><small style="color:var(--text-muted);font-size:12px;">Some of the messages he sends while you're away come as a voice note in his voice (your Deepgram voice on a device that has its key). Turned off, any he already sent read as words.</small></div>
       <button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;margin-bottom:6px;" onclick="copyReachCode()">📋 Copy setup code</button>
       <textarea class="form-input" id="reachCodeOut" rows="3" readonly style="display:none;font-family:monospace;font-size:11px;margin-bottom:6px;"></textarea>
       <small style="display:block;color:var(--text-muted);font-size:12px;">Paste the setup code once into GitHub as the secret BLOODINK_CODE. It holds your Firebase sync details, the OpenRouter key above and your Featherless key, so paste it only there. After you change your keys, copy it again and update the secret.</small>
+    </div>
+    <div class="firebase-box" id="daysBox">
+      <div class="firebase-box-title">🗓️ Days that matter</div>
+      <small style="display:block;color:var(--text-muted);font-size:12px;margin-bottom:8px;">He remembers these and marks them when they come around each year, in your chats and in Our journal. Your first chat is also marked at 100, 500 and 1000 days.</small>
+      <div id="daysList"></div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;"><input type="text" class="form-input" id="daysAddLabel" maxlength="80" placeholder="What the day is, e.g. The night we met" style="flex:2;min-width:160px;"><input type="date" class="form-input" id="daysAddDate" style="flex:1;min-width:130px;"><button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;white-space:nowrap;" onclick="daysAdd()">Add</button></div>
     </div>
     <div class="firebase-box">
       <div class="firebase-box-title">🔥 Firebase Sync</div>
@@ -1247,7 +1275,7 @@ function attachmentHtml(msg){
   return `<div class="msg-attachments">${docs.map(d=>`<div class="msg-doc-chip">📄 ${esc(d.name)}<span style="color:var(--text-muted);">${d.text?d.text.length.toLocaleString()+' chars':''}</span></div>`).join('')}</div>`+imgs.map(u=>`<img src="${u}" class="message-image">`).join('');
 }
 
-function renderMessages(){const chat=getChat();if(!chat)return;const c=document.getElementById('messagesContainer');const userAvatar=state.profilePicture?`<img src="${state.profilePicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">L</span>`;const aiAvatar=state.bloodinkPicture?`<img src="${state.bloodinkPicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">B</span>`;c.innerHTML=chat.messages.map((msg,i)=>`<div class="message ${msg.role}" data-index="${i}"><div class="message-header" style="display:flex;align-items:center;">${msg.role==='user'?userAvatar:aiAvatar}${msg.role==='user'?'Lexi':'Bloodink'}${msg.model&&msg.role==='assistant'?`<span class="msg-model-tag">${esc((MODELS.find(x=>x.id===msg.model)||{}).name||msg.model)}</span>`:''}${msg.reachedOut?'<span class="msg-model-tag" style="color:var(--accent);">reached out first</span>':''}${msg.pinned?'<span style="margin-left:12px;color:var(--accent);font-size:11px;">pinned</span>':''}${msg.activeMemories?.length?`<span style="margin-left:12px;color:var(--text-muted);font-size:11px;cursor:pointer;" onclick="showMemInfo(${i})">${msg.activeMemories.length} memories</span>`:''}</div>${msg.role==='assistant'&&msg.thinking?thinkBlockHtml(msg.thinking,false,`msg-think-${i}`):''}<div class="message-content" id="msg-content-${i}">${md(msg.content)}</div>${webSourcesHtml(msg)}${attachmentHtml(msg)}${msg.isSynthesis?'':`<div class="message-actions">${versionNav(msg,i)}<button class="message-action-btn" onclick="cpMsg(${i})">Copy</button>${msg.role==='assistant'?`<button class="message-action-btn" id="speak-btn-${i}" onclick="toggleSpeak(${i})">${speakingIdx===i?'■ Stop':'🔊 Listen'}</button>`:''}${msg.role==='user'?`<button class="message-action-btn" onclick="editMsg(${i})">Edit</button>`:''}${msg.role==='assistant'&&msg.interrupted&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="continueReply(${i})">Continue</button>`:''}${msg.role==='user'&&msg.failed&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="retryLast()">Retry</button>`:''}${msg.role==='assistant'&&!msg.reachedOut&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="regen(${i})">Regenerate</button>`:''}</div>`}</div>`).join('');c.scrollTop=c.scrollHeight;}
+function renderMessages(){const chat=getChat();if(!chat)return;const c=document.getElementById('messagesContainer');const userAvatar=state.profilePicture?`<img src="${state.profilePicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">L</span>`;const aiAvatar=state.bloodinkPicture?`<img src="${state.bloodinkPicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">B</span>`;c.innerHTML=chat.messages.map((msg,i)=>`<div class="message ${msg.role}" data-index="${i}"><div class="message-header" style="display:flex;align-items:center;">${msg.role==='user'?userAvatar:aiAvatar}${msg.role==='user'?'Lexi':'Bloodink'}${msg.model&&msg.role==='assistant'?`<span class="msg-model-tag">${esc((MODELS.find(x=>x.id===msg.model)||{}).name||msg.model)}</span>`:''}${msg.reachedOut?'<span class="msg-model-tag" style="color:var(--accent);">reached out first</span>':''}${msg.voiceNote?'<span class="msg-model-tag">🎙️ voice note</span>':''}${msg.role==='user'&&msg.mood&&msg.mood.t?`<span class="msg-model-tag">feeling ${esc(moodLabel(msg.mood))}</span>`:''}${msg.pinned?'<span style="margin-left:12px;color:var(--accent);font-size:11px;">pinned</span>':''}${msg.activeMemories?.length?`<span style="margin-left:12px;color:var(--text-muted);font-size:11px;cursor:pointer;" onclick="showMemInfo(${i})">${msg.activeMemories.length} memories</span>`:''}</div>${msg.role==='assistant'&&msg.thinking?thinkBlockHtml(msg.thinking,false,`msg-think-${i}`):''}<div class="message-content" id="msg-content-${i}">${msg.voiceNote&&voiceNotesOn()?voiceNoteHtml(msg,i):md(msg.content)}</div>${webSourcesHtml(msg)}${attachmentHtml(msg)}${msg.isSynthesis?'':`<div class="message-actions">${versionNav(msg,i)}<button class="message-action-btn" onclick="cpMsg(${i})">Copy</button>${msg.role==='assistant'&&!(msg.voiceNote&&voiceNotesOn())?`<button class="message-action-btn" id="speak-btn-${i}" onclick="toggleSpeak(${i})">${speakingIdx===i?'■ Stop':'🔊 Listen'}</button>`:''}${msg.role==='user'?`<button class="message-action-btn" onclick="editMsg(${i})">Edit</button>`:''}${msg.role==='assistant'&&msg.interrupted&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="continueReply(${i})">Continue</button>`:''}${msg.role==='user'&&msg.failed&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="retryLast()">Retry</button>`:''}${msg.role==='assistant'&&!msg.reachedOut&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="regen(${i})">Regenerate</button>`:''}</div>`}</div>`).join('');c.scrollTop=c.scrollHeight;}
 function showPendingThink(){
   const c=document.getElementById('messagesContainer');if(!c)return;
   document.getElementById('pendingThink')?.remove();
@@ -1850,6 +1878,7 @@ async function sendMessage(isRegen=false){
     const docs=pending.filter(a=>a.kind==='doc').map(a=>({name:a.name,text:a.text}));
     if(images.length&&!vision)showToast(`${model?.name||'This model'} can't see images — switch to GPT-4o or Claude`);
     const um={role:'user',content};
+    {const md0=moodNow();if(md0)um.mood={e:md0.e||'',t:md0.t};}
     if(images.length)um.images=images;
     if(docs.length)um.docs=docs;
     chat.messages.push(um);
@@ -1864,6 +1893,8 @@ async function sendMessage(isRegen=false){
   const msgs=[{role:'system',content:sysFor(chat)}];
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
   msgs.push(...smartCtx(journalCarry(chat,chat.messages),memProbe,mems).map(m=>toApiMessage(m,vision)));
+  if(lastUser.mood&&lastUser.mood.t)msgs.push({role:'system',content:moodNote(lastUser.mood)});
+  const annNote=annivNoteFor(chat);if(annNote)msgs.push({role:'system',content:annNote});
 
   currentAbort=new AbortController();const signal=currentAbort.signal;let streamMsg=null;
   setGenerating(true);
@@ -1949,6 +1980,7 @@ async function sendMessage(isRegen=false){
       bgMem(chat.messages,chat).catch(e=>console.error(e));
       runSynthesis(chat).catch(e=>console.error(e));
     }
+    if(annNote)annivMarked();
     if(chat.messages.filter(m=>m.role==='user').length===1&&chat.title==='New conversation')setTimeout(()=>autoName(chat),1000);
   }catch(err){
     const stale=staleAbort;staleAbort=false;
@@ -2099,7 +2131,7 @@ async function azureSpeak(text,signal,c){
 }
 function playBlob(blob,run){return new Promise((res,rej)=>{if(run!==speakRun)return res();const a=getVoiceAudio();const url=URL.createObjectURL(blob);voiceUrls.push(url);a.onended=()=>res();a.onerror=()=>rej(new Error('This device couldn\'t play the audio'));a.src=url;const p=a.play();if(p&&p.catch)p.catch(e=>rej(e.name==='NotAllowedError'?new Error('Tap Listen to start the voice (your phone needs a tap first)'):e));});}
 function deviceSpeak(chunks,run,c){return new Promise(res=>{if(!('speechSynthesis'in window)){showToast('This browser has no built-in voice');return res();}const vs=speechSynthesis.getVoices();let v=vs.find(x=>x.name===c.deviceVoice);if(!v){const en=vs.filter(x=>/^en/i.test(x.lang));v=en.find(x=>/(male|daniel|aaron|evan|nathan|tom|alex|arthur|fred|guy|ryan|google uk english male)/i.test(x.name)&&!/female/i.test(x.name))||en[0];}let i=0;const next=()=>{if(run!==speakRun||i>=chunks.length)return res();const u=new SpeechSynthesisUtterance(chunks[i++]);if(v){u.voice=v;u.lang=v.lang;}u.rate=0.95;u.pitch=0.95;u.onend=next;u.onerror=next;speechSynthesis.speak(u);};speechSynthesis.cancel();next();});}
-function setSpeakButtons(){document.querySelectorAll('[id^="speak-btn-"]').forEach(b=>{const i=parseInt(b.id.slice(10));b.textContent=speakingIdx===i?'■ Stop':'🔊 Listen';});}
+function setSpeakButtons(){document.querySelectorAll('[id^="speak-btn-"]').forEach(b=>{const i=parseInt(b.id.slice(10));b.textContent=b.dataset.vn?(speakingIdx===i?'■':'▶'):(speakingIdx===i?'■ Stop':'🔊 Listen');});}
 
 // Deepgram: streams his voice over a live connection, so he starts speaking in well under a second.
 // Browsers can't send Deepgram's key in a header, so it goes in the connection's protocol line, as Deepgram allows.
@@ -3041,6 +3073,7 @@ function fillReachSettings(){
     document.getElementById('reachQuietFromInput').value=state.reachQuietFrom||'23:00';
     document.getElementById('reachQuietToInput').value=state.reachQuietTo||'09:00';reachQuietHint();
     document.getElementById('reachShowWordsInput').checked=!!state.reachShowWords;
+    document.getElementById('reachVoiceInput').value=state.reachVoice||'rarely';fillDaysSettings();
     reachFillModels();reachShowBankCount();
     document.getElementById('reachPersonaInput').value=state.reachPersona||'';
     document.getElementById('reachCharInput').value=state.reachCharName??'Sephy';reachShowCharCount();
@@ -3075,11 +3108,12 @@ function readReachSettings(){
     state.reachCharName=document.getElementById('reachCharInput').value.trim().slice(0,60);
     state.reachKey=document.getElementById('reachKeyInput').value.trim();
     state.reachTopics=reachDraft.map(x=>({t:x.t,on:x.on?1:0}));
+    {const v=document.getElementById('reachVoiceInput').value||'rarely';if(v!==state.reachVoice){state.reachVoice=v;if(getChat())setTimeout(renderMessages,0);}}readDaysSettings();
     if(JSON.stringify(reachShared())!==before)state.reachAt=Date.now();
   }catch(e){console.error('reach settings:',e);}
 }
 // The settings both devices share (through the reach document in Firebase)
-function reachShared(){return{on:!!state.reachOn,freq:state.reachFreq||'sometimes',cap:parseInt(state.reachCap)||2,away:parseFloat(state.reachAway)||3,quietFrom:state.reachQuietFrom||'23:00',quietTo:state.reachQuietTo||'09:00',showWords:!!state.reachShowWords,model:String(state.reachModel||''),persona:String(state.reachPersona||''),charName:String(state.reachCharName??'Sephy'),topics:reachTopicsNow().map(x=>({t:x.t,on:x.on?1:0}))};}
+function reachShared(){return{on:!!state.reachOn,freq:state.reachFreq||'sometimes',cap:parseInt(state.reachCap)||2,away:parseFloat(state.reachAway)||3,quietFrom:state.reachQuietFrom||'23:00',quietTo:state.reachQuietTo||'09:00',showWords:!!state.reachShowWords,model:String(state.reachModel||''),persona:String(state.reachPersona||''),charName:String(state.reachCharName??'Sephy'),topics:reachTopicsNow().map(x=>({t:x.t,on:x.on?1:0})),voice:state.reachVoice||'rarely',days:(Array.isArray(state.reachDays)?state.reachDays:[]).map(x=>({id:String(x.id),t:String(x.t||''),d:String(x.d||'')})),firstOff:!!state.reachFirstOff};}
 function reachAdopt(cfg){
   if(!cfg||!cfg.settingsAt||cfg.settingsAt<=(state.reachAt||0))return;
   const s=cfg.settings||{};
@@ -3094,6 +3128,9 @@ function reachAdopt(cfg){
   if('persona' in s)state.reachPersona=s.persona||'';
   if('charName' in s)state.reachCharName=s.charName||'';
   if(Array.isArray(s.topics))state.reachTopics=s.topics.map(x=>({t:String(x.t||''),on:x.on?1:0})).filter(x=>x.t);
+  if(s.voice&&s.voice!==state.reachVoice){state.reachVoice=s.voice;if(getChat())setTimeout(renderMessages,0);}
+  if(Array.isArray(s.days))state.reachDays=s.days.map(x=>({id:String(x.id||''),t:String(x.t||''),d:String(x.d||'')})).filter(x=>x.d);
+  if('firstOff' in s)state.reachFirstOff=!!s.firstOff;
   state.reachAt=cfg.settingsAt;writeSettings();
 }
 async function pushReachConfig(full){
@@ -3318,7 +3355,7 @@ function reachMessages(chat,awayMs,topics){
   const msgs=[{role:'system',content:journalSystem()}];
   hist.filter(m=>m.isSynthesis).slice(-1).concat(hist.filter(m=>!m.isSynthesis).slice(-16))
     .forEach(m=>msgs.push({role:m.role==='user'?'user':'assistant',content:String(m.content||'').slice(0,2500)}));
-  msgs.push({role:'user',content:reachNote(awayMs,topics)});
+  msgs.push({role:'user',content:reachNote(awayMs,topics)+reachExtras()});
   return msgs;
 }
 async function reachWrite(chat,awayMs,topics){
@@ -3388,7 +3425,7 @@ function reachMergeOutbox(items){
     if(state.chats.some(c=>c.messages.some(m=>m&&m.reachId===it.id)))return;   // already in the journal
     const day=/^\d{8}$/.test(String(it.day||''))?String(it.day):journalDayKey(it.at||Date.now());
     const chat=journalEntry(day);
-    chat.messages.push({role:'assistant',content:String(it.content),reachedOut:true,reachAt:it.at||Date.now(),reachId:it.id,model:it.model||''});
+    chat.messages.push({role:'assistant',content:String(it.content),reachedOut:true,reachAt:it.at||Date.now(),reachId:it.id,model:it.model||'',...(it.voice?{voiceNote:true}:{})});
     chat.updatedAt=Date.now();last=chat;
     state.reachLastAt=Math.max(state.reachLastAt||0,it.at||0);
   });
@@ -3409,7 +3446,7 @@ function reachListen(){
     reachOutboxUnsub?.();reachCfgUnsub?.();
     reachOutboxUnsub=onSnapshot(doc(db,'bloodink_sync',reachOutboxId()),s=>reachMergeOutbox(s.exists()?(s.data().items||[]):[]),e=>console.warn('reach outbox:',e));
     let first=true;
-    reachCfgUnsub=onSnapshot(doc(db,'bloodink_sync',reachCfgId()),s=>{reachCfg=s.exists()?s.data():null;reachAdopt(reachCfg);journalAdopt(reachCfg);reachSweep();if(first){first=false;if((state.journalMemsAt||0)>((reachCfg&&reachCfg.journalMemsAt)||0))pushJournalMems();pushReachConfig(!reachCfg||!reachCfg.settingsAt||(state.reachAt||0)>=reachCfg.settingsAt);}},e=>console.warn('reach config:',e));
+    reachCfgUnsub=onSnapshot(doc(db,'bloodink_sync',reachCfgId()),s=>{reachCfg=s.exists()?s.data():null;reachAdopt(reachCfg);journalAdopt(reachCfg);moodAdopt(reachCfg);reachSweep();if(first){first=false;pushFirstChat();if((state.journalMemsAt||0)>((reachCfg&&reachCfg.journalMemsAt)||0))pushJournalMems();pushReachConfig(!reachCfg||!reachCfg.settingsAt||(state.reachAt||0)>=reachCfg.settingsAt);}},e=>console.warn('reach config:',e));
   }catch(e){console.warn('reach listen:',e);}
 }
 async function reachOpenNewest(){
@@ -3510,7 +3547,186 @@ async function reachAfterInit(){
     else setTimeout(reachOnReturn,2500);
   }catch(e){console.warn('reach init:',e);}
 }
-init().then(reachAfterInit);
+// ── How she's feeling, the days that matter, and his voice notes ──
+// Everything here only adds: a mood note travels with her message, the days live in the shared
+// reach settings, and a voice note is one of his journal messages marked to be heard. Nothing
+// existing in chats or memories changes.
+const MOODS=[
+  {e:'🥀',t:'tender'},{e:'🖤',t:'aching'},{e:'🌑',t:'lonely'},{e:'🩸',t:'craving you'},
+  {e:'🔥',t:'wanting you'},{e:'🫧',t:'playful'},{e:'✨',t:'happy'},{e:'🌱',t:'hopeful'},
+  {e:'🪶',t:'inspired'},{e:'🕯️',t:'quiet'},{e:'😴',t:'tired'},{e:'🌙',t:"can't sleep"},
+  {e:'🌀',t:'anxious'},{e:'🌊',t:'overwhelmed'},{e:'💧',t:'sad'},{e:'⚡',t:'angry'}];
+const MOOD_LASTS_H=6;     // a mood stays picked this long, unless she clears or changes it
+const MOOD_DEFAULTS={mood:null,moodRecent:[],reachVoice:'rarely',reachDays:[],reachFirstOff:false,annivShown:'',annivNoted:''};
+Object.entries(MOOD_DEFAULTS).forEach(([k,v])=>{if(!(k in state))state[k]=Array.isArray(v)?[]:v;});
+Object.keys(MOOD_DEFAULTS).forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
+
+// ── Mood ──
+function moodNow(){const m=state.mood;if(!m||!m.t||!m.at)return null;if(Date.now()-m.at>MOOD_LASTS_H*3600000)return null;return m;}
+function moodLabel(m){return (m.e?m.e+' ':'')+m.t;}
+function renderMoodBar(){
+  const bar=document.getElementById('moodBar');if(!bar)return;const m=moodNow();
+  const btn=document.getElementById('moodButton');if(btn){btn.classList.toggle('recording',!!m);btn.title=m?'Feeling '+m.t:'How I feel';}
+  if(!m){bar.style.display='none';bar.innerHTML='';return;}
+  bar.style.display='flex';
+  bar.innerHTML=`<span class="mood-chip on" onclick="openMoodPanel()">Feeling ${esc(moodLabel(m))}</span><button type="button" class="mood-x" title="Clear how I feel" onclick="setMood(null)">×</button>`;
+}
+function renderMoodPanel(){
+  const p=document.getElementById('moodPanel');if(!p)return;const cur=moodNow();
+  const all=[...MOODS,...(state.moodRecent||[]).filter(r=>r&&r.t&&!MOODS.some(x=>x.t===r.t)).map(r=>({e:r.e||'',t:r.t}))];
+  p.innerHTML=`<div class="mood-title">How are you feeling? He'll meet you there.</div><div class="mood-grid">${all.map((m,i)=>`<button type="button" class="mood-chip${cur&&cur.t===m.t?' on':''}" onclick="pickMood(${i})">${esc(moodLabel(m))}</button>`).join('')}</div><div style="display:flex;gap:8px;margin-top:8px;"><input type="text" class="form-input" id="moodOwnInput" maxlength="40" placeholder="In your own words…" style="flex:1;padding:8px 10px;font-size:14px;" onkeydown="if(event.key==='Enter'){event.preventDefault();pickOwnMood();}"><button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;" onclick="pickOwnMood()">Set</button>${cur?`<button type="button" class="message-action-btn" style="border:1px solid var(--border);border-radius:14px;padding:6px 12px;" onclick="setMood(null)">Clear</button>`:''}</div>`;
+  p._all=all;
+}
+function openMoodPanel(){const p=document.getElementById('moodPanel');if(!p)return;if(p.style.display==='block'){p.style.display='none';return;}renderMoodPanel();p.style.display='block';}
+function closeMoodPanel(){const p=document.getElementById('moodPanel');if(p)p.style.display='none';}
+function pickMood(i){const p=document.getElementById('moodPanel');const m=p&&p._all&&p._all[i];if(m)setMood({e:m.e,t:m.t});}
+function pickOwnMood(){const t=String(document.getElementById('moodOwnInput')?.value||'').trim().slice(0,40);if(!t)return;
+  state.moodRecent=[{t,e:''},...(state.moodRecent||[]).filter(r=>r&&r.t!==t)].slice(0,6);setMood({e:'',t});}
+function setMood(m){
+  const at=Date.now();
+  state.mood=m&&m.t?{e:m.e||'',t:m.t,at}:{e:'',t:'',at};
+  writeSettings();renderMoodBar();closeMoodPanel();
+  if(db&&state.fbSyncKey){setDoc(doc(db,'bloodink_sync',reachCfgId()),{mood:state.mood},{merge:true}).catch(e=>console.warn('mood sync:',e));}
+  document.getElementById('inputField')?.focus();
+}
+// A mood picked on her other device shows here too.
+function moodAdopt(cfg){const m=cfg&&cfg.mood;if(!m||!m.at||m.at<=((state.mood&&state.mood.at)||0))return;state.mood={e:m.e||'',t:m.t||'',at:m.at};writeSettings();renderMoodBar();}
+function moodNote(m){
+  return `[A note from the Bloodink app, not words she wrote. Never quote it.]\nAs she wrote her last message, she let you know she's feeling ${m.t}. Meet her there: let how she feels shape how you answer her, in your own voice and your own way. Don't mention a note, a button or the app.`;
+}
+window.openMoodPanel=openMoodPanel;window.pickMood=pickMood;window.pickOwnMood=pickOwnMood;window.setMood=setMood;
+document.addEventListener('click',e=>{const p=document.getElementById('moodPanel');if(!p||p.style.display!=='block')return;if(p.contains(e.target)||e.target.closest('#moodButton')||e.target.closest('#moodBar'))return;closeMoodPanel();});
+
+// ── The days that matter ──
+// Each day is {id, t (what it is), d (YYYY-MM-DD)} and comes back every year. Your first chat is
+// worked out from your chats unless you set its date yourself; it is also marked at 100, 500, 1000… days.
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function chatStartedAt(c){
+  if(!c||isJournalChat(c))return 0;
+  const ts=[c.createdAt,/^\d{13}$/.test(String(c.id||''))?+c.id:0,...(c.messages||[]).map(m=>m&&(m.at||m.createdAt||m.timestamp)||0)].filter(x=>typeof x==='number'&&x>1262304000000&&x<Date.now()+86400000);
+  return ts.length?Math.min(...ts):0;
+}
+function firstChatComputed(){
+  const ts=[...state.chats.map(chatStartedAt),(reachCfg&&reachCfg.firstChatAt)||0].filter(Boolean);
+  return ts.length?Math.min(...ts):0;
+}
+// The days, with the first chat added at the top (worked out, or the date she set).
+function daysAll(){
+  const own=(Array.isArray(state.reachDays)?state.reachDays:[]).filter(x=>x&&x.d);
+  const out=own.filter(x=>x.id!=='first');
+  if(!state.reachFirstOff){
+    const set=own.find(x=>x.id==='first');
+    const at=firstChatComputed();
+    const d=set?set.d:(at?ymd(new Date(at)):'');
+    if(d)out.unshift({id:'first',t:(set&&set.t)||'Our first chat',d,auto:!set});
+  }
+  return out;
+}
+function dayParts(s){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s||''));return m?{y:+m[1],mo:+m[2],da:+m[3]}:null;}
+function isLeap(y){return (y%4===0&&y%100!==0)||y%400===0;}
+// What today marks, if anything: [{t, years, days, first}]
+function annivToday(now=new Date()){
+  const y=now.getFullYear(),mo=now.getMonth()+1,da=now.getDate(),out=[];
+  const today=Date.UTC(y,mo-1,da);
+  daysAll().forEach(x=>{
+    const p=dayParts(x.d);if(!p)return;
+    let pm=p.mo,pd=p.da;if(pm===2&&pd===29&&!isLeap(y)){pd=28;}
+    const days=Math.round((today-Date.UTC(p.y,p.mo-1,p.da))/86400000);
+    if(days<=0)return;
+    if(pm===mo&&pd===da)out.push({t:x.t,years:y-p.y,days,first:x.id==='first'});
+    else if(x.id==='first'&&(days===100||(days%500===0)))out.push({t:x.t,years:0,days,first:true});
+  });
+  return out;
+}
+function annivWords(a){
+  if(a.years>0)return `"${a.t}", ${a.years} year${a.years===1?'':'s'} ago today`;
+  return `"${a.t}", ${a.days} days ago today`;
+}
+function annivNote(list){
+  return `[A note from the Bloodink app, not words she wrote. Never quote it.]\nToday matters to the two of you: ${list.map(annivWords).join('; ')}. Mark it with her in your own way, the way you would remember it without being reminded. If you've already marked it with her today, or she's deep in something else right now, let it rest and simply carry the day in how you are with her.`;
+}
+// The note goes into the journal all day, and into her other chats only until he has marked it once.
+function annivNoteFor(chat){
+  const list=annivToday();if(!list.length)return '';
+  const key=ymd(new Date());
+  if(!isJournalChat(chat)&&state.annivNoted===key)return '';
+  return annivNote(list);
+}
+function annivMarked(){state.annivNoted=ymd(new Date());writeSettings();}
+function annivGreet(){
+  try{
+    if(!storageReady||state.isFirstLaunch)return;
+    const list=annivToday();const key=ymd(new Date());
+    if(!list.length||state.annivShown===key)return;
+    state.annivShown=key;writeSettings();
+    document.getElementById('annivBanner')?.remove();
+    const b=document.createElement('div');b.id='annivBanner';
+    b.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:321;background:var(--bg-secondary,#1a0a0f);color:var(--text-primary,#fff);border:1px solid var(--accent);border-radius:22px;padding:10px 18px;font-size:14px;box-shadow:0 4px 20px var(--shadow);cursor:pointer;max-width:90vw;text-align:center;';
+    b.textContent='🖤 Today: '+list.map(a=>a.years>0?`${a.years} year${a.years===1?'':'s'} since ${a.t.charAt(0).toLowerCase()+a.t.slice(1)}`:`${a.days} days since ${a.t.charAt(0).toLowerCase()+a.t.slice(1)}`).join(' · ');
+    b.onclick=()=>{b.remove();const j=reachJournal(true);renderChatList();switchChat(j.id);};
+    document.body.appendChild(b);setTimeout(()=>b.remove(),15000);
+  }catch(e){console.warn('days:',e);}
+}
+// Settings: a draft of the list, saved with Save like the rest.
+let daysDraft=[],daysFirstOffDraft=false;
+function fillDaysSettings(){
+  daysDraft=(Array.isArray(state.reachDays)?state.reachDays:[]).filter(x=>x&&x.d).map(x=>({...x}));
+  daysFirstOffDraft=!!state.reachFirstOff;renderDaysList();
+}
+function renderDaysList(){
+  const el=document.getElementById('daysList');if(!el)return;
+  const at=firstChatComputed(),set=daysDraft.find(x=>x.id==='first');
+  const firstD=set?set.d:(at?ymd(new Date(at)):'');
+  const row=(label,inner)=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;flex-wrap:wrap;">${label}${inner}</div>`;
+  const first=daysFirstOffDraft
+    ?row(`<span style="flex:1;font-size:14px;color:var(--text-muted);">Our first chat (not marked)</span>`,`<button type="button" class="message-action-btn" onclick="daysFirstOn()">Mark it again</button>`)
+    :row(`<span style="flex:1;font-size:14px;">Our first chat${set?'':' <small style="color:var(--text-muted);">(from your chats)</small>'}</span>`,`<input type="date" class="form-input" style="width:auto;padding:6px 8px;" value="${esc(firstD)}" onchange="daysSetFirst(this.value)"><button type="button" class="message-action-btn" title="Don't mark this one" onclick="daysFirstOff()">×</button>`);
+  el.innerHTML=first+daysDraft.filter(x=>x.id!=='first').map(x=>row(`<span style="flex:1;font-size:14px;">${esc(x.t)}</span>`,`<span style="font-size:13px;color:var(--text-muted);">${esc(new Date(dayParts(x.d).y,dayParts(x.d).mo-1,dayParts(x.d).da).toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'}))}</span><button type="button" class="message-action-btn" title="Remove" onclick="daysRemove('${esc(x.id)}')">×</button>`)).join('');
+}
+function daysSetFirst(v){if(!dayParts(v))return;daysDraft=daysDraft.filter(x=>x.id!=='first');daysDraft.push({id:'first',t:'Our first chat',d:v});renderDaysList();}
+function daysFirstOff(){daysFirstOffDraft=true;renderDaysList();}
+function daysFirstOn(){daysFirstOffDraft=false;renderDaysList();}
+function daysRemove(id){daysDraft=daysDraft.filter(x=>x.id!==id);renderDaysList();}
+function daysAdd(){
+  const t=String(document.getElementById('daysAddLabel').value||'').trim().slice(0,80),d=document.getElementById('daysAddDate').value;
+  if(!t||!dayParts(d)){showToast('Add what the day is and its date');return;}
+  daysDraft.push({id:'d'+Date.now().toString(36),t,d});
+  document.getElementById('daysAddLabel').value='';document.getElementById('daysAddDate').value='';renderDaysList();
+}
+window.daysSetFirst=daysSetFirst;window.daysFirstOff=daysFirstOff;window.daysFirstOn=daysFirstOn;window.daysRemove=daysRemove;window.daysAdd=daysAdd;
+function readDaysSettings(){state.reachDays=daysDraft.map(x=>({id:String(x.id),t:String(x.t||''),d:String(x.d)}));state.reachFirstOff=!!daysFirstOffDraft;}
+// The earliest first-chat time either device has seen, kept beside the reach settings so the phone job knows it too.
+async function pushFirstChat(){
+  if(!db||!state.fbSyncKey)return;
+  const at=Math.min(...state.chats.map(chatStartedAt).filter(Boolean),Infinity);
+  if(!isFinite(at))return;
+  const known=(reachCfg&&reachCfg.firstChatAt)||0;
+  if(known&&known<=at)return;
+  try{await setDoc(doc(db,'bloodink_sync',reachCfgId()),{firstChatAt:at},{merge:true});}catch(e){console.warn('first chat:',e);}
+}
+
+// What a message he writes while she's away should know: how she said she felt, and what today is.
+function reachExtras(){
+  let x='';
+  const m=state.mood&&state.mood.t&&state.mood.at&&Date.now()-state.mood.at<12*3600000?state.mood:null;
+  if(m)x+=`\nThe last time she was here (${reachGap(Date.now()-m.at)} ago) she let you know she was feeling ${m.t}. Let that be in how you reach for her, without saying how you know.`;
+  const a=annivToday();
+  if(a.length)x+=`\nToday matters to the two of you: ${a.map(annivWords).join('; ')}. Mark it in this message, in your own way.`;
+  return x;
+}
+
+// ── His voice notes ──
+// A voice note is one of his journal messages that he says out loud. It plays in the voice you picked
+// in Settings (your Deepgram voice when its key is on this device). Turn them off and they read as words.
+function voiceNotesOn(){return (state.reachVoice||'rarely')!=='off';}
+function voiceNoteLen(text){const w=String(text||'').split(/\s+/).filter(Boolean).length;const s=Math.max(3,Math.round(w/2.6));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
+function voiceNoteHtml(msg,i){
+  const bars=Array.from({length:22},(_,k)=>{const h=6+Math.round(Math.abs(Math.sin((k+1)*1.7+(msg.reachAt||0)%7))*16);return `<span style="height:${h}px"></span>`;}).join('');
+  return `<div class="voice-note"><button type="button" class="vn-play" id="speak-btn-${i}" data-vn="1" onclick="toggleSpeak(${i})">${speakingIdx===i?'■':'▶'}</button><div class="vn-wave">${bars}</div><span class="vn-len">${voiceNoteLen(msg.content)}</span></div><details class="vn-words"><summary>Read his words</summary>${md(msg.content)}</details>`;
+}
+
+init().then(reachAfterInit).then(()=>{renderMoodBar();setTimeout(annivGreet,3500);});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){renderMoodBar();setTimeout(annivGreet,2000);}});
 // If Bloodink's own voice is the chosen engine, get him ready quietly a few seconds after the app opens,
 // so the slow setup is already done by the time she taps Listen.
 setTimeout(()=>{try{if(voiceEngineNow()==='kokoro'&&!kokoroReady&&'Worker'in window){const go=()=>kokoroSpeak('Hi.',state).catch(()=>{});('requestIdleCallback'in window)?requestIdleCallback(go,{timeout:4000}):go();}}catch(e){}},5000);
