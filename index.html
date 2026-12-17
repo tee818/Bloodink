@@ -2554,7 +2554,7 @@ async function runImport(){
   importProjs.forEach(p=>{if(p&&p.id&&!state.projects.some(x=>x.id===p.id)){delete localTomb.projects[p.id];state.projects.push(p);}});
   importMems.forEach(m=>{
     if(m&&m.name&&!state.memories.some(x=>x.name===m.name)){
-      {const mid=m.id||newId();delete localTomb.memories[mid];}state.memories.push({id:m.id||newId(),name:m.name,content:m.content||'',keywords:m.keywords||[],priority:m.priority||'medium',pinned:!!m.pinned,createdAt:m.createdAt||Date.now()});
+      if(m.id)delete localTomb.memories[m.id];state.memories.push({id:m.id||newId(),name:m.name,content:m.content||'',keywords:m.keywords||[],priority:m.priority||'medium',pinned:!!m.pinned,createdAt:m.createdAt||Date.now()});
       mems++;
     }
   });
