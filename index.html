@@ -464,6 +464,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Firebase Project ID</label><input type="text" class="form-input" id="fbProjectId" placeholder="bloodink"></div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Firebase App ID</label><input type="text" class="form-input" id="fbAppId" placeholder="1:278485405445:web:..."></div>
       <div class="form-group" style="margin-bottom:0;"><label class="form-label">Sync Key <span style="color:var(--accent);">★ Same on both devices</span></label><input type="text" class="form-input sync-key-highlight" id="fbSyncKey" placeholder="e.g. lexi-bloodink-2025"><small style="color:var(--text-muted);font-size:12px;">Same passphrase on both devices.</small></div>
+      <div class="form-group" style="margin:12px 0 0;"><label class="form-label" style="display:flex;align-items:center;gap:10px;cursor:pointer;"><input type="checkbox" id="chatBackupOn" onchange="toggleChatBackup(this.checked)" style="width:18px;height:18px;"> Back up each chat on its own (this device)</label><small id="chatBackupHint" style="color:var(--text-muted);font-size:12px;">Off on this device.</small></div>
     </div>
     <div class="form-group"><label class="form-label">System Prompt</label><textarea class="form-textarea" id="systemPromptInput" style="min-height:150px;font-family:monospace;font-size:12px;"></textarea></div>
     <div class="form-group"><label class="form-label">Model</label><select class="form-input" id="modelSelect" onchange="updateThinkNote()"></select></div>
@@ -1070,6 +1071,7 @@ function listenRealtime(){
   unsub=onSnapshot(doc(db,'bloodink_sync',state.fbSyncKey),snap=>{if(snap.exists()&&!syncing)mergeCloud(snap.data());},err=>{console.error('Listener:',err);setSyncStatus('Sync error','error');});
   setSyncStatus('Live ✓','synced');
   reachListen();
+  bkListen();
 }
 
 function carryThinking(local,cloud){
@@ -1079,15 +1081,21 @@ function carryThinking(local,cloud){
   }catch(e){console.warn('carryThinking:',e);}
 }
 function mergeCloud(cloud){
-  const cc=cloud.chats||[],cm=cloud.memories||[],cp=cloud.projects||DEFAULT_PROJECTS;
-  let changed=false;
+  const cc=cloud.chats||[],cm=cloud.memories||[],cp=cloud.projects||[];
+  let changed=false;const extras=[];
   const av=cloud.avatars;
   if(av&&(av.at||0)>(state.avatarsAt||0)){state.profilePicture=av.profilePicture;state.bloodinkPicture=av.bloodinkPicture;state.avatarsAt=av.at;renderAvatars();saveLocal();if(state.activeChatId)renderMessages();}
-  const merged=[...state.chats];
-  cc.forEach(c=>{const i=merged.findIndex(x=>x.id===c.id);if(i===-1){merged.push(c);changed=true;}else if((c.updatedAt||0)>(merged[i].updatedAt||0)||c.messages.length>merged[i].messages.length){carryThinking(merged[i],c);merged[i]=c;changed=true;}});
-  const mm=[...state.memories];
-  cm.forEach(m=>{if(!mm.find(x=>x.id===m.id)){mm.push(m);changed=true;}});
-  if(changed){state.chats=merged;state.memories=mm;state.projects=cp;saveLocal();renderChatList();renderRecentChats();updateMemoryCount();renderProjects();if(state.activeChatId)renderMessages();}
+  // Only adds: a chat deleted here stays deleted, a trimmed cloud copy never replaces a full local chat,
+  // and when the two versions differ both are kept.
+  cc.forEach(c=>{if(!c||c.id==null||localTomb.chats[c.id]||isJournalChat(c))return;const local=state.chats.find(x=>x.id===c.id);
+    if(!local){state.chats.push(c);changed=true;return;}
+    if(storeChatSig(local)===storeChatSig(c))return;
+    if(c._compressed){const r=mergeChatPair({...local,updatedAt:Infinity},c);if(r.extra){extras.push(r.extra);changed=true;}return;}
+    const r=mergeChatPair(local,c,'from your other device');if(r.main!==local){replaceInPlace(local,r.main);changed=true;}if(r.extra){extras.push(r.extra);changed=true;}});
+  extras.forEach(x=>{if(!state.chats.some(c=>c.id===x.id))state.chats.push(x);});
+  cm.forEach(m=>{if(m&&m.id!=null&&!localTomb.memories[m.id]&&!state.memories.find(x=>x.id===m.id)){state.memories.push(m);changed=true;}});
+  cp.forEach(p=>{if(p&&p.id!=null&&!localTomb.projects[p.id]&&!state.projects.find(x=>x.id===p.id)){state.projects.push(p);changed=true;}});
+  if(changed){saveLocal();renderChatList();renderRecentChats();updateMemoryCount();renderProjects();if(state.activeChatId&&!generating)renderMessages();}
 }
 
 // Thinking text is kept locally only: it's large and Firebase holds everything in one ~1MB document.
@@ -1111,13 +1119,13 @@ async function manualSync(){
   if(!db){showToast('Add Firebase credentials in Settings');openSettings();return;}
   if(!state.fbSyncKey){showToast('Set a Sync Key in Settings');openSettings();return;}
   setSyncStatus('Syncing...','syncing');
-  try{const snap=await getDoc(doc(db,'bloodink_sync',state.fbSyncKey));if(snap.exists())mergeCloud(snap.data());await push();showToast('Sync complete ✓');}
+  try{if(bkOn()){const ix=await getDoc(bkRef('index'));if(ix.exists())await bkPull(ix.data());await bkPush();showToast('Backup up to date ✓');return;}const snap=await getDoc(doc(db,'bloodink_sync',state.fbSyncKey));if(snap.exists())mergeCloud(snap.data());await push();showToast('Sync complete ✓');}
   catch(e){showToast('Sync failed: '+e.message);setSyncStatus('Error','error');}
 }
 window.manualSync=manualSync;
 
 function setSyncStatus(text,cls){const el=document.getElementById('syncStatus');el.textContent=text;el.className='sync-status '+(cls||'');document.getElementById('sidebarSyncStatus').textContent=text;}
-function saveAndSync(){saveLocal();if(db&&state.fbSyncKey){push();pushJournalSoon();}}
+function saveAndSync(){saveLocal();if(db&&state.fbSyncKey){if(bkOn())bkPushSoon();else push();pushJournalSoon();}}
 
 async function init(){
   await loadState();rebuildCustomModels();applyTheme();updateWebButton();renderProjects();updateMemoryCount();populateModelSelect();loadModelInfo();
@@ -1204,7 +1212,7 @@ function createNewChat(){const chat={id:Date.now().toString(),title:'New convers
 window.createNewChat=createNewChat;
 function switchChat(id){state.activeChatId=id;if(isJournalChat({id})){state.reachSeenAt=Date.now();try{writeSettings();}catch(_){}}document.getElementById('homepage').style.display='none';document.getElementById('messagesContainer').style.display='block';document.getElementById('inputArea').style.display='block';renderChatList();renderMessages();updateQuickModelSwitch();saveLocal();}
 window.switchChat=switchChat;
-function deleteChat(id,e){e.stopPropagation();if(!confirm('Delete this conversation?'))return;state.chats=state.chats.filter(c=>c.id!==id);if(state.activeChatId===id)showHomepage();renderChatList();saveAndSync();showToast('Conversation deleted');}
+function deleteChat(id,e){e.stopPropagation();if(!confirm('Delete this conversation?'))return;markDeleted('chats',id);state.chats=state.chats.filter(c=>c.id!==id);if(state.activeChatId===id)showHomepage();renderChatList();saveAndSync();showToast('Conversation deleted');}
 window.deleteChat=deleteChat;
 function getChat(){return state.chats.find(c=>c.id===state.activeChatId);}
 
@@ -2307,7 +2315,7 @@ window.hearDeepgramVoice=hearDeepgramVoice;
 function hearKokoroVoice(){unlockVoiceAudio();wakeVoiceCtx();const c=Object.assign(voiceFormValues(),{voiceEngine:'kokoro'});speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,c);}
 window.hearKokoroVoice=hearKokoroVoice;
 
-function openSettings(){document.getElementById('apiKeyInput').value=state.apiKey;document.getElementById('groqKeyInput').value=state.groqKey;document.getElementById('azureEndpointInput').value=state.azureEndpoint||'';document.getElementById('azureKeyInput').value=state.azureKey||'';document.getElementById('azureDeploymentsInput').value=state.azureDeployments||'';document.getElementById('featherlessKeyInput').value=state.featherlessKey||'';document.getElementById('featherlessModelsInput').value=state.featherlessModels||'';document.getElementById('featherlessMaxInput').value=state.featherlessMaxTokens||4000;document.getElementById('flMaxValue').textContent=state.featherlessMaxTokens||4000;document.getElementById('tinkerKeyInput').value=state.tinkerKey||'';document.getElementById('tinkerModelsInput').value=state.tinkerModels||'';document.getElementById('voiceKeyInput').value=state.voiceKey||'';document.getElementById('voiceRegionInput').value=state.voiceRegion||'eastus';document.getElementById('voiceNameInput').value=state.voiceName||'en-US-Jimmie:DragonHDFlashLatestNeural';document.getElementById('voiceCustomInput').value=state.voiceCustom||'';document.getElementById('voiceAutoInput').checked=!!state.voiceAuto;document.getElementById('voiceEngineInput').value=voiceEngineNow();document.getElementById('deepgramKeyInput').value=state.deepgramKey||'';document.getElementById('deepgramVoiceInput').value=state.deepgramVoice||'aura-2-jupiter-en';document.getElementById('deepgramSpeedInput').value=state.deepgramSpeed||1;document.getElementById('deepgramSpeedValue').textContent=(parseFloat(state.deepgramSpeed)||1).toFixed(2);document.getElementById('kokoroVoiceInput').value=state.kokoroVoice||'am_michael';document.getElementById('kokoroSpeedInput').value=state.kokoroSpeed||0.95;document.getElementById('kokoroSpeedValue').textContent=(parseFloat(state.kokoroSpeed)||0.95).toFixed(2);showVoiceEngine();fillDeviceVoices();document.getElementById('fbApiKey').value=state.fbApiKey;document.getElementById('fbProjectId').value=state.fbProjectId;document.getElementById('fbAppId').value=state.fbAppId;document.getElementById('fbSyncKey').value=state.fbSyncKey;document.getElementById('systemPromptInput').value=state.systemPrompt;document.getElementById('modelSelect').value=state.model;document.getElementById('temperatureInput').value=state.temperature;document.getElementById('tempValue').textContent=parseFloat(state.temperature).toFixed(3);document.getElementById('repetitionInput').value=state.repetitionPenalty;document.getElementById('repValue').textContent=state.repetitionPenalty;document.getElementById('ctxInput').value=state.ctxSize||20;document.getElementById('ctxValue').textContent=state.ctxSize||20;document.getElementById('recentCtxInput').value=state.recentCtx||12;document.getElementById('recentCtxValue').textContent=state.recentCtx||12;document.getElementById('synthInput').value=state.synthFreq||10;document.getElementById('synthValue').textContent=state.synthFreq||10;document.getElementById('thinkInput').value=Math.max(0,THINK_LEVELS.findIndex(l=>l.key===(state.thinkLevel||'default')));updateThinkNote();loadModelInfo();fillReachSettings();document.getElementById('settingsModal').classList.add('visible');}
+function openSettings(){try{bkRenderSwitch();}catch(_){}document.getElementById('apiKeyInput').value=state.apiKey;document.getElementById('groqKeyInput').value=state.groqKey;document.getElementById('azureEndpointInput').value=state.azureEndpoint||'';document.getElementById('azureKeyInput').value=state.azureKey||'';document.getElementById('azureDeploymentsInput').value=state.azureDeployments||'';document.getElementById('featherlessKeyInput').value=state.featherlessKey||'';document.getElementById('featherlessModelsInput').value=state.featherlessModels||'';document.getElementById('featherlessMaxInput').value=state.featherlessMaxTokens||4000;document.getElementById('flMaxValue').textContent=state.featherlessMaxTokens||4000;document.getElementById('tinkerKeyInput').value=state.tinkerKey||'';document.getElementById('tinkerModelsInput').value=state.tinkerModels||'';document.getElementById('voiceKeyInput').value=state.voiceKey||'';document.getElementById('voiceRegionInput').value=state.voiceRegion||'eastus';document.getElementById('voiceNameInput').value=state.voiceName||'en-US-Jimmie:DragonHDFlashLatestNeural';document.getElementById('voiceCustomInput').value=state.voiceCustom||'';document.getElementById('voiceAutoInput').checked=!!state.voiceAuto;document.getElementById('voiceEngineInput').value=voiceEngineNow();document.getElementById('deepgramKeyInput').value=state.deepgramKey||'';document.getElementById('deepgramVoiceInput').value=state.deepgramVoice||'aura-2-jupiter-en';document.getElementById('deepgramSpeedInput').value=state.deepgramSpeed||1;document.getElementById('deepgramSpeedValue').textContent=(parseFloat(state.deepgramSpeed)||1).toFixed(2);document.getElementById('kokoroVoiceInput').value=state.kokoroVoice||'am_michael';document.getElementById('kokoroSpeedInput').value=state.kokoroSpeed||0.95;document.getElementById('kokoroSpeedValue').textContent=(parseFloat(state.kokoroSpeed)||0.95).toFixed(2);showVoiceEngine();fillDeviceVoices();document.getElementById('fbApiKey').value=state.fbApiKey;document.getElementById('fbProjectId').value=state.fbProjectId;document.getElementById('fbAppId').value=state.fbAppId;document.getElementById('fbSyncKey').value=state.fbSyncKey;document.getElementById('systemPromptInput').value=state.systemPrompt;document.getElementById('modelSelect').value=state.model;document.getElementById('temperatureInput').value=state.temperature;document.getElementById('tempValue').textContent=parseFloat(state.temperature).toFixed(3);document.getElementById('repetitionInput').value=state.repetitionPenalty;document.getElementById('repValue').textContent=state.repetitionPenalty;document.getElementById('ctxInput').value=state.ctxSize||20;document.getElementById('ctxValue').textContent=state.ctxSize||20;document.getElementById('recentCtxInput').value=state.recentCtx||12;document.getElementById('recentCtxValue').textContent=state.recentCtx||12;document.getElementById('synthInput').value=state.synthFreq||10;document.getElementById('synthValue').textContent=state.synthFreq||10;document.getElementById('thinkInput').value=Math.max(0,THINK_LEVELS.findIndex(l=>l.key===(state.thinkLevel||'default')));updateThinkNote();loadModelInfo();fillReachSettings();document.getElementById('settingsModal').classList.add('visible');}
 window.openSettings=openSettings;
 function closeSettings(){document.getElementById('settingsModal').classList.remove('visible');}
 window.closeSettings=closeSettings;
@@ -2315,7 +2323,7 @@ function saveSettings(){const hadFb=!!state.fbApiKey;state.apiKey=document.getEl
 window.saveSettings=saveSettings;
 function populateModelSelect(){const g={};MODELS.forEach(m=>{if(!g[m.provider])g[m.provider]=[];g[m.provider].push(m);});document.getElementById('modelSelect').innerHTML=Object.entries(g).map(([p,ms])=>`<optgroup label="${p}">${ms.map(m=>`<option value="${m.id}" ${!m.hasFn?'style="color:#c7a853;"':''}>${m.name}${m.vision?' 👁':''}${!m.hasFn?' ⚠':''}</option>`).join('')}</optgroup>`).join('');}
 
-function exportData(){const data={version:4,exported:new Date().toISOString(),chats:state.chats,memories:state.memories,projects:state.projects};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=`bloodink-export-${Date.now()}.json`;a.click();showToast('Exported');}
+function exportData(){const data={version:4,exported:new Date().toISOString(),chats:state.chats,memories:state.memories,projects:state.projects};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=`bloodink-export-${Date.now()}.json`;a.click();state.lastExportAt=Date.now();writeSettings();bkRenderSwitch();showToast('Exported');}
 window.exportData=exportData;
 // ── IMPORT ───────────────────────────────────────────────────────────────────
 function newId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
@@ -2589,11 +2597,258 @@ function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open(DB_NAME
 async function idbGet(k){try{const d=await idbOpen();return await new Promise((res,rej)=>{const q=d.transaction(DB_STORE,'readonly').objectStore(DB_STORE).get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});}catch(e){console.error('idbGet:',e);return undefined;}}
 async function idbSet(k,v){try{const d=await idbOpen();return await new Promise((res,rej)=>{const tx=d.transaction(DB_STORE,'readwrite');tx.objectStore(DB_STORE).put(v,k);tx.oncomplete=()=>res(true);tx.onerror=()=>rej(tx.error);});}catch(e){console.error('idbSet:',e);return false;}}
 
-function writeSettings(){try{const o={};SETTING_KEYS.forEach(k=>o[k]=state[k]);localStorage.setItem(LS_SETTINGS,JSON.stringify(o));}catch(e){console.error('Settings save:',e);}}
-async function writeData(){
-  const ok=await idbSet('data',{chats:state.chats,memories:state.memories,projects:state.projects,savedAt:Date.now()});
-  if(!ok){try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){showToast('Storage full — export your chats');}}
+// ── SAFE SAVING ──────────────────────────────────────────────────────────────
+// More than one copy of Bloodink can be open on a device (a tab, the installed app, a second tab).
+// Each save used to write that copy's whole list over storage, so an older copy could erase chats
+// another copy had just made. Now every save reads what's stored first and merges: a chat, memory or
+// project another copy saved is never dropped, and only a delete made in some copy removes one.
+const STORE_LOCK='bloodink-store';
+const copyId='c'+Math.random().toString(36).slice(2,10);
+const PER_COPY_KEYS=new Set(['activeChatId','activeProjectId']);
+let lastSeen={chats:{},memories:{},projects:{}},localTomb={chats:{},memories:{},projects:{}};
+let lastSettingsRaw=null,lastSettings=null,storeBC=null,storeNudge=null,storeQueue=Promise.resolve();
+function fnv(h,s){s=String(s);for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h;}
+function smallSig(o){let s;try{s=JSON.stringify(o);}catch(_){s=String(Math.random());}return (fnv(2166136261,s)>>>0).toString(36)+'.'+s.length;}
+// A cheap fingerprint of a chat: every field of every message, with long text and pictures sampled
+function storeChatSig(c){
+  let h=2166136261,n=0;
+  const feed=(k,v)=>{if(v==null)return;if(typeof v==='string'){n+=v.length;h=fnv(h,k+':'+v.length+':'+(v.length<=200?v:v.slice(0,60)+v.slice(-60)));}
+    else if(typeof v!=='object')h=fnv(h,k+'='+v);
+    else if(Array.isArray(v)){h=fnv(h,k+'#'+v.length);v.forEach((x,i)=>feed(k+i,x));}
+    else{const j=JSON.stringify(v);h=fnv(h,k+'{'+(j.length<=600?j:j.length+j.slice(0,80)+j.slice(-80)));n+=j.length;}};
+  for(const k in c){if(k!=='messages')feed(k,c[k]);}
+  (c.messages||[]).forEach((m,i)=>{h=fnv(h,'|'+i);for(const k in m)feed(k,m[k]);});
+  return (h>>>0).toString(36)+'.'+(c.messages||[]).length+'.'+n;
 }
+const sigFor=kind=>kind==='chats'?storeChatSig:smallSig;
+function sigsOf(d){const o={chats:{},memories:{},projects:{}};['chats','memories','projects'].forEach(k=>(d[k]||[]).forEach(x=>{if(x&&x.id!=null)o[k][x.id]=sigFor(k)(x);}));return o;}
+function markDeleted(kind,id){if(id==null)return;localTomb[kind][id]=Date.now();}
+const msgKey=m=>m.role+'|'+String(m.content||'').length+'|'+String(m.content||'').slice(0,300);
+// Thinking and pictures are kept only where they were made; bring them across when another copy's version is adopted
+function carryLocal(local,adopted){
+  try{const keep=new Map();(local.messages||[]).forEach(m=>{if(m.thinking||m.thinkings||(m.images&&m.images.length)||m._tp)keep.set(msgKey(m),m);});
+    if(!keep.size)return;
+    (adopted.messages||[]).forEach(m=>{const k=keep.get(msgKey(m));if(!k)return;
+      if(!m.thinking&&k.thinking){m.thinking=k.thinking;if(k.thinkings&&m.versions&&k.thinkings.length===m.versions.length)m.thinkings=k.thinkings;}
+      if((!m.images||!m.images.length)&&k.images&&k.images.length){m.images=k.images;delete m.imgsElsewhere;}
+      if(!m._tp&&k._tp)m._tp=k._tp;});
+  }catch(e){console.warn('carryLocal:',e);}
+}
+// Two versions of one chat that both changed: the newer stays, and if the other holds messages the newer
+// doesn't, it's kept beside it as "(earlier version)" so no words are lost.
+function mergeChatPair(a,b,label){
+  const busy=generating&&a.id===state.activeChatId;
+  let newer=a,older=b;
+  if(!busy&&((b.updatedAt||0)>(a.updatedAt||0)||((b.updatedAt||0)===(a.updatedAt||0)&&(b.messages||[]).length>(a.messages||[]).length))){newer=b;older=a;}
+  const have=new Map();(newer.messages||[]).forEach(m=>{const k=msgKey(m);have.set(k,(have.get(k)||0)+1);});
+  const missing=(older.messages||[]).filter(m=>{const k=msgKey(m),c=have.get(k)||0;if(c){have.set(k,c-1);return false;}return String(m.content||'').trim()!=='';});
+  let extra=null;
+  if(missing.length){const id=older.id+'-e'+(older.updatedAt||older.createdAt||0);
+    if(!state.chats.some(c=>c.id===id)&&!localTomb.chats[id])extra={...older,id,title:(older.title||'Chat')+' ('+(newer===a?(label||'earlier version'):'earlier version')+')',messages:(older.messages||[]).map(m=>({...m}))};}
+  if(newer===b)carryLocal(a,b);
+  return{main:newer,extra};
+}
+function replaceInPlace(target,src){if(target===src)return;for(const k of Object.keys(target))delete target[k];Object.assign(target,src);}
+function idbGetMany(keys){return idbOpen().then(d=>new Promise((res,rej)=>{const st=d.transaction(DB_STORE,'readonly').objectStore(DB_STORE),out=[];let left=keys.length;keys.forEach((k,i)=>{const q=st.get(k);q.onsuccess=()=>{out[i]=q.result;if(!--left)res(out);};q.onerror=()=>rej(q.error);});}));}
+function idbSetMany(obj){return idbOpen().then(d=>new Promise((res,rej)=>{const tx=d.transaction(DB_STORE,'readwrite'),st=tx.objectStore(DB_STORE);Object.entries(obj).forEach(([k,v])=>st.put(v,k));tx.oncomplete=()=>res(true);tx.onerror=()=>rej(tx.error);}));}
+function withStoreLock(fn){
+  const run=()=>(navigator.locks&&navigator.locks.request)?navigator.locks.request(STORE_LOCK,fn):fn();
+  const p=storeQueue.then(run,run);storeQueue=p.catch(()=>{});return p;
+}
+// Read what's stored, merge this copy's changes into it, write the result, and take in what other copies saved
+async function storeSync(){
+  if(!storageReady)return;
+  return withStoreLock(async()=>{
+    let data,meta;
+    try{[data,meta]=await idbGetMany(['data','meta']);}catch(e){console.error('Store read:',e);data=null;}
+    const st=data&&Array.isArray(data.chats)?data:null;
+    const storedSigs=(st&&meta&&meta.savedAt===st.savedAt&&meta.sigs)?meta.sigs:null;
+    const tomb={chats:{},memories:{},projects:{}};
+    ['chats','memories','projects'].forEach(k=>{Object.assign(tomb[k],(st&&st.deleted&&st.deleted[k])||{},localTomb[k]);});
+    let tookIn=false,activeTouched=false,anyDiff=!st;
+    const extras=[];
+    const out={};
+    for(const kind of ['chats','memories','projects']){
+      const sig=sigFor(kind),sArr=st?(st[kind]||[]):[],mArr=state[kind]||[];
+      const sMap=new Map(sArr.filter(x=>x&&x.id!=null).map(x=>[x.id,x])),mIds=new Set();
+      const res=[];
+      for(const m of mArr){
+        if(!m||m.id==null){res.push(m);continue;}
+        mIds.add(m.id);
+        if(tomb[kind][m.id]){tookIn=true;if(kind==='chats'&&m.id===state.activeChatId)activeTouched=true;continue;}
+        const s=sMap.get(m.id);
+        if(!s){res.push(m);continue;}
+        const sSig=(storedSigs&&storedSigs[kind]&&storedSigs[kind][m.id])||sig(s),base=lastSeen[kind][m.id];
+        if(sSig===base){res.push(m);continue;}                 // nobody else changed it
+        const mSig=sig(m);
+        if(mSig===sSig){res.push(m);continue;}
+        if(mSig===base&&!(kind==='chats'&&generating&&m.id===state.activeChatId)){ // only another copy changed it
+          if(kind==='chats')carryLocal(m,s);
+          replaceInPlace(m,s);res.push(m);tookIn=true;if(kind==='chats'&&m.id===state.activeChatId)activeTouched=true;continue;}
+        if(kind==='chats'){const r=mergeChatPair(m,s,'from another window');if(r.main!==m){replaceInPlace(m,r.main);if(m.id===state.activeChatId)activeTouched=true;}res.push(m);if(r.extra)extras.push(r.extra);tookIn=true;}
+        else res.push(m);
+      }
+      for(const s of sArr){if(s&&s.id!=null&&!mIds.has(s.id)&&!tomb[kind][s.id]){res.push(s);tookIn=true;}}
+      out[kind]=res;
+    }
+    extras.forEach(x=>{if(!out.chats.some(c=>c.id===x.id))out.chats.push(x);});
+    const sigs=sigsOf(out);
+    if(!anyDiff){
+      const same=(a,b)=>{const ka=Object.keys(a||{}),kb=Object.keys(b||{});return ka.length===kb.length&&ka.every(k=>a[k]===(b||{})[k]);};
+      const ss=storedSigs||sigsOf(st);
+      anyDiff=!['chats','memories','projects'].every(k=>same(sigs[k],ss[k])&&Object.keys(tomb[k]).length===Object.keys((st.deleted&&st.deleted[k])||{}).length);
+    }
+    state.chats=out.chats;state.memories=out.memories;state.projects=out.projects;
+    localTomb=tomb;lastSeen=sigs;
+    if(anyDiff){
+      const savedAt=Date.now();
+      let ok=false;
+      try{ok=await idbSetMany({data:{chats:out.chats,memories:out.memories,projects:out.projects,deleted:tomb,savedAt},meta:{savedAt,sigs,by:copyId}});}catch(e){console.error('Store write:',e);}
+      if(!ok){try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){showToast('Storage full — export your chats');}}
+      else{try{storeBC&&storeBC.postMessage({t:'saved',from:copyId,savedAt});}catch(_){}}
+    }
+    if(tookIn||extras.length){
+      try{renderChatList();renderRecentChats();updateMemoryCount();renderProjects();}catch(_){}
+      if(activeTouched&&!generating){if(!getChat())showHomepage();else renderMessages();}
+      if(extras.length)showToast('Kept both versions of a chat that changed in two places');
+    }
+    bkPushSoon();
+  });
+}
+async function writeData(){return storeSync();}
+// Settings: write only what this copy changed; take in what another copy changed since we last looked
+function writeSettings(){try{
+  const raw=localStorage.getItem(LS_SETTINGS);
+  let base={};
+  if(raw&&raw===lastSettingsRaw&&lastSettings)base=lastSettings;
+  else if(raw){try{base=JSON.parse(raw)||{};}catch(_){base={};}}
+  const o={...base},adopted=[];
+  SETTING_KEYS.forEach(k=>{
+    if(raw&&raw!==lastSettingsRaw&&lastSettings&&!PER_COPY_KEYS.has(k)&&(k in base)){
+      const jm=JSON.stringify(state[k]),jw=JSON.stringify(lastSettings[k]),js=JSON.stringify(base[k]);
+      if(jm===jw&&js!==jw){state[k]=base[k];adopted.push(k);return;}
+    }
+    o[k]=state[k];
+  });
+  const s=JSON.stringify(o);
+  localStorage.setItem(LS_SETTINGS,s);
+  lastSettingsRaw=s;lastSettings=JSON.parse(s);
+  if(adopted.length){try{if(adopted.includes('theme'))applyTheme();if(adopted.some(k=>/Models$|Key$/.test(k)))rebuildCustomModels();}catch(_){}}
+}catch(e){console.error('Settings save:',e);}}
+function storeListen(){
+  try{storeBC=new BroadcastChannel('bloodink-store');storeBC.onmessage=e=>{const d=e.data||{};if(d.t==='saved'&&d.from!==copyId){clearTimeout(storeNudge);storeNudge=setTimeout(()=>{writeSettings();storeSync();},300);}};}catch(_){}
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&storageReady){writeSettings();storeSync();}});
+  window.addEventListener('focus',()=>{if(storageReady){writeSettings();storeSync();}});
+}
+
+// ── CHAT BACKUP ──────────────────────────────────────────────────────────────
+// Off until turned on in Settings, separately on each device. Each chat is saved on its own (no pictures,
+// no thinking), and each device writes only its own copies, so one device can never overwrite another's.
+// Pulling only ever adds: missing chats are added, a longer version is taken in, and when two versions
+// differ both are kept. A delete stays on the device where it was made. The old single-file copy is left alone.
+const BK_PART=700000;
+let bkTimer=null,bkUnsub=null,bkBusy=false,bkAgain=false,bkState=null,bkPulling=false;
+function bkOn(){return !!(state.chatBackupOn&&db&&state.fbSyncKey);}
+function bkSafe(id){return String(id).replace(/[^A-Za-z0-9_-]/g,'_').slice(0,200);}
+function bkRef(name){return doc(db,'bloodink_sync',state.fbSyncKey+'__'+name);}
+async function bkLoad(){if(!bkState){const v=await idbGet('bk');bkState=(v&&v.key===state.fbSyncKey)?v:{key:state.fbSyncKey,sent:{},pulled:{}};}return bkState;}
+function bkSave(){if(bkState)idbSet('bk',bkState);}
+function bkStrip(c){return{...c,messages:(c.messages||[]).map(m=>{const{thinking,thinkings,_tp,images,...r}=m;if(images&&images.length)r.imgsElsewhere=images.length;return r;})};}
+function bkPushSoon(){if(!bkOn())return;clearTimeout(bkTimer);bkTimer=setTimeout(bkPush,4000);}
+async function bkWriteParts(name,json){
+  const parts=Math.max(1,Math.ceil(json.length/BK_PART));
+  for(let p=0;p<parts;p++)await setDoc(bkRef(name+'__'+p),{d:json.slice(p*BK_PART,(p+1)*BK_PART),at:Date.now()});
+  return parts;
+}
+async function bkReadParts(name,parts){let s='';for(let p=0;p<parts;p++){const snap=await getDoc(bkRef(name+'__'+p));if(!snap.exists())return null;s+=snap.data().d||'';}try{return JSON.parse(s);}catch(_){return null;}}
+async function bkPush(){
+  if(!bkOn())return;
+  if(bkBusy){bkAgain=true;return;}
+  bkBusy=true;
+  try{
+    const bs=await bkLoad(),dev=reachDeviceId();
+    let idx={},n=0,done=0;
+    const flush=async()=>{if(Object.keys(idx).length){await setDoc(bkRef('index'),idx,{merge:true});idx={};bkSave();}};
+    for(const c of state.chats.slice()){
+      if(!c||isJournalChat(c)||!(c.messages||[]).length)continue;
+      if(generating&&c.id===state.activeChatId){bkAgain=true;continue;}
+      const sg=storeChatSig(c);if(bs.sent[c.id]===sg)continue;
+      setSyncStatus('Backing up...','syncing');
+      const parts=await bkWriteParts('c__'+bkSafe(c.id)+'__'+dev,JSON.stringify(bkStrip(c)));
+      (idx.chats=idx.chats||{})[c.id]={[dev]:{at:Date.now(),parts,sig:sg,n:c.messages.length,t:String(c.title||'').slice(0,80)}};
+      bs.sent[c.id]=sg;done++;
+      if(++n>=10){await flush();n=0;}
+    }
+    const msg=smallSig({m:state.memories,p:state.projects});
+    if(bs.sent.__mem!==msg){
+      const parts=await bkWriteParts('m__'+dev,JSON.stringify({memories:state.memories,projects:state.projects}));
+      idx.mem={[dev]:{at:Date.now(),parts,sig:msg}};bs.sent.__mem=msg;done++;
+    }
+    await flush();
+    if(done||!bkUnsub)setSyncStatus('Backed up ✓','synced');
+  }catch(e){console.error('Backup:',e);setSyncStatus('Backup paused','error');}
+  finally{bkBusy=false;if(bkAgain){bkAgain=false;bkPushSoon();}}
+}
+async function bkPull(ix){
+  if(!bkOn()||bkPulling)return;bkPulling=true;
+  try{
+    const bs=await bkLoad(),dev=reachDeviceId();
+    let added=0,updated=0,kept=0;
+    for(const [cid,devs] of Object.entries(ix.chats||{})){
+      if(localTomb.chats[cid])continue;
+      for(const [d,info] of Object.entries(devs||{})){
+        if(d===dev||!info)continue;
+        const k=cid+'|'+d;if((bs.pulled[k]||0)>=(info.at||0))continue;
+        let local=state.chats.find(c=>c.id===cid);
+        if(local&&storeChatSig(local)===info.sig){bs.pulled[k]=info.at;continue;}
+        const remote=await bkReadParts('c__'+bkSafe(cid)+'__'+d,info.parts||1);
+        if(!remote||remote.id!==cid||!Array.isArray(remote.messages))continue;
+        local=state.chats.find(c=>c.id===cid);
+        if(!local){state.chats.push(remote);added++;}
+        else{const r=mergeChatPair(local,remote,'from your other device');
+          if(r.main!==local){replaceInPlace(local,r.main);updated++;}
+          if(r.extra&&!state.chats.some(c=>c.id===r.extra.id)){state.chats.push(r.extra);kept++;}}
+        bs.pulled[k]=info.at;
+      }
+    }
+    for(const [d,info] of Object.entries(ix.mem||{})){
+      if(d===dev||!info)continue;const k='__mem|'+d;if((bs.pulled[k]||0)>=(info.at||0))continue;
+      const r=await bkReadParts('m__'+d,info.parts||1);if(!r)continue;
+      (r.memories||[]).forEach(m=>{if(m&&m.id!=null&&!localTomb.memories[m.id]&&!state.memories.some(x=>x.id===m.id)){state.memories.push(m);added++;}});
+      (r.projects||[]).forEach(p=>{if(p&&p.id!=null&&!localTomb.projects[p.id]&&!state.projects.some(x=>x.id===p.id)){state.projects.push(p);added++;}});
+      bs.pulled[k]=info.at;
+    }
+    bkSave();
+    if(added||updated||kept){saveLocal();renderChatList();renderRecentChats();updateMemoryCount();renderProjects();if(state.activeChatId&&!generating)renderMessages();
+      showToast('Brought in '+(added+updated+kept)+' from your other device'+(kept?' (kept both versions where they differed)':''));}
+  }catch(e){console.error('Backup pull:',e);}
+  finally{bkPulling=false;}
+}
+function bkListen(){
+  if(bkUnsub){bkUnsub();bkUnsub=null;}
+  if(!bkOn())return;
+  bkUnsub=onSnapshot(bkRef('index'),snap=>{if(snap.exists())bkPull(snap.data());},err=>{console.error('Backup listener:',err);setSyncStatus('Backup paused','error');});
+  bkPushSoon();
+}
+function bkRenderSwitch(){
+  const el=document.getElementById('chatBackupOn');if(!el)return;el.checked=!!state.chatBackupOn;
+  const h=document.getElementById('chatBackupHint');
+  if(h){const ex=state.lastExportAt?('Last export from this device: '+new Date(state.lastExportAt).toLocaleString()+'.'):'No export from this device yet.';
+    h.textContent=(state.chatBackupOn?'On for this device. Each chat is saved on its own, without pictures. It only adds; it never removes a chat from any device. ':'Off on this device. ')+ex;}
+}
+function toggleChatBackup(on){
+  if(on){
+    if(!state.fbSyncKey||!db){showToast('Add your Firebase details and Sync Key first');bkRenderSwitch();return;}
+    const recent=state.lastExportAt&&Date.now()-state.lastExportAt<7*864e5;
+    if(!recent){showToast('Export All from this device first, then turn this on');bkRenderSwitch();return;}
+    if(!confirm('Turn on chat backup for this device?\n\nEach chat is saved on its own, without pictures. It only adds: chats from your other device are added here, nothing is removed, and where a chat differs both versions are kept.'))  {bkRenderSwitch();return;}
+  }
+  state.chatBackupOn=!!on;writeSettings();bkRenderSwitch();
+  if(on){bkListen();showToast('Chat backup on for this device');}
+  else{if(bkUnsub){bkUnsub();bkUnsub=null;}clearTimeout(bkTimer);showToast('Chat backup off for this device');}
+}
+window.toggleChatBackup=toggleChatBackup;
+
 function saveLocal(){
   if(!storageReady)return;
   writeSettings();
@@ -2620,8 +2875,13 @@ async function loadState(){
     state.chats=legacy.chats||[];state.memories=legacy.memories||[];state.projects=legacy.projects||state.projects;
     await idbSet('data',{chats:state.chats,memories:state.memories,projects:state.projects,savedAt:Date.now()});
   }
+  try{const st=data&&Array.isArray(data.chats)?data:null;if(st&&st.deleted)['chats','memories','projects'].forEach(k=>Object.assign(localTomb[k],st.deleted[k]||{}));
+    if(localTomb.chats)state.chats=state.chats.filter(c=>!localTomb.chats[c.id]);
+    lastSeen=sigsOf({chats:state.chats,memories:state.memories,projects:state.projects});}catch(e){console.warn('Store baseline:',e);}
+  lastSettingsRaw=localStorage.getItem(LS_SETTINGS);try{lastSettings=lastSettingsRaw?JSON.parse(lastSettingsRaw):null;}catch(_){lastSettings=null;}
   storageReady=true;
   writeSettings();
+  storeListen();
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 }
 window.addEventListener('beforeunload',()=>{if(storageReady)writeSettings();});
@@ -2666,7 +2926,7 @@ function closeMemoryEditor(){document.getElementById('memoryEditorModal').classL
 window.closeMemoryEditor=closeMemoryEditor;
 function saveMemory(){const name=document.getElementById('memoryNameInput').value.trim(),content=document.getElementById('memoryContentInput').value.trim();if(!name||!content){showToast('Name and content required');return;}const keywords=document.getElementById('memoryKeywordsInput').value.split(',').map(k=>k.trim()).filter(k=>k);const priority=document.getElementById('memoryPriorityInput').value,pinned=document.getElementById('memoryPinnedInput').checked;if(curMemId){const m=memArr().find(x=>x.id===curMemId);if(m)Object.assign(m,{name,content,keywords,priority,pinned});}else{memArr().push({id:(memMode==='journal'?'j':'')+Date.now().toString(memMode==='journal'?36:10),name,content,keywords,priority,pinned,createdAt:Date.now()});}memSaved();closeMemoryEditor();renderMemList();showToast('Memory saved');}
 window.saveMemory=saveMemory;
-function deleteMemory(){if(!confirm('Delete this memory?'))return;if(memMode==='journal')state.journalMems=memArr().filter(m=>m.id!==curMemId);else state.memories=state.memories.filter(m=>m.id!==curMemId);memSaved();closeMemoryEditor();renderMemList();showToast('Memory deleted');}
+function deleteMemory(){if(!confirm('Delete this memory?'))return;if(memMode==='journal')state.journalMems=memArr().filter(m=>m.id!==curMemId);else{markDeleted('memories',curMemId);state.memories=state.memories.filter(m=>m.id!==curMemId);}memSaved();closeMemoryEditor();renderMemList();showToast('Memory deleted');}
 window.deleteMemory=deleteMemory;
 
 function openSearch(){document.getElementById('searchInput').value='';document.getElementById('searchResults').innerHTML='';document.getElementById('searchModal').classList.add('visible');}
@@ -2747,7 +3007,7 @@ const REACH_DEFAULT_TOPICS=[
 const REACH_FREQ={rarely:{chance:0.25,gapH:30},sometimes:{chance:0.5,gapH:10},often:{chance:0.8,gapH:4}};
 const REACH_DEFAULTS={reachOn:true,reachFreq:'sometimes',reachCap:2,reachAway:3,reachQuietFrom:'23:00',reachQuietTo:'09:00',reachShowWords:false,reachModel:'',reachPersona:'',reachCharName:'Sephy',reachKey:'',reachAt:0,reachHiddenAt:0,reachLastAt:0,reachMerged:[],reachLocalLog:[],reachDeviceId:'',reachSeenAt:0,reachTopicsV:0,journalMems:[],journalMemsAt:0};
 Object.entries(REACH_DEFAULTS).forEach(([k,v])=>{if(!(k in state))state[k]=Array.isArray(v)?[]:v;});
-['reachOn','reachFreq','reachCap','reachAway','reachQuietFrom','reachQuietTo','reachShowWords','reachModel','reachPersona','reachCharName','reachKey','reachTopics','reachAt','reachHiddenAt','reachLastAt','reachMerged','reachLocalLog','reachDeviceId','reachSeenAt','reachTopicsV','journalMems','journalMemsAt'].forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
+['reachOn','reachFreq','reachCap','reachAway','reachQuietFrom','reachQuietTo','reachShowWords','reachModel','reachPersona','reachCharName','reachKey','reachTopics','reachAt','reachHiddenAt','reachLastAt','reachMerged','reachLocalLog','reachDeviceId','reachSeenAt','reachTopicsV','journalMems','journalMemsAt','chatBackupOn','lastExportAt'].forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
 
 let reachDraft=[],reachBusy=false,reachCfg=null,reachOutboxUnsub=null,reachCfgUnsub=null,reachOutboxItems=[];
 const reachTopicsNow=()=>Array.isArray(state.reachTopics)&&state.reachTopics.length?state.reachTopics:REACH_DEFAULT_TOPICS.map(x=>({...x}));
