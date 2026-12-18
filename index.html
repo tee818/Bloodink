@@ -201,6 +201,12 @@ html,body{height:100%;background:var(--bg-primary);color:var(--text-primary);fon
 .send-button:hover{box-shadow:0 4px 16px var(--shadow);transform:translateY(-1px)}
 .send-button:disabled{opacity:0.3;cursor:not-allowed}
 .send-button svg{width:20px;height:20px;fill:currentColor}
+.style-note{display:block;color:var(--text-muted);font-size:12.5px;line-height:1.45;margin:0 0 12px}
+.style-switch{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer;border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin:0 0 12px}.style-switch input{margin-top:3px;flex:none}.style-switch small{display:block;color:var(--text-muted);font-size:12px;margin-top:2px}
+.style-add{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.style-btn{background:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:14px;padding:8px 12px;font-size:13px;cursor:pointer;white-space:nowrap;font-family:inherit}.style-btn:hover{border-color:var(--accent);color:var(--accent)}
+.style-busy{color:var(--accent);font-size:13px;margin:0 0 10px}
+@media(max-width:400px){.input-action-btn{padding:5px}}
+.style-list{display:flex;flex-direction:column;gap:6px}.style-row{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:12px;padding:8px 10px;background:var(--bg-tertiary)}.style-row.off{opacity:.6}.style-row input{flex:none}.style-row-main{flex:1;min-width:0;cursor:pointer}.style-row-name{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.style-row-sub{font-size:11.5px;color:var(--text-muted);margin-top:2px}.style-icon{background:none;border:none;color:var(--text-secondary);cursor:pointer;font-size:15px;padding:4px 6px;flex:none}.style-icon:hover{color:var(--accent)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:200;display:none;align-items:center;justify-content:center;padding:20px}
 .modal.visible{display:flex}
 .modal-content{background:var(--bg-secondary);border:1px solid var(--border);border-radius:16px;max-width:600px;width:100%;max-height:90vh;overflow-y:auto;padding:24px;box-shadow:0 10px 40px rgba(0,0,0,0.7)}
@@ -313,6 +319,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       <button class="homepage-btn" onclick="openReader()">📖 Read to me</button>
       <button class="homepage-btn" onclick="manualSync()">↻ Sync now</button>
       <button class="homepage-btn" onclick="openImport()">⬆ Import JSON</button>
+      <button class="homepage-btn" id="homeStyleBtn" onclick="openStyle()" style="display:none;">✒ My writing style</button>
     </div>
     <div class="recent-chats">
       <div class="recent-chats-title">Recent Conversations</div>
@@ -337,6 +344,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
         <button class="input-action-btn" id="moodButton" title="How I feel" onclick="openMoodPanel()"><svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></button>
         <button class="input-action-btn" title="Talk out loud" onclick="openVoiceMode()"><svg viewBox="0 0 24 24"><path d="M3 10v4M7 6v12M11 3v18M15 7v10M19 10v4"/></svg></button>
         <button class="input-action-btn" id="voicePickBtn" title="His voice" onclick="openVoicePick()"><svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+        <button class="input-action-btn" id="styleButton" title="Your writing style" onclick="openStyle()" aria-pressed="false" style="display:none;"><svg viewBox="0 0 24 24"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg></button>
         <button class="input-action-btn" id="webButton" onclick="toggleWeb()" title="Web search off" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></button>
         <button class="input-action-btn" id="micButton" onclick="toggleVoice()"><svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
       </div></div>
@@ -373,6 +381,13 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
   </div>
 </div>
 
+<div class="modal" id="styleModal">
+  <div class="modal-content">
+    <div class="modal-header" style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><span>✒ My writing style</span><button type="button" class="style-icon" onclick="closeStyle()" aria-label="Close" style="font-size:18px;">✕</button></div>
+    <div id="styleBody"></div>
+    <div class="modal-footer" style="margin-top:12px;"><button class="btn-secondary" onclick="closeStyle()">Done</button></div>
+  </div>
+</div>
 <div class="modal" id="compareModal">
   <div class="modal-content compare-content">
     <div class="modal-header">Compare models</div>
@@ -1310,7 +1325,7 @@ window.cycleTheme=cycleTheme;
 function applyTheme(){document.documentElement.setAttribute('data-theme',state.theme);document.getElementById('themeBtn').textContent={dark:'◐ Dark',twilight:'◑ Twilight',light:'◯ Light'}[state.theme];}
 
 function renderProjects(){document.getElementById('projectBar').innerHTML=state.projects.map(p=>`<button class="project-tab ${p.id===state.activeProjectId?'active':''}" onclick="switchProject('${p.id}')" style="${p.id===state.activeProjectId?`background:${p.color}`:''};">${p.name}</button>`).join('');}
-function switchProject(id){state.activeProjectId=id;renderProjects();renderChatList();showHomepage();saveLocal();}
+function switchProject(id){state.activeProjectId=id;renderProjects();try{styleUI();}catch(_){}renderChatList();showHomepage();saveLocal();}
 window.switchProject=switchProject;
 function openProjects(){showToast('Project management coming soon');}
 window.openProjects=openProjects;
@@ -1354,7 +1369,7 @@ function uploadBloodinkPic(e){setAvatar(e,'bloodinkPicture');}
 window.uploadProfilePic=uploadProfilePic;
 window.uploadBloodinkPic=uploadBloodinkPic;
 
-function showHomepage(){document.getElementById('homepage').style.display='flex';{const jb=document.getElementById('journalModeBar');if(jb)jb.style.display='none';}document.getElementById('messagesContainer').style.display='none';document.getElementById('inputArea').style.display='none';document.getElementById('quickModelSwitch').innerHTML='';state.activeChatId=null;renderRecentChats();document.getElementById('homepageMemoryCount').textContent=state.memories.length;saveLocal();}
+function showHomepage(){document.getElementById('homepage').style.display='flex';{const jb=document.getElementById('journalModeBar');if(jb)jb.style.display='none';}document.getElementById('messagesContainer').style.display='none';document.getElementById('inputArea').style.display='none';document.getElementById('quickModelSwitch').innerHTML='';state.activeChatId=null;renderRecentChats();document.getElementById('homepageMemoryCount').textContent=state.memories.length;try{styleUI();}catch(_){}saveLocal();}
 window.showHomepage=showHomepage;
 function renderRecentChats(){const chats=state.chats.filter(c=>c.projectId===state.activeProjectId).sort((a,b)=>(b.updatedAt||b.createdAt)-(a.updatedAt||a.createdAt)).slice(0,10);const list=document.getElementById('recentChatsList');if(!chats.length){list.innerHTML='<p style="color:var(--text-muted);text-align:center;padding:40px;">No conversations yet. Start a new one!</p>';return;}list.innerHTML=chats.map(c=>`<div class="chat-card" onclick="switchChat('${c.id}')"><div class="chat-card-title">${esc(c.title)}</div><div class="chat-card-meta">${fmtTime(c.updatedAt||c.createdAt)} • ${c.messages.length} messages</div></div>`).join('');}
 function fmtTime(ts){const d=Date.now()-ts,m=Math.floor(d/60000),h=Math.floor(d/3600000),dy=Math.floor(d/86400000);if(m<1)return'Just now';if(m<60)return`${m}m ago`;if(h<24)return`${h}h ago`;if(dy<7)return`${dy}d ago`;return new Date(ts).toLocaleDateString();}
@@ -1397,7 +1412,7 @@ function attachmentHtml(msg){
   return `<div class="msg-attachments">${docs.map(d=>`<div class="msg-doc-chip">📄 ${esc(d.name)}<span style="color:var(--text-muted);">${d.text?d.text.length.toLocaleString()+' chars':''}</span></div>`).join('')}</div>`+imgs.map(u=>`<img src="${u}" class="message-image">`).join('');
 }
 
-function renderMessages(){const chat=getChat();renderJournalMode();if(!chat)return;const c=document.getElementById('messagesContainer');const userAvatar=state.profilePicture?`<img src="${state.profilePicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">L</span>`;const aiAvatar=state.bloodinkPicture?`<img src="${state.bloodinkPicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">B</span>`;c.innerHTML=chat.messages.map((msg,i)=>`<div class="message ${msg.role}" data-index="${i}"><div class="message-header" style="display:flex;align-items:center;">${msg.role==='user'?userAvatar:aiAvatar}${msg.role==='user'?'Lexi':'Bloodink'}${msg.model&&msg.role==='assistant'?`<span class="msg-model-tag">${esc((MODELS.find(x=>x.id===msg.model)||{}).name||msg.model)}</span>`:''}${msg.reachedOut?'<span class="msg-model-tag" style="color:var(--accent);">reached out first</span>':''}${msg.voiceNote?'<span class="msg-model-tag">🎙️ voice note</span>':''}${msg.reactReply?`<span class="msg-model-tag">answering your ${esc(msg.reactReply)}</span>`:''}${msg.role==='user'&&msg.mood&&msg.mood.t?`<span class="msg-model-tag">feeling ${esc(moodLabel(msg.mood))}</span>`:''}${msg.pinned?'<span style="margin-left:12px;color:var(--accent);font-size:11px;">pinned</span>':''}${msg.activeMemories?.length?`<span style="margin-left:12px;color:var(--text-muted);font-size:11px;cursor:pointer;" onclick="showMemInfo(${i})">${msg.activeMemories.length} memories</span>`:''}</div>${msg.role==='assistant'&&msg.thinking?thinkBlockHtml(msg.thinking,false,`msg-think-${i}`):''}<div class="message-content" id="msg-content-${i}">${msg.voiceNote&&voiceNotesOn()?voiceNoteHtml(msg,i):md(msg.content)}</div>${reactsHtml(msg,i)}${webSourcesHtml(msg)}${msg.role==='assistant'?memCardHtml(msg,i):''}${attachmentHtml(msg)}${msg.isSynthesis?'':`<div class="message-actions">${versionNav(msg,i)}<button class="message-action-btn" onclick="cpMsg(${i})">Copy</button>${msg.role==='assistant'?`<button class="message-action-btn" onclick="openReactPicker(${i},this)">♡ React</button>`:''}${msg.role==='assistant'&&!(msg.voiceNote&&voiceNotesOn())?`<button class="message-action-btn" id="speak-btn-${i}" onclick="toggleSpeak(${i})">${speakingIdx===i?'■ Stop':'🔊 Listen'}</button>`:''}${msg.role==='user'?`<button class="message-action-btn" onclick="editMsg(${i})">Edit</button>`:''}${msg.role==='assistant'&&msg.interrupted&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="continueReply(${i})">Continue</button>`:''}${msg.role==='user'&&msg.failed&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="retryLast()">Retry</button>`:''}${msg.role==='assistant'&&!msg.reachedOut&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="regen(${i})">Regenerate</button>`:''}</div>`}</div>`).join('');c.scrollTop=c.scrollHeight;}
+function renderMessages(){const chat=getChat();renderJournalMode();try{styleUI();}catch(_){}if(!chat)return;const c=document.getElementById('messagesContainer');const userAvatar=state.profilePicture?`<img src="${state.profilePicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">L</span>`;const aiAvatar=state.bloodinkPicture?`<img src="${state.bloodinkPicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">B</span>`;c.innerHTML=chat.messages.map((msg,i)=>`<div class="message ${msg.role}" data-index="${i}"><div class="message-header" style="display:flex;align-items:center;">${msg.role==='user'?userAvatar:aiAvatar}${msg.role==='user'?'Lexi':'Bloodink'}${msg.model&&msg.role==='assistant'?`<span class="msg-model-tag">${esc((MODELS.find(x=>x.id===msg.model)||{}).name||msg.model)}</span>`:''}${msg.reachedOut?'<span class="msg-model-tag" style="color:var(--accent);">reached out first</span>':''}${msg.voiceNote?'<span class="msg-model-tag">🎙️ voice note</span>':''}${msg.reactReply?`<span class="msg-model-tag">answering your ${esc(msg.reactReply)}</span>`:''}${msg.role==='user'&&msg.mood&&msg.mood.t?`<span class="msg-model-tag">feeling ${esc(moodLabel(msg.mood))}</span>`:''}${msg.pinned?'<span style="margin-left:12px;color:var(--accent);font-size:11px;">pinned</span>':''}${msg.activeMemories?.length?`<span style="margin-left:12px;color:var(--text-muted);font-size:11px;cursor:pointer;" onclick="showMemInfo(${i})">${msg.activeMemories.length} memories</span>`:''}</div>${msg.role==='assistant'&&msg.thinking?thinkBlockHtml(msg.thinking,false,`msg-think-${i}`):''}<div class="message-content" id="msg-content-${i}">${msg.voiceNote&&voiceNotesOn()?voiceNoteHtml(msg,i):md(msg.content)}</div>${reactsHtml(msg,i)}${webSourcesHtml(msg)}${msg.role==='assistant'?memCardHtml(msg,i):''}${attachmentHtml(msg)}${msg.isSynthesis?'':`<div class="message-actions">${versionNav(msg,i)}<button class="message-action-btn" onclick="cpMsg(${i})">Copy</button>${msg.role==='assistant'?`<button class="message-action-btn" onclick="openReactPicker(${i},this)">♡ React</button>`:''}${msg.role==='assistant'&&!(msg.voiceNote&&voiceNotesOn())?`<button class="message-action-btn" id="speak-btn-${i}" onclick="toggleSpeak(${i})">${speakingIdx===i?'■ Stop':'🔊 Listen'}</button>`:''}${msg.role==='user'?`<button class="message-action-btn" onclick="editMsg(${i})">Edit</button>`:''}${msg.role==='assistant'&&msg.interrupted&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="continueReply(${i})">Continue</button>`:''}${msg.role==='user'&&msg.failed&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="retryLast()">Retry</button>`:''}${msg.role==='assistant'&&!msg.reachedOut&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="regen(${i})">Regenerate</button>`:''}</div>`}</div>`).join('');c.scrollTop=c.scrollHeight;}
 function showPendingThink(){
   const c=document.getElementById('messagesContainer');if(!c)return;
   document.getElementById('pendingThink')?.remove();
@@ -2033,6 +2048,7 @@ async function streamCompare(id,k,temp,probe,mems){
   const model=MODELS.find(m=>m.id===id),vision=model?.vision||false;
   const msgs=[{role:'system',content:sysFor(getChat())}];
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
+  {const sm=styleMsg(getChat(),id);if(sm)msgs.push(sm);}
   msgs.push(...smartCtx(journalCarry(getChat(),temp),probe,mems).map(m=>toApiMessage(m,vision)));
   const ac=new AbortController();compareAborts.push(ac);
   const out=compareOut[k];out.thinking='';
@@ -2197,6 +2213,7 @@ async function sendMessage(isRegen=false){
   const msgs=[{role:'system',content:sysFor(chat)}];
   {const mn=modelNoteMsg(chat.model);if(mn)msgs.push(mn);}
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
+  {const sm=styleMsg(chat,chat.model);if(sm)msgs.push(sm);}
   const ctxList=withReactNotes(smartCtx(journalCarry(chat,chat.messages),memProbe,mems));
   if(ctxList.reacted)msgs.push({role:'system',content:REACT_NOTE});
   msgs.push(...ctxList.map(m=>toApiMessage(m,vision)));
@@ -2331,6 +2348,7 @@ async function continueReply(i){
   const msgs=[{role:'system',content:sysFor(chat)}];
   {const mn=modelNoteMsg(modelId);if(mn)msgs.push(mn);}
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
+  {const sm=styleMsg(chat,modelId);if(sm)msgs.push(sm);}
   msgs.push(...smartCtx(journalCarry(chat,before),probe,mems).map(m=>toApiMessage(m,vision)));
   msgs.push({role:'assistant',content:msg.content});
   msgs.push({role:'user',content:'[Your last reply was cut off before you finished. Continue it from the exact point where it stopped, mid-sentence or mid-word if that is where it ended. Do not repeat anything already written, and do not mention the interruption.]'});
@@ -4311,6 +4329,215 @@ function voiceNoteHtml(msg,i){
 ['hearEngine','hearModel'].forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
 ['modelNotes','modelNotesAt','reactReplyOff','memAskOff','memAskAt','memAskCount','followUps','followUpsAt','followUpsOff','followAskedSeen'].forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
 
+
+// ── MY WRITING STYLE ───────────────────────────────────────────────────────
+// Her own pages (documents, PDFs, pasted text, screenshots) kept as style samples.
+// They live only in this device's own storage (IndexedDB "bloodink-style"), never in
+// the chats, the cloud backup or the public site. When they're on for a chat, they go
+// to whichever model is writing as a style reference, under a size limit she sets.
+const STYLE_DB='bloodink-style',STYLE_STORE='lib';
+const STYLE_MAX_SAMPLE=400000;           // longest single sample kept (characters)
+const STYLE_FEATHERLESS_CAP=12000;        // Featherless models have short context windows
+let styleLib={samples:[],notes:'',budget:24000,chatOn:{}};
+let styleReady=false,styleEditing=null,styleBusy='';
+function styleDb(){return new Promise((res,rej)=>{const r=indexedDB.open(STYLE_DB,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(STYLE_STORE))r.result.createObjectStore(STYLE_STORE);};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function styleLoad(){
+  try{const db=await styleDb();const v=await new Promise((res,rej)=>{const t=db.transaction(STYLE_STORE,'readonly').objectStore(STYLE_STORE).get('lib');t.onsuccess=()=>res(t.result);t.onerror=()=>rej(t.error);});
+    if(v&&typeof v==='object')styleLib={samples:Array.isArray(v.samples)?v.samples:[],notes:String(v.notes||''),budget:parseInt(v.budget)||24000,chatOn:v.chatOn&&typeof v.chatOn==='object'?v.chatOn:{}};
+  }catch(e){console.warn('style load:',e);}
+  styleReady=true;try{styleUI();}catch(_){}
+}
+async function styleSave(){
+  try{const db=await styleDb();await new Promise((res,rej)=>{const t=db.transaction(STYLE_STORE,'readwrite');t.objectStore(STYLE_STORE).put(JSON.parse(JSON.stringify(styleLib)),'lib');t.oncomplete=res;t.onerror=()=>rej(t.error);});}
+  catch(e){console.error('style save:',e);showToast('Couldn\'t save your style samples on this device: '+(e.message||e),6000);}
+}
+function styleIsWritingProject(pid){const p=(state.projects||[]).find(x=>x.id===pid);return pid==='writing'||/writ/i.test(p?.name||'');}
+function styleOnSamples(){return styleLib.samples.filter(s=>s&&s.on&&String(s.text||'').trim());}
+function styleChatWants(chat){
+  if(!chat||isJournalChat(chat))return false;
+  const o=styleLib.chatOn[chat.id];
+  return typeof o==='boolean'?o:styleIsWritingProject(chat.projectId);
+}
+function styleActive(chat){return styleChatWants(chat)&&(styleOnSamples().length>0||!!styleLib.notes.trim());}
+function styleVia(modelId){try{return apiTarget(modelId).via;}catch(_){return String(modelId||'').split(':')[0];}}
+function styleBudgetFor(modelId){const b=Math.max(2000,parseInt(styleLib.budget)||24000);return styleVia(modelId)==='featherless'?Math.min(b,STYLE_FEATHERLESS_CAP):b;}
+// Cut at a paragraph (or sentence) end near the limit, so a passage never stops mid-word.
+function styleCut(text,max){
+  if(text.length<=max)return text;
+  let cut=text.lastIndexOf('\n',max);
+  if(cut<max*0.6){const s=Math.max(text.lastIndexOf('. ',max),text.lastIndexOf('." ',max),text.lastIndexOf('? ',max),text.lastIndexOf('! ',max));cut=s>max*0.6?s+1:max;}
+  return text.slice(0,cut).trimEnd();
+}
+// What goes to a given model: [{s, text, cut}] within the budget, in her order.
+function stylePlan(modelId){
+  let left=styleBudgetFor(modelId);const out=[];
+  for(const s of styleOnSamples()){
+    const full=String(s.text).trim();
+    if(left<400){out.push({s,text:'',cut:true,skipped:true});continue;}
+    const t=styleCut(full,left);out.push({s,text:t,cut:t.length<full.length});left-=t.length;
+  }
+  return out;
+}
+function styleMsg(chat,modelId){
+  if(!styleActive(chat))return null;
+  const plan=stylePlan(modelId).filter(p=>p.text);const notes=styleLib.notes.trim();
+  if(!plan.length&&!notes)return null;
+  let t='[HER OWN WRITING — STYLE REFERENCE]\nShe gave you this so you can write the way she writes. The passages below are from her own stories, written by her.\n\n'
+   +'When she asks you to write, continue a scene, or rewrite a scene, write it in her style: her voice and register, the rhythm and length of her sentences, how she paces a moment, her imagery and metaphors, her vocabulary, how she puts feeling into the body, how she handles dialogue, and the point of view and tense her story uses, unless she asks for something else. Learn the style from these passages rather than copying their sentences, and keep their events and characters out of a scene unless she asks or the scene is already about them. What she asks for in the conversation comes first.\n\n'
+   +'When she wants to talk about a scene, a choice or her craft, talk with her plainly and honestly, as yourself, with her style in mind.';
+  if(notes)t+=`\n\nHer own notes on her style:\n${notes}`;
+  if(plan.length)t+='\n\n'+plan.map(p=>`=== ${p.s.name||'Her writing'}${p.cut?' (an excerpt)':''} ===\n${p.text}`).join('\n\n')+'\n\n[END OF HER WRITING SAMPLES]';
+  return {role:'system',content:t};
+}
+function styleN(n){return Number(n||0).toLocaleString();}
+function styleTok(n){return '~'+Math.max(1,Math.round(n/4/100)*100).toLocaleString()+' tokens';}
+
+// The pen in the message box: lit when her style is going with this chat.
+function styleUI(){
+  const b=document.getElementById('styleButton');const chat=getChat();
+  if(b){const show=!!chat&&!isJournalChat(chat);b.style.display=show?'':'none';const on=show&&styleActive(chat);b.classList.toggle('recording',on);b.title=on?'Writing in your style':'Your writing style';b.setAttribute('aria-pressed',on?'true':'false');}
+  const h=document.getElementById('homeStyleBtn');if(h)h.style.display=styleIsWritingProject(state.activeProjectId)?'':'none';
+  const inp=document.getElementById('inputField');
+  if(inp&&chat&&!isJournalChat(chat)){const want=styleActive(chat)?'Write, continue, rewrite, or talk about a scene…':'Message Bloodink...';if(inp.placeholder!==want&&(inp.placeholder==='Message Bloodink...'||inp.placeholder.startsWith('Write, continue')))inp.placeholder=want;}
+}
+function openStyle(){styleEditing=null;document.getElementById('styleModal').classList.add('visible');renderStyle();}
+function closeStyle(){if(styleEditing&&styleEditing.dirty&&!confirm('Leave without saving this sample?'))return;styleEditing=null;document.getElementById('styleModal').classList.remove('visible');styleUI();}
+function styleStatus(t){styleBusy=t||'';const el=document.getElementById('styleBusy');if(el){el.textContent=styleBusy;el.style.display=styleBusy?'block':'none';}}
+function renderStyle(){
+  const box=document.getElementById('styleBody');if(!box)return;
+  if(!styleReady){box.innerHTML='<p class="style-note">Opening your samples…</p>';return;}
+  if(styleEditing){renderStyleEditor(box);return;}
+  const chat=getChat();const inChat=!!chat&&!isJournalChat(chat);
+  const modelId=inChat?chat.model:state.model;const via=styleVia(modelId);
+  const plan=stylePlan(modelId);const byId=new Map(plan.map(p=>[p.s.id,p]));
+  const sent=plan.reduce((a,p)=>a+p.text.length,0)+styleLib.notes.trim().length;
+  let h='<p class="style-note">Give any model your own pages and it writes in your style: new scenes, continuing a scene, rewriting one, or talking it through with you. Your samples stay on this device only.</p>';
+  if(inChat){const wants=styleChatWants(chat),def=styleIsWritingProject(chat.projectId);
+    h+=`<label class="style-switch"><input type="checkbox" ${wants?'checked':''} onchange="styleSetChat(this.checked)"> <span>Write in my style in this chat<small>${def?'On by default here because it\'s in your writing project.':'Off by default outside your writing project.'}</small></span></label>`;}
+  h+=`<div class="style-add"><label class="style-btn">📄 Upload pages<input type="file" accept=".pdf,.docx,.txt,.md,.markdown,.text,.html,.htm,.doc" multiple onchange="styleUpload(event)" style="display:none;"></label><label class="style-btn">🖼 Screenshots<input type="file" accept="image/*" multiple onchange="styleShots(event)" style="display:none;"></label><button type="button" class="style-btn" onclick="styleEdit(null)">✍ Paste text</button></div>`;
+  h+=`<div class="style-busy" id="styleBusy" style="display:${styleBusy?'block':'none'}">${esc(styleBusy)}</div>`;
+  if(!styleLib.samples.length)h+='<p class="style-note" style="text-align:center;padding:14px 0;">No samples yet. Add a few scenes you love, the ones that sound most like you.</p>';
+  else h+='<div class="style-list">'+styleLib.samples.map((s,i)=>{const p=byId.get(s.id);const len=String(s.text||'').length;
+    const sub=!s.on?`off · ${styleN(len)} characters`:(p&&p.skipped?`on, but over the size limit, so not sent`:(p&&p.cut?`sends the first ${styleN(p.text.length)} of ${styleN(len)} characters`:`sends all ${styleN(len)} characters`));
+    return `<div class="style-row${s.on?'':' off'}"><input type="checkbox" ${s.on?'checked':''} onchange="styleToggle(${i},this.checked)" title="Use this sample"><div class="style-row-main" onclick="styleEdit(${i})"><div class="style-row-name">${esc(s.name||'Untitled')}</div><div class="style-row-sub">${esc(s.source||'')}${s.source?' · ':''}${sub}</div></div>${i>0?`<button type="button" class="style-icon" title="Move to the top (sent first)" onclick="styleTop(${i})">↑</button>`:''}<button type="button" class="style-icon" title="Delete" onclick="styleDelete(${i})">🗑</button></div>`;}).join('')+'</div>';
+  h+=`<div class="form-group" style="margin-top:14px;"><label class="form-label">Your own notes on your style (optional)</label><textarea class="form-input" id="styleNotesInput" rows="3" placeholder="Anything you want every model to know about how you write: tense, POV, what to never do…" onchange="styleNotes(this.value)"></textarea></div>`;
+  const b=Math.max(2000,parseInt(styleLib.budget)||24000);
+  h+=`<div class="form-group"><label class="form-label">How much of your writing goes with each message: <span id="styleBudgetVal">${styleN(b)} characters (${styleTok(b)})</span></label><input type="range" class="form-input" min="4000" max="100000" step="2000" value="${b}" oninput="document.getElementById('styleBudgetVal').textContent=Number(this.value).toLocaleString()+' characters ('+styleTokS(this.value)+')'" onchange="styleBudget(this.value)"><small class="style-note">It's sent with every message, so more means a truer style but a bigger bill and less room for the chat itself. Samples at the top go first; one that doesn't fit is sent as an excerpt.${via==='featherless'?` This chat's model is on Featherless, where models have short memories, so it gets at most ${styleN(STYLE_FEATHERLESS_CAP)} characters.`:''}</small></div>`;
+  h+=`<p class="style-note" style="margin:0 0 10px;">${styleOnSamples().length||styleLib.notes.trim()?`Right now ${inChat&&!styleChatWants(chat)?'this chat isn\'t using them, but ':''}each message would carry ${styleN(sent)} characters of your writing (${styleTok(sent)}).`:'Turn on at least one sample to use it.'}</p>`;
+  h+=`<div class="style-add"><button type="button" class="style-btn" onclick="styleExport()">⬇ Save a copy</button><label class="style-btn">⬆ Bring in a copy<input type="file" accept=".json,application/json" onchange="styleImport(event)" style="display:none;"></label></div><small class="style-note">Samples don't travel between your phone and computer on their own. Save a copy on one and bring it in on the other.</small>`;
+  box.innerHTML=h;
+  const n=document.getElementById('styleNotesInput');if(n)n.value=styleLib.notes||'';
+}
+function styleTokS(v){return styleTok(parseInt(v)||0);}
+function renderStyleEditor(box){
+  const e=styleEditing;
+  box.innerHTML=`<div class="form-group"><label class="form-label">Name</label><input type="text" class="form-input" id="styleEdName" placeholder="e.g. Sephy and Rhia, the river scene"></div>
+  <div class="form-group"><label class="form-label">${e.idx==null&&!e.source?'Paste your writing':'Your writing'}${e.source?` <small style="color:var(--text-muted);font-weight:400;">(${esc(e.source)})</small>`:''}</label><textarea class="form-input" id="styleEdText" rows="14" style="resize:vertical;min-height:220px;font-size:14px;line-height:1.5;" placeholder="Paste a scene or chapter here"></textarea><small class="style-note" id="styleEdCount"></small>${e.hint?`<small class="style-note" style="display:block;color:var(--accent);margin-top:6px;">${esc(e.hint)}</small>`:''}</div>
+  <div class="modal-footer" style="margin-top:8px;"><button class="btn-secondary" onclick="styleEditCancel()">Cancel</button><button class="btn-primary" onclick="styleEditSave()">Save sample</button></div>`;
+  const nm=document.getElementById('styleEdName'),tx=document.getElementById('styleEdText'),ct=document.getElementById('styleEdCount');
+  nm.value=e.name||'';tx.value=e.text||'';
+  const count=()=>{ct.textContent=`${styleN(tx.value.length)} characters`;};count();
+  nm.oninput=()=>{e.name=nm.value;e.dirty=true;};tx.oninput=()=>{e.text=tx.value;e.dirty=true;count();};
+}
+function styleEdit(i){
+  if(i==null){styleEditing={idx:null,name:'',text:'',source:''};}
+  else{const s=styleLib.samples[i];if(!s)return;styleEditing={idx:i,name:s.name||'',text:s.text||'',source:s.source||''};}
+  renderStyle();
+}
+function styleEditCancel(){styleEditing=null;renderStyle();}
+async function styleEditSave(){
+  const e=styleEditing;if(!e)return;
+  let text=String(e.text||'').replace(/\r\n/g,'\n').trim();
+  if(!text){showToast('Add some writing first');return;}
+  if(text.length>STYLE_MAX_SAMPLE){text=text.slice(0,STYLE_MAX_SAMPLE);showToast(`Kept the first ${styleN(STYLE_MAX_SAMPLE)} characters`,5000);}
+  const name=String(e.name||'').trim()||text.split('\n')[0].slice(0,50)||'My writing';
+  if(e.idx!=null&&styleLib.samples[e.idx]){Object.assign(styleLib.samples[e.idx],{name,text,editedAt:Date.now()});}
+  else styleLib.samples.push({id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,text,on:true,source:e.source||'pasted',addedAt:Date.now()});
+  styleEditing=null;await styleSave();renderStyle();styleUI();showToast('Saved to your style samples');
+}
+async function styleAddSample(name,text,source){
+  text=String(text||'').replace(/\r\n/g,'\n').trim();if(!text)return false;
+  let note='';if(text.length>STYLE_MAX_SAMPLE){text=text.slice(0,STYLE_MAX_SAMPLE);note=` (kept the first ${styleN(STYLE_MAX_SAMPLE)} characters)`;}
+  styleLib.samples.push({id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,text,on:true,source,addedAt:Date.now()});
+  await styleSave();if(note)showToast(name+note,5000);return true;
+}
+async function styleUpload(ev){
+  const files=[...ev.target.files];ev.target.value='';let added=0;
+  for(const f of files){
+    const ext=(f.name.split('.').pop()||'').toLowerCase();const base=f.name.replace(/\.[^.]+$/,'');
+    styleStatus(`Reading ${f.name}…`);
+    try{
+      let text='';
+      if(ext==='pdf')text=await extractPdf(f);
+      else if(ext==='docx')text=await extractDocx(f);
+      else if(ext==='doc'){showToast('Old .doc files can\'t be read here. Save it as .docx or PDF and add that.',6000);continue;}
+      else if(ext==='html'||ext==='htm'){const d=new DOMParser().parseFromString(await readAsText(f),'text/html');d.querySelectorAll('p,br,div,h1,h2,h3,li').forEach(n=>n.append('\n'));text=d.body.textContent||'';}
+      else text=await readAsText(f);
+      text=text.replace(/\n{3,}/g,'\n\n');
+      if(!text.trim()){showToast(`No text found in ${f.name}${ext==='pdf'?'. If it\'s a scanned PDF, add screenshots of its pages instead.':''}`,6000);continue;}
+      if(await styleAddSample(base,text,ext.toUpperCase()))added++;
+    }catch(err){console.error('style upload:',err);showToast(`Couldn't read ${f.name}: ${err.message||err}`,6000);}
+  }
+  styleStatus('');renderStyle();styleUI();
+  if(added)showToast(added===1?'Added to your style samples':`Added ${added} samples`);
+}
+// Screenshots: a model that can see reads the words off once; she checks them, and the
+// text is what's kept and sent, so every model (even ones that can't see) gets her style.
+let STYLE_READERS=['google/gemini-3.8-flash','google/gemini-2.5-flash','openai/gpt-4o-2024-11-20'];
+async function styleReadShot(dataUrl){
+  const chat=getChat();const cur=chat?.model;const curM=MODELS.find(m=>m.id===cur);
+  const order=[...STYLE_READERS];if(curM?.vision&&!order.includes(cur))order.push(cur);
+  let lastErr='';
+  for(const model of order){
+    try{
+      const r=await chatFetch({model,max_tokens:6000,temperature:0,messages:[{role:'system',content:'You copy text out of images exactly. This is a screenshot of the user\'s own fiction, which she wrote herself. Copy every word of the story text exactly as written, in order, keeping paragraph breaks and dialogue, and mark italics with *asterisks*. Leave out everything that isn\'t her writing: app buttons, menus, status bars, page numbers, word counts, comments. Output only the text, with nothing before or after it.'},{role:'user',content:[{type:'text',text:'Copy the writing in this screenshot.'},{type:'image_url',image_url:{url:dataUrl}}]}]});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok){lastErr=d.error?.message||('error '+r.status);continue;}
+      const t=String(d.choices?.[0]?.message?.content||'').trim();
+      if(t&&t.length<220&&/^(I'm sorry|I am sorry|Sorry|I can't|I cannot|I won't|I'm not able|I am unable|I'm unable)/i.test(t)){lastErr=`${(MODELS.find(m=>m.id===model)||{}).name||model} wouldn't copy it`;continue;}
+      if(t){if(STYLE_READERS[0]!==model)STYLE_READERS=[model,...STYLE_READERS.filter(x=>x!==model)];return {text:t,model};}
+      lastErr='it sent back nothing';
+    }catch(e){lastErr=e.message||String(e);}
+  }
+  throw new Error(lastErr||'no model could read it');
+}
+async function styleShots(ev){
+  const files=[...ev.target.files];ev.target.value='';if(!files.length)return;
+  if(!state.apiKey){showToast('Screenshots are read by a model through OpenRouter. Add your OpenRouter key in Settings first.',6000);return;}
+  const parts=[];let used='';
+  for(let k=0;k<files.length;k++){
+    styleStatus(`Reading screenshot ${k+1} of ${files.length}…`);
+    try{const url=await downscale(await readAsDataURL(files[k]),2000);const r=await styleReadShot(url);parts.push(r.text);used=r.model;}
+    catch(e){console.error('style shot:',e);showToast(`Couldn't read ${files[k].name}: ${e.message||e}`,7000);}
+  }
+  styleStatus('');
+  if(!parts.length){renderStyle();return;}
+  const usedName=(MODELS.find(m=>m.id===used)||{}).name||used;
+  styleEditing={idx:null,name:'',text:parts.join('\n\n'),source:files.length>1?`${files.length} screenshots`:'screenshot',dirty:true,hint:`${usedName} read ${parts.length===1?'this':'these'} off your screenshot${parts.length===1?'':'s'}. Look it over and fix any word it got wrong before you save.`};
+  renderStyle();
+}
+async function styleToggle(i,on){const s=styleLib.samples[i];if(!s)return;s.on=!!on;await styleSave();renderStyle();styleUI();}
+async function styleTop(i){const [s]=styleLib.samples.splice(i,1);if(s)styleLib.samples.unshift(s);await styleSave();renderStyle();}
+async function styleDelete(i){const s=styleLib.samples[i];if(!s)return;if(!confirm(`Delete "${s.name||'this sample'}" from your style samples? This can't be undone.`))return;styleLib.samples.splice(i,1);await styleSave();renderStyle();styleUI();}
+async function styleNotes(v){styleLib.notes=String(v||'');await styleSave();renderStyle();styleUI();}
+async function styleBudget(v){styleLib.budget=parseInt(v)||24000;await styleSave();renderStyle();}
+async function styleSetChat(on){const chat=getChat();if(!chat)return;styleLib.chatOn[chat.id]=!!on;await styleSave();renderStyle();styleUI();}
+function styleExport(){
+  const blob=new Blob([JSON.stringify({bloodinkStyle:1,savedAt:new Date().toISOString(),samples:styleLib.samples,notes:styleLib.notes,budget:styleLib.budget},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`bloodink-my-style-${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);
+}
+async function styleImport(ev){
+  const f=ev.target.files[0];ev.target.value='';if(!f)return;
+  try{const d=JSON.parse(await readAsText(f));if(!d||!Array.isArray(d.samples))throw new Error('this isn\'t a Bloodink style copy');
+    const have=new Set(styleLib.samples.map(s=>s.id));const haveText=new Set(styleLib.samples.map(s=>s.text));let n=0;
+    for(const s of d.samples){if(!s||!String(s.text||'').trim()||have.has(s.id)||haveText.has(s.text))continue;styleLib.samples.push({id:String(s.id||('s'+Date.now().toString(36)+n)),name:String(s.name||'My writing'),text:String(s.text).slice(0,STYLE_MAX_SAMPLE),on:s.on!==false,source:String(s.source||''),addedAt:s.addedAt||Date.now()});n++;}
+    if(!styleLib.notes.trim()&&d.notes)styleLib.notes=String(d.notes);
+    await styleSave();renderStyle();styleUI();showToast(n?`Brought in ${n} sample${n===1?'':'s'}`:'Those samples are already here');
+  }catch(e){showToast('Couldn\'t bring that in: '+(e.message||e),6000);}
+}
+Object.assign(window,{openStyle,closeStyle,styleEdit,styleEditCancel,styleEditSave,styleUpload,styleShots,styleToggle,styleTop,styleDelete,styleNotes,styleBudget,styleSetChat,styleExport,styleImport,styleTokS});
+styleLoad();
+
 // Notes for one model: her own words, sent only when that model is the one writing.
 function modelNoteText(id){const n=state.modelNotes&&state.modelNotes[String(id||'')];return String(n||'').trim();}
 function modelNoteMsg(id){const t=modelNoteText(id);return t?{role:'system',content:'[Her own instructions for you]\n'+t}:null;}
@@ -4359,6 +4586,7 @@ async function reactFollowUp(chat,msg){
   const msgs=[{role:'system',content:sysFor(chat)}];
   const mn=modelNoteMsg(chat.model);if(mn)msgs.push(mn);
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
+  {const sm=styleMsg(chat,chat.model);if(sm)msgs.push(sm);}
   msgs.push({role:'system',content:REACT_NOTE});
   msgs.push(...withReactNotes(smartCtx(journalCarry(chat,list),probe,mems)).map(m=>toApiMessage(m,vision)));
   msgs.push({role:'user',content:`[A note from the app, not words she typed: Lexi just reacted ${key} to your last message. That emoji is how your words landed in her, the way a look or a touch would tell you. Write to her again now, answering that feeling: let it move you, say what it stirs in you, and take it further, closer, the way a man who loves her would when he sees how she took what he said. Let it be a natural continuation of the two of you, not a new speech: don't repeat what you just said, don't describe the emoji or quote this note, and never write such notes yourself.]`});
