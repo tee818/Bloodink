@@ -425,7 +425,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
         <option value="device">This device's built-in voices</option>
       </select></div>
       <div id="voiceOwnBox">
-      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">His recording</label><div style="display:flex;gap:8px;align-items:center;"><input type="file" class="form-input" id="ownVoiceFile" accept="audio/*,.wav,.mp3,.m4a,.ogg,.opus,.aac,.flac" style="flex:1;min-width:0;" onchange="ownVoicePick(this)"><button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;white-space:nowrap;" onclick="hearOwnVoice()">▶ Hear</button></div></div>
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">His recording</label><div style="display:flex;gap:8px;align-items:center;"><input type="file" id="ownVoiceFile" accept="audio/*,.wav,.mp3,.m4a,.ogg,.opus,.aac,.flac" style="display:none;" onchange="ownVoicePick(this)"><button type="button" class="form-input" style="flex:1;min-width:0;text-align:left;cursor:pointer;" onclick="ownPickClick()"><span style="color:var(--accent);">Choose his recording</span><br><span id="ownVoiceName" style="font-size:12px;color:var(--text-muted);">No recording chosen yet</span></button><button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;white-space:nowrap;" onclick="hearOwnVoice()">▶ Hear</button></div></div>
       <small id="ownVoiceStatus" style="display:block;color:var(--text-muted);font-size:12px;margin:-4px 0 6px;">No recording on this device yet.</small>
       <small style="display:block;color:var(--text-muted);font-size:12px;margin:0 0 12px;">Pick a clear recording of him talking, 10 to 20 seconds. Bloodink learns his voice right here, free, and the recording never leaves this device. Pick a new one any time to change his voice. The first time it downloads about 220 MB (best on Wi-Fi), then it's saved.</small>
       </div>
@@ -2363,43 +2363,67 @@ function kokoroCancel(){if(kokoroWorker){try{kokoroWorker.postMessage({type:'can
 // His own voice: Pocket TTS (Kyutai, CC BY 4.0) learns his voice from a recording she picks, right on this device.
 // The recording is kept only in this device's own storage (not synced, not uploaded) and can be replaced any time.
 const OWN_ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/',OWN_SR=24000;
-let ownMod=null,ownEng=null,ownLoading=null,ownSamples=null,ownMeta=null,ownCloned=null,ownSources=[],ownRun=0;
+let ownMod=null,ownEng=null,ownWorker=null,ownLoading=null,ownSamples=null,ownMeta=null,ownCloned=null,ownSources=[],ownRun=0,ownBusy=false,ownBeat=0,ownWorkerErr=null;
 function ownDb(){return new Promise((res,rej)=>{const r=indexedDB.open('bloodink-own-voice',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('v'))r.result.createObjectStore('v');};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 async function ownDbGet(){try{const db=await ownDb();return await new Promise((res,rej)=>{const t=db.transaction('v','readonly').objectStore('v').get('his');t.onsuccess=()=>res(t.result||null);t.onerror=()=>rej(t.error);});}catch(e){return null;}}
 async function ownDbPut(v){const db=await ownDb();await new Promise((res,rej)=>{const t=db.transaction('v','readwrite');t.objectStore('v').put(v,'his');t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
 async function ownLoadSamples(){if(ownSamples)return ownSamples;const v=await ownDbGet();if(v&&v.samples){ownSamples=v.samples instanceof Float32Array?v.samples:new Float32Array(v.samples);ownMeta={name:v.name||'',at:v.at||0,seconds:v.seconds||ownSamples.length/OWN_SR};}return ownSamples;}
-function ownStatus(t){const el=document.getElementById('ownVoiceStatus');if(el&&t)el.textContent=t;}
-async function ownShowStatus(){await ownLoadSamples();if(ownMeta)ownStatus(`His voice is learned from "${ownMeta.name||'your recording'}" (${Math.round(ownMeta.seconds)} s), saved on this device. Tap Hear to hear him.`);else ownStatus('No recording on this device yet.');}
+function ownStatus(t,bad){const el=document.getElementById('ownVoiceStatus');if(el&&t){el.textContent=t;el.style.color=bad?'var(--accent)':'var(--text-muted)';}}
+function ownShowName(){const el=document.getElementById('ownVoiceName');if(el)el.textContent=ownMeta?`${ownMeta.name||'His recording'} (${Math.round(ownMeta.seconds)} s)`:'No recording chosen yet';}
+async function ownShowStatus(){await ownLoadSamples();ownShowName();if(ownBusy)return;if(ownMeta)ownStatus(`His voice is learned from this recording and saved on this device. Tap Hear to hear him.`);else ownStatus('No recording on this device yet. Tap "Choose his recording".');}
+function ownPickClick(){const i=document.getElementById('ownVoiceFile');if(i)i.click();}
+window.ownPickClick=ownPickClick;
 async function ownModule(){if(!ownMod)ownMod=await import(new URL('./voices/pocket-page.js',location.href).href);return ownMod;}
+function ownMB(n){return Math.round(n/1e6);}
+// Throw if his voice goes quiet (no progress, no sound) for too long, so Hear never just hangs.
+function ownWatch(p,ms,what){ms*=(window.__ownWaitScale||1);ownBeat=Date.now();let t;const w=new Promise((_,rej)=>{t=setInterval(()=>{if(ownWorkerErr){clearInterval(t);rej(new Error(ownWorkerErr));}else if(Date.now()-ownBeat>ms){clearInterval(t);rej(new Error(what));}},1000);});
+  return Promise.race([p,w]).finally(()=>clearInterval(t));}
+function ownReset(){try{if(ownEng&&ownEng.dispose)ownEng.dispose();}catch(e){}try{if(ownWorker)ownWorker.terminate();}catch(e){}ownEng=null;ownWorker=null;ownLoading=null;ownCloned=null;ownVoiceArg=null;ownWorkerErr=null;}
 function ownEngine(){if(ownEng)return Promise.resolve(ownEng);
-  if(!ownLoading){ownLoading=(async()=>{const m=await ownModule();let last=-1;
-    const e=await m.Engine.load({language:'english',ortWasmUrl:OWN_ORT,worker:()=>new Worker(new URL('./voices/pocket-worker.js',location.href),{type:'module'}),
-      onProgress:(stage,p)=>{if(p&&p.total>5e6){const pct=Math.floor(p.loaded/p.total*100);if(pct!==last&&pct<100){last=pct;const msg=`Getting his voice ready: ${pct}% of ${Math.round(p.total/1e6)} MB (only the first time on this device)`;ownStatus(msg);showToast(msg,4000);}}}});
-    ownEng=e;ownCloned=null;try{localStorage.setItem('bloodink_own_ready','1');}catch(_){}return e;})();ownLoading.catch(()=>{ownLoading=null;});}
+  if(!ownLoading){ownLoading=(async()=>{const m=await ownModule();let last='';ownWorkerErr=null;
+    ownStatus('Opening his voice…');
+    const e=await ownWatch(m.Engine.load({language:'english',ortWasmUrl:OWN_ORT,
+      worker:()=>{const w=new Worker(new URL('./voices/pocket-worker.js',location.href),{type:'module'});ownWorker=w;w.addEventListener('error',ev=>{ownWorkerErr='his voice stopped working ('+(ev&&ev.message||'the phone closed it')+')';});return w;},
+      onProgress:(stage,p)=>{ownBeat=Date.now();if(p&&p.total){const msg=`Getting his voice ready: ${ownMB(p.loaded)} of ${ownMB(p.total)} MB (only the first time on this device, then it's saved)`;if(msg!==last){last=msg;ownStatus(msg);}if(p.loaded>=p.total)ownStatus('Opening his voice…');}
+        else if(p&&p.loaded){ownStatus(`Getting his voice ready: ${ownMB(p.loaded)} MB so far`);}}}),120000,'his voice stopped loading (nothing came in for 2 minutes)');
+    ownEng=e;ownCloned=null;try{localStorage.setItem('bloodink_own_ready','1');}catch(_){}return e;})();
+    ownLoading.catch(()=>{ownReset();});}
   return ownLoading;}
 async function ownReady(){const s=await ownLoadSamples();if(!s)return null;const e=await ownEngine();
-  if(ownCloned!==s){await e.clone(s,(stage,p)=>{if(p&&p.total>5e6)ownStatus(`Getting his voice ready: ${Math.floor(p.loaded/p.total*100)}% (only the first time on this device)`);});ownCloned=s;}
-  return {e,s};}
+  if(ownCloned!==s){ownStatus('Learning his voice from your recording…');
+    const sr=e.sampleRate||OWN_SR;let v=s;if(sr!==OWN_SR){const m=await ownModule();v=m.resample(s,OWN_SR,sr);}
+    await ownWatch(e.clone(v,(stage,p)=>{ownBeat=Date.now();if(p&&p.total)ownStatus(`Getting his voice ready: ${ownMB(p.loaded)} of ${ownMB(p.total)} MB`);}),180000,'learning his voice took too long');
+    ownCloned=s;ownVoiceArg=v;}
+  return {e,s:ownVoiceArg||s};}
+let ownVoiceArg=null;
 function ownStop(){ownRun++;ownSources.forEach(x=>{try{x.onended=null;x.stop();}catch(e){}});ownSources=[];try{if(ownEng)ownEng.cancel();}catch(e){}}
 // Speak one piece and resolve when the last of it has played.
 async function ownSpeak(text,run){
   const r=await ownReady();if(!r)throw new Error('pick his recording in Settings on this device first');
   const ctx=getVoiceCtx();if(!ctx)throw new Error('this browser can\'t play his voice');
   if(ctx.state!=='running'){try{await Promise.race([ctx.resume(),new Promise(z=>setTimeout(z,800))]);}catch(e){}}
-  const my=ownRun;let at=0;
-  for await(const f of r.e.speak(text,r.s)){
+  if(ctx.state!=='running')throw new Error('your phone paused the sound. Tap Hear again');
+  const my=ownRun;let at=0,first=true;const it=r.e.speak(text,r.s)[Symbol.asyncIterator]();
+  try{for(;;){
+    const nx=await ownWatch(it.next(),first?150000:60000,first?'he took too long to start speaking':'he stopped speaking partway');
+    if(nx.done)break;const f=nx.value;
     if(run!==speakRun||my!==ownRun)break;
-    if(!f||!f.length)continue;const b=ctx.createBuffer(1,f.length,r.e.sampleRate||OWN_SR);b.copyToChannel(f,0);
+    if(!f||!f.length)continue;if(first){first=false;ownStatus('He\'s speaking…');}
+    const b=ctx.createBuffer(1,f.length,r.e.sampleRate||OWN_SR);b.copyToChannel(f,0);
     const src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);
     if(at<ctx.currentTime+0.05)at=ctx.currentTime+0.12;src.start(at);at+=b.duration;ownSources.push(src);
     src.onended=()=>{const k=ownSources.indexOf(src);if(k>=0)ownSources.splice(k,1);};}
+  }finally{try{if(run!==speakRun||my!==ownRun)it.return&&it.return();}catch(e){}}
+  if(first&&run===speakRun&&my===ownRun)throw new Error('he made no sound');
   while(run===speakRun&&my===ownRun&&ctx.currentTime<at-0.02)await new Promise(z=>setTimeout(z,Math.min(250,(at-ctx.currentTime)*1000)));
 }
 async function ownSpeakAll(text,run){
   if(!(await ownLoadSamples()))return false;
-  const t0=Date.now();if(!ownEng)ownStatus('Waking his voice…');
-  for(const ch of speechChunks(text,400)){if(run!==speakRun)return true;await ownSpeak(ch,run);
-    if(t0){ownShowStatus();}}
+  ownBusy=true;
+  try{for(const ch of speechChunks(text,400)){if(run!==speakRun)return true;await ownSpeak(ch,run);}}
+  catch(e){if(run===speakRun){const msg=`His voice didn't play: ${e&&e.message||e}.`;ownStatus(msg+' Close other tabs (the voice tasting page too) so your phone has room, then tap Hear again.',true);if(!/paused the sound/.test(msg))ownReset();}throw e;}
+  finally{ownBusy=false;}
+  if(run===speakRun)ownStatus('His voice is ready on this device. Tap Hear to hear him again.');
   return true;}
 async function ownVoicePick(inp){
   const f=inp.files&&inp.files[0];if(!f)return;unlockVoiceAudio();wakeVoiceCtx();
@@ -2408,14 +2432,17 @@ async function ownVoicePick(inp){
     const mono=m.resample(samples,sampleRate,OWN_SR).slice(0,OWN_SR*20);
     if(mono.length<OWN_SR*3)throw new Error('it\'s shorter than 3 seconds');
     await ownDbPut({samples:mono,name:f.name,at:Date.now(),seconds:mono.length/OWN_SR});
-    ownSamples=mono;ownMeta={name:f.name,at:Date.now(),seconds:mono.length/OWN_SR};ownCloned=null;
+    ownSamples=mono;ownMeta={name:f.name,at:Date.now(),seconds:mono.length/OWN_SR};ownCloned=null;ownVoiceArg=null;
     const sel=document.getElementById('voiceEngineInput');if(sel){sel.value='own';showVoiceEngine();}
     state.voiceEngine='own';try{saveLocal();}catch(e){}
-    ownStatus(`Saved "${f.name}" on this device. Tap Hear to hear him (the first time takes a little while).`);
-  }catch(e){ownStatus('That recording didn\'t work ('+(e&&e.message||e)+'). Try a clearer one.');}
+    ownShowName();ownStatus(`Saved on this device. Tap Hear to hear him (the first time takes a little while).`);
+  }catch(e){ownStatus('That recording didn\'t work ('+(e&&e.message||e)+'). Try a clearer one.',true);}
   finally{try{inp.value='';}catch(e){}}}
 window.ownVoicePick=ownVoicePick;
-async function hearOwnVoice(){unlockVoiceAudio();wakeVoiceCtx();if(!(await ownLoadSamples())){ownStatus('Pick his recording first, then tap Hear.');return;}const c=Object.assign(voiceFormValues(),{voiceEngine:'own'});speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,c);}
+async function hearOwnVoice(){unlockVoiceAudio();wakeVoiceCtx();
+  if(ownBusy&&speakingIdx===-2){stopSpeaking();ownStatus('Stopped. Tap Hear to try again.');return;}
+  if(!(await ownLoadSamples())){ownStatus('Choose his recording first, then tap Hear.',true);return;}
+  const c=Object.assign(voiceFormValues(),{voiceEngine:'own'});speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,c);}
 window.hearOwnVoice=hearOwnVoice;
 // When his own voice isn't set up on this device, read with another voice rather than stay silent.
 function ownFallback(c){const f=Object.assign({},c,{voiceEngine:c.deepgramKey?'deepgram':'kokoro'});if(!ownFallbackTold){ownFallbackTold=true;showToast('His own voice isn\'t set up on this device yet, so another voice read this. Pick his recording in Settings here to hear him.',8000);}return f;}
