@@ -427,7 +427,8 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       <div id="voiceOwnBox">
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">His recording</label><div style="display:flex;gap:8px;align-items:center;"><input type="file" id="ownVoiceFile" accept="audio/*,.wav,.mp3,.m4a,.ogg,.opus,.aac,.flac" style="display:none;" onchange="ownVoicePick(this)"><button type="button" class="form-input" style="flex:1;min-width:0;text-align:left;cursor:pointer;" onclick="ownPickClick()"><span style="color:var(--accent);">Choose his recording</span><br><span id="ownVoiceName" style="font-size:12px;color:var(--text-muted);">No recording chosen yet</span></button><button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;white-space:nowrap;" onclick="hearOwnVoice()">▶ Hear</button></div></div>
       <small id="ownVoiceStatus" style="display:block;color:var(--text-muted);font-size:12px;margin:-4px 0 6px;">No recording on this device yet.</small>
-      <small style="display:block;color:var(--text-muted);font-size:12px;margin:0 0 12px;">Pick a clear recording of him talking, 10 to 20 seconds. Bloodink learns his voice right here, free, and the recording never leaves this device. Pick a new one any time to change his voice. The first time it downloads about 220 MB (best on Wi-Fi), then it's saved.</small>
+      <div class="form-group" style="margin:6px 0 12px;"><label class="form-label">How fast he speaks: <span id="ownSpeedValue">1.00</span></label><input type="range" class="form-input" id="ownSpeedInput" min="0.7" max="1.4" step="0.05" value="1" oninput="document.getElementById('ownSpeedValue').textContent=parseFloat(this.value).toFixed(2)"></div>
+            <small style="display:block;color:var(--text-muted);font-size:12px;margin:0 0 12px;">Pick a clear recording of him talking, 10 to 20 seconds. Bloodink learns his voice right here, free, and the recording never leaves this device. Pick a new one any time to change his voice. The first time it downloads about 220 MB (best on Wi-Fi), then it's saved.</small>
       </div>
       <div id="voiceDeepgramBox">
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Deepgram API key</label><input type="password" class="form-input" id="deepgramKeyInput" placeholder="Paste your Deepgram API key"></div>
@@ -2316,7 +2317,7 @@ function getVoiceAudio(){if(!voiceAudio){voiceAudio=new Audio();voiceAudio.prelo
 function unlockVoiceAudio(){if(voiceAudioUnlocked)return;voiceAudioUnlocked=true;try{const a=getVoiceAudio();a.src=SILENT_WAV;const p=a.play();if(p&&p.catch)p.catch(()=>{voiceAudioUnlocked=false;});}catch(e){voiceAudioUnlocked=false;}try{if('speechSynthesis'in window){const u=new SpeechSynthesisUtterance('');u.volume=0;speechSynthesis.speak(u);}}catch(e){}}
 document.addEventListener('pointerdown',unlockVoiceAudio,{capture:true});
 function voiceNameNow(c){c=c||state;return (c.voiceCustom||'').trim()||c.voiceName||'en-US-Jimmie:DragonHDFlashLatestNeural';}
-function voiceFormValues(){return{voiceKey:document.getElementById('voiceKeyInput').value.trim(),voiceRegion:(document.getElementById('voiceRegionInput').value.trim()||'eastus').toLowerCase().replace(/\s+/g,''),voiceName:document.getElementById('voiceNameInput').value,voiceCustom:document.getElementById('voiceCustomInput').value.trim(),voiceAuto:document.getElementById('voiceAutoInput').checked,deviceVoice:document.getElementById('deviceVoiceInput').value,voiceEngine:document.getElementById('voiceEngineInput').value,kokoroVoice:document.getElementById('kokoroVoiceInput').value,kokoroSpeed:parseFloat(document.getElementById('kokoroSpeedInput').value)||0.95,deepgramKey:document.getElementById('deepgramKeyInput').value.trim(),deepgramVoice:document.getElementById('deepgramVoiceInput').value,deepgramSpeed:parseFloat(document.getElementById('deepgramSpeedInput').value)||1};}
+function voiceFormValues(){return{voiceKey:document.getElementById('voiceKeyInput').value.trim(),voiceRegion:(document.getElementById('voiceRegionInput').value.trim()||'eastus').toLowerCase().replace(/\s+/g,''),voiceName:document.getElementById('voiceNameInput').value,voiceCustom:document.getElementById('voiceCustomInput').value.trim(),voiceAuto:document.getElementById('voiceAutoInput').checked,deviceVoice:document.getElementById('deviceVoiceInput').value,voiceEngine:document.getElementById('voiceEngineInput').value,kokoroVoice:document.getElementById('kokoroVoiceInput').value,kokoroSpeed:parseFloat(document.getElementById('kokoroSpeedInput').value)||0.95,deepgramKey:document.getElementById('deepgramKeyInput').value.trim(),deepgramVoice:document.getElementById('deepgramVoiceInput').value,deepgramSpeed:parseFloat(document.getElementById('deepgramSpeedInput').value)||1,ownSpeed:parseFloat(document.getElementById('ownSpeedInput').value)||1};}
 function readVoiceSettings(){Object.assign(state,voiceFormValues());}
 window.readVoiceSettings=readVoiceSettings;
 function voiceEngineNow(c){c=c||state;return c.voiceEngine||(c.deepgramKey?'deepgram':c.voiceKey?'azure':'device');}
@@ -2397,31 +2398,39 @@ async function ownReady(){const s=await ownLoadSamples();if(!s)return null;const
   return {e,s:ownVoiceArg||s};}
 let ownVoiceArg=null;
 function ownStop(){ownRun++;ownSources.forEach(x=>{try{x.onended=null;x.stop();}catch(e){}});ownSources=[];try{if(ownEng)ownEng.cancel();}catch(e){}}
-// Speak one piece and resolve when the last of it has played.
-async function ownSpeak(text,run){
+// Make one piece of his speech in full (his phone may make it slower than he talks, so it never plays half-made).
+async function ownMake(text,run,my){
   const r=await ownReady();if(!r)throw new Error('pick his recording in Settings on this device first');
-  const ctx=getVoiceCtx();if(!ctx)throw new Error('this browser can\'t play his voice');
-  if(ctx.state!=='running'){try{await Promise.race([ctx.resume(),new Promise(z=>setTimeout(z,800))]);}catch(e){}}
-  if(ctx.state!=='running')throw new Error('your phone paused the sound. Tap Hear again');
-  const my=ownRun;let at=0,first=true;const it=r.e.speak(text,r.s)[Symbol.asyncIterator]();
+  const it=r.e.speak(text,r.s)[Symbol.asyncIterator]();const parts=[];let n=0,first=true;
   try{for(;;){
     const nx=await ownWatch(it.next(),first?150000:60000,first?'he took too long to start speaking':'he stopped speaking partway');
-    if(nx.done)break;const f=nx.value;
-    if(run!==speakRun||my!==ownRun)break;
-    if(!f||!f.length)continue;if(first){first=false;ownStatus('He\'s speaking…');}
-    const b=ctx.createBuffer(1,f.length,r.e.sampleRate||OWN_SR);b.copyToChannel(f,0);
-    const src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);
-    if(at<ctx.currentTime+0.05)at=ctx.currentTime+0.12;src.start(at);at+=b.duration;ownSources.push(src);
-    src.onended=()=>{const k=ownSources.indexOf(src);if(k>=0)ownSources.splice(k,1);};}
+    if(nx.done)break;if(run!==speakRun||my!==ownRun)return null;
+    const f=nx.value;if(f&&f.length){parts.push(f);n+=f.length;first=false;}}
   }finally{try{if(run!==speakRun||my!==ownRun)it.return&&it.return();}catch(e){}}
-  if(first&&run===speakRun&&my===ownRun)throw new Error('he made no sound');
-  while(run===speakRun&&my===ownRun&&ctx.currentTime<at-0.02)await new Promise(z=>setTimeout(z,Math.min(250,(at-ctx.currentTime)*1000)));
-}
-async function ownSpeakAll(text,run){
+  if(!n)throw new Error('he made no sound');
+  const out=new Float32Array(n);let o=0;for(const f of parts){out.set(f,o);o+=f.length;}
+  return {pcm:out,sr:r.e.sampleRate||OWN_SR};}
+function ownSpeedNow(c){return Math.min(1.4,Math.max(0.7,parseFloat((c||state).ownSpeed)||1));}
+// Play a finished piece. The phone's own player changes his speed without changing how deep he sounds.
+async function ownPlay(g,run,c){if(!g||run!==speakRun)return;const m=await ownModule();const blob=m.encodeWavBlob(g.pcm,g.sr);
+  const a=getVoiceAudio();const sp=ownSpeedNow(c);try{a.preservesPitch=true;a.mozPreservesPitch=true;a.webkitPreservesPitch=true;}catch(e){}
+  const set=()=>{try{a.defaultPlaybackRate=sp;a.playbackRate=sp;}catch(e){}};set();a.addEventListener('loadedmetadata',set,{once:true});a.addEventListener('play',set,{once:true});
+  await playBlob(blob,run);}
+async function ownSpeak(text,run,c){const my=ownRun;ownBusy=true;try{const g=await ownMake(text,run,my);await ownPlay(g,run,c||state);}finally{ownBusy=false;}}
+async function ownSpeakAll(text,run,c){
   if(!(await ownLoadSamples()))return false;
-  ownBusy=true;
-  try{for(const ch of speechChunks(text,400)){if(run!==speakRun)return true;await ownSpeak(ch,run);}}
-  catch(e){if(run===speakRun){const msg=`His voice didn't play: ${e&&e.message||e}.`;ownStatus(msg+' Close other tabs (the voice tasting page too) so your phone has room, then tap Hear again.',true);if(!/paused the sound/.test(msg))ownReset();}throw e;}
+  ownBusy=true;const my=ownRun;
+  try{const chunks=speechChunks(text,220);
+    // he makes the next sentence while the one before it plays
+    const made=[];let k=0;const next=()=>{if(k<chunks.length){const i=k++;made[i]=ownMake(chunks[i],run,my);made[i].catch(()=>{});return made[i];}};
+    ownStatus('He\'s getting his words ready…');
+    let p=next();
+    for(let i=0;i<chunks.length;i++){const g=await made[i];if(run!==speakRun||my!==ownRun||!g)return true;
+      // start making the next one only after this one is done, so the phone works on one at a time
+      if(i+1<chunks.length)next();
+      if(i===0)ownStatus('He\'s speaking…');
+      await ownPlay(g,run,c);}
+  }catch(e){if(run===speakRun){const msg=`His voice didn't play: ${e&&e.message||e}.`;ownStatus(msg+' Close other tabs (the voice tasting page too) so your phone has room, then tap Hear again.',true);if(!/paused the sound|needs a tap/.test(msg))ownReset();}throw e;}
   finally{ownBusy=false;}
   if(run===speakRun)ownStatus('His voice is ready on this device. Tap Hear to hear him again.');
   return true;}
@@ -2621,7 +2630,7 @@ function vmMakeSpeaker(c){const engine=voiceEngineNow(c),run=speakRun;
   const loop=async()=>{try{for(;;){if(run!==speakRun){closed=true;return res();}
       if(!q.length){if(ended){closed=true;return res();}await new Promise(r=>wake=r);wake=null;continue;}
       const t=q.shift();
-      if(engine==='own'){if(await ownLoadSamples())await ownSpeak(t,run);else{const f=ownFallback(c);if(f.voiceEngine==='deepgram'){await deepgramSpeak(speechChunks(t,600),run,f);}else{for(const ch of speechChunks(t,180)){const g=await kokoroSpeak(ch,f);if(run!==speakRun)break;if(g)await playPcm(g.pcm,g.sr,run);}}}}
+      if(engine==='own'){if(await ownLoadSamples())await ownSpeak(t,run,c);else{const f=ownFallback(c);if(f.voiceEngine==='deepgram'){await deepgramSpeak(speechChunks(t,600),run,f);}else{for(const ch of speechChunks(t,180)){const g=await kokoroSpeak(ch,f);if(run!==speakRun)break;if(g)await playPcm(g.pcm,g.sr,run);}}}}
       else if(engine==='azure'&&c.voiceKey){const b=await azureSpeak(t,undefined,c);if(run!==speakRun)continue;await playBlob(b,run);}
       else if(engine==='kokoro'){for(const ch of speechChunks(t,180)){const g=await kokoroSpeak(ch,c);if(run!==speakRun)break;if(g)await playPcm(g.pcm,g.sr,run);}}
       else await deviceSpeak(speechChunks(t,220),run,c);}}catch(e){closed=true;rej(e);}};
@@ -2657,7 +2666,7 @@ async function speakText(raw,idx,cfg){
   try{
     let engine=voiceEngineNow(c);
     if(engine==='own'){
-      if(await ownSpeakAll(text,run))return;
+      if(await ownSpeakAll(text,run,c))return;
       if(run!==speakRun)return;
       return speakText(raw,idx,ownFallback(c));
     }
@@ -2701,7 +2710,7 @@ window.hearDeepgramVoice=hearDeepgramVoice;
 function hearKokoroVoice(){unlockVoiceAudio();wakeVoiceCtx();const c=Object.assign(voiceFormValues(),{voiceEngine:'kokoro'});speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,c);}
 window.hearKokoroVoice=hearKokoroVoice;
 
-function openSettings(){const rxI=document.getElementById('hisReactsInput');if(rxI)rxI.checked=!state.hisReactsOff;{const rrI=document.getElementById('reactReplyInput');if(rrI)rrI.checked=!state.reactReplyOff;}try{bkRenderSwitch();}catch(_){}document.getElementById('apiKeyInput').value=state.apiKey;document.getElementById('groqKeyInput').value=state.groqKey;document.getElementById('hearEngineInput').value=hearEngineNow();document.getElementById('hearModelInput').value=hearModelNow();showHearEngine();hearShowReady();document.getElementById('azureEndpointInput').value=state.azureEndpoint||'';document.getElementById('azureKeyInput').value=state.azureKey||'';document.getElementById('azureDeploymentsInput').value=state.azureDeployments||'';document.getElementById('featherlessKeyInput').value=state.featherlessKey||'';document.getElementById('featherlessModelsInput').value=state.featherlessModels||'';document.getElementById('featherlessMaxInput').value=state.featherlessMaxTokens||4000;document.getElementById('flMaxValue').textContent=state.featherlessMaxTokens||4000;document.getElementById('tinkerKeyInput').value=state.tinkerKey||'';document.getElementById('tinkerModelsInput').value=state.tinkerModels||'';document.getElementById('voiceKeyInput').value=state.voiceKey||'';document.getElementById('voiceRegionInput').value=state.voiceRegion||'eastus';document.getElementById('voiceNameInput').value=state.voiceName||'en-US-Jimmie:DragonHDFlashLatestNeural';document.getElementById('voiceCustomInput').value=state.voiceCustom||'';document.getElementById('voiceAutoInput').checked=!!state.voiceAuto;document.getElementById('voiceEngineInput').value=voiceEngineNow();document.getElementById('deepgramKeyInput').value=state.deepgramKey||'';document.getElementById('deepgramVoiceInput').value=state.deepgramVoice||'aura-2-jupiter-en';document.getElementById('deepgramSpeedInput').value=state.deepgramSpeed||1;document.getElementById('deepgramSpeedValue').textContent=(parseFloat(state.deepgramSpeed)||1).toFixed(2);document.getElementById('kokoroVoiceInput').value=state.kokoroVoice||'am_michael';document.getElementById('kokoroSpeedInput').value=state.kokoroSpeed||0.95;document.getElementById('kokoroSpeedValue').textContent=(parseFloat(state.kokoroSpeed)||0.95).toFixed(2);showVoiceEngine();fillDeviceVoices();document.getElementById('fbApiKey').value=state.fbApiKey;document.getElementById('fbProjectId').value=state.fbProjectId;document.getElementById('fbAppId').value=state.fbAppId;document.getElementById('fbSyncKey').value=state.fbSyncKey;document.getElementById('systemPromptInput').value=state.systemPrompt;document.getElementById('modelSelect').value=state.model;document.getElementById('temperatureInput').value=state.temperature;document.getElementById('tempValue').textContent=parseFloat(state.temperature).toFixed(3);document.getElementById('repetitionInput').value=state.repetitionPenalty;document.getElementById('repValue').textContent=state.repetitionPenalty;document.getElementById('ctxInput').value=state.ctxSize||20;document.getElementById('ctxValue').textContent=state.ctxSize||20;document.getElementById('recentCtxInput').value=state.recentCtx||12;document.getElementById('recentCtxValue').textContent=state.recentCtx||12;document.getElementById('synthInput').value=state.synthFreq||10;document.getElementById('synthValue').textContent=state.synthFreq||10;document.getElementById('thinkInput').value=Math.max(0,THINK_LEVELS.findIndex(l=>l.key===(state.thinkLevel||'default')));updateThinkNote();loadModelInfo();fillReachSettings();document.getElementById('settingsModal').classList.add('visible');}
+function openSettings(){const rxI=document.getElementById('hisReactsInput');if(rxI)rxI.checked=!state.hisReactsOff;{const rrI=document.getElementById('reactReplyInput');if(rrI)rrI.checked=!state.reactReplyOff;}try{bkRenderSwitch();}catch(_){}document.getElementById('apiKeyInput').value=state.apiKey;document.getElementById('groqKeyInput').value=state.groqKey;document.getElementById('hearEngineInput').value=hearEngineNow();document.getElementById('hearModelInput').value=hearModelNow();showHearEngine();hearShowReady();document.getElementById('azureEndpointInput').value=state.azureEndpoint||'';document.getElementById('azureKeyInput').value=state.azureKey||'';document.getElementById('azureDeploymentsInput').value=state.azureDeployments||'';document.getElementById('featherlessKeyInput').value=state.featherlessKey||'';document.getElementById('featherlessModelsInput').value=state.featherlessModels||'';document.getElementById('featherlessMaxInput').value=state.featherlessMaxTokens||4000;document.getElementById('flMaxValue').textContent=state.featherlessMaxTokens||4000;document.getElementById('tinkerKeyInput').value=state.tinkerKey||'';document.getElementById('tinkerModelsInput').value=state.tinkerModels||'';document.getElementById('voiceKeyInput').value=state.voiceKey||'';document.getElementById('voiceRegionInput').value=state.voiceRegion||'eastus';document.getElementById('voiceNameInput').value=state.voiceName||'en-US-Jimmie:DragonHDFlashLatestNeural';document.getElementById('voiceCustomInput').value=state.voiceCustom||'';document.getElementById('voiceAutoInput').checked=!!state.voiceAuto;document.getElementById('voiceEngineInput').value=voiceEngineNow();document.getElementById('deepgramKeyInput').value=state.deepgramKey||'';document.getElementById('deepgramVoiceInput').value=state.deepgramVoice||'aura-2-jupiter-en';document.getElementById('deepgramSpeedInput').value=state.deepgramSpeed||1;document.getElementById('deepgramSpeedValue').textContent=(parseFloat(state.deepgramSpeed)||1).toFixed(2);document.getElementById('ownSpeedInput').value=state.ownSpeed||1;document.getElementById('ownSpeedValue').textContent=(parseFloat(state.ownSpeed)||1).toFixed(2);document.getElementById('kokoroVoiceInput').value=state.kokoroVoice||'am_michael';document.getElementById('kokoroSpeedInput').value=state.kokoroSpeed||0.95;document.getElementById('kokoroSpeedValue').textContent=(parseFloat(state.kokoroSpeed)||0.95).toFixed(2);showVoiceEngine();fillDeviceVoices();document.getElementById('fbApiKey').value=state.fbApiKey;document.getElementById('fbProjectId').value=state.fbProjectId;document.getElementById('fbAppId').value=state.fbAppId;document.getElementById('fbSyncKey').value=state.fbSyncKey;document.getElementById('systemPromptInput').value=state.systemPrompt;document.getElementById('modelSelect').value=state.model;document.getElementById('temperatureInput').value=state.temperature;document.getElementById('tempValue').textContent=parseFloat(state.temperature).toFixed(3);document.getElementById('repetitionInput').value=state.repetitionPenalty;document.getElementById('repValue').textContent=state.repetitionPenalty;document.getElementById('ctxInput').value=state.ctxSize||20;document.getElementById('ctxValue').textContent=state.ctxSize||20;document.getElementById('recentCtxInput').value=state.recentCtx||12;document.getElementById('recentCtxValue').textContent=state.recentCtx||12;document.getElementById('synthInput').value=state.synthFreq||10;document.getElementById('synthValue').textContent=state.synthFreq||10;document.getElementById('thinkInput').value=Math.max(0,THINK_LEVELS.findIndex(l=>l.key===(state.thinkLevel||'default')));updateThinkNote();loadModelInfo();fillReachSettings();document.getElementById('settingsModal').classList.add('visible');}
 window.openSettings=openSettings;
 function closeSettings(){document.getElementById('settingsModal').classList.remove('visible');}
 window.closeSettings=closeSettings;
@@ -2976,7 +2985,7 @@ window.toggleSidebar=toggleSidebar;
 // Settings stay in localStorage; chats/memories/projects live in IndexedDB,
 // which has no 5MB cap — room for tens of thousands of conversations.
 const DB_NAME='bloodink',DB_STORE='kv',LS_KEY='bloodink_v4',LS_SETTINGS='bloodink_v4_settings';
-const SETTING_KEYS=['apiKey','groqKey','fbApiKey','fbProjectId','fbAppId','fbSyncKey','systemPrompt','model','theme','maxMemories','temperature','repetitionPenalty','ctxSize','recentCtx','synthFreq','thinkLevel','activeProjectId','activeChatId','isFirstLaunch','profilePicture','bloodinkPicture','avatarsAt','azureEndpoint','azureKey','azureDeployments','featherlessKey','featherlessModels','featherlessMaxTokens','tinkerKey','tinkerModels','voiceKey','voiceRegion','voiceName','voiceCustom','voiceAuto','deviceVoice','voiceEngine','kokoroVoice','kokoroSpeed','deepgramKey','deepgramVoice','deepgramSpeed','webSearch','hisReactsOff'];
+const SETTING_KEYS=['apiKey','groqKey','fbApiKey','fbProjectId','fbAppId','fbSyncKey','systemPrompt','model','theme','maxMemories','temperature','repetitionPenalty','ctxSize','recentCtx','synthFreq','thinkLevel','activeProjectId','activeChatId','isFirstLaunch','profilePicture','bloodinkPicture','avatarsAt','azureEndpoint','azureKey','azureDeployments','featherlessKey','featherlessModels','featherlessMaxTokens','tinkerKey','tinkerModels','voiceKey','voiceRegion','voiceName','voiceCustom','voiceAuto','deviceVoice','voiceEngine','kokoroVoice','kokoroSpeed','deepgramKey','deepgramVoice','deepgramSpeed','ownSpeed','webSearch','hisReactsOff'];
 let storageReady=false,saveTimer=null;
 
 function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(DB_STORE))r.result.createObjectStore(DB_STORE);};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
