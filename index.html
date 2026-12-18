@@ -376,7 +376,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
   <div class="modal-content">
     <div class="modal-header">Settings</div>
     <div class="form-group"><label class="form-label">OpenRouter API Key</label><input type="password" class="form-input" id="apiKeyInput" placeholder="sk-or-v1-..."></div>
-    <div class="form-group"><label class="form-label">Groq API Key (optional)</label><input type="password" class="form-input" id="groqKeyInput" placeholder="gsk_..."></div>
+    <div class="form-group"><label class="form-label">Groq API Key (optional, backup ears)</label><input type="password" class="form-input" id="groqKeyInput" placeholder="gsk_..."></div>
     <small style="display:block;color:var(--text-muted);font-size:12px;margin:-4px 0 12px;">The Azure, Featherless and Tinker keys below stay on this device only. Their models show in your list on each phone or computer where you've entered the key.</small>
     <div class="firebase-box">
       <div class="firebase-box-title">☁ Azure (GPT-4o through your Azure account)</div>
@@ -398,6 +398,22 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     <div class="firebase-box">
       <div class="firebase-box-title">🫶 Reactions</div>
       <div class="form-group" style="margin-bottom:0;"><label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;"><input type="checkbox" id="hisReactsInput" onchange="setFlag('hisReactsOff',!this.checked)"> He reacts to your messages with an emoji now and then</label><label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;margin-top:8px;"><input type="checkbox" id="reactReplyInput" onchange="setFlag('reactReplyOff',!this.checked)"> When you react to his newest message, he answers how it landed</label><small style="display:block;color:var(--text-muted);font-size:12px;margin-top:4px;">Uses your OpenRouter key, a tiny fraction of a cent each time. To react to his messages, tap ♡ React, hold a message, or double-tap it for a ❤️.</small></div>
+    </div>
+    <div class="firebase-box">
+      <div class="firebase-box-title">👂 How he hears you (mic and talking out loud)</div>
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Who turns your voice into words</label><select class="form-input" id="hearEngineInput" onchange="showHearEngine()">
+        <option value="local">On this device (free forever, no limits)</option>
+        <option value="groq">Groq (uses your Groq key)</option>
+        <option value="browser">Your browser's own listening</option>
+      </select></div>
+      <div id="hearLocalBox">
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">How well he hears</label><div style="display:flex;gap:8px;align-items:center;"><select class="form-input" id="hearModelInput" style="flex:1;">
+        <option value="onnx-community/whisper-tiny.en">Quick (about 40 MB, fastest, mishears more)</option>
+        <option value="onnx-community/whisper-base.en">Clear (about 77 MB, the best fit for phones)</option>
+        <option value="onnx-community/whisper-small.en">Closest (about 250 MB, hears best, slowest)</option>
+      </select><button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;white-space:nowrap;" onclick="hearPrepare()">⬇ Get ready</button></div></div>
+      <small id="hearStatus" style="display:block;color:var(--text-muted);font-size:12px;margin:-4px 0 0;">Runs right inside Bloodink, so there are no limits and no cost. The first time on each device it downloads once, then works even with a weak signal. If it ever fails, your Groq key above hears that message instead.</small>
+      </div>
     </div>
     <div class="firebase-box">
       <div class="firebase-box-title">🔊 Bloodink's voice (reads replies aloud)</div>
@@ -1672,7 +1688,8 @@ function startVoice(){
   document.getElementById('micButton').classList.add('recording');
   document.getElementById('voiceRecording').classList.add('active');
   setVoiceUI('recording');
-  if(state.groqKey){startGroq();}else{startBrowser();}
+  const he=hearEngineNow();
+  if(he==='local'||(he==='groq'&&state.groqKey)){startGroq();}else{startBrowser();}
 }
 
 async function stopVoice(){
@@ -1693,6 +1710,53 @@ function hideVoiceUI(){
   document.getElementById('voiceDoneBtn').style.display='';
   setVoiceUI('recording');
 }
+
+// ── His ears on this device: the open Whisper model runs inside the page in a background worker
+// (Transformers.js + WebAssembly). Downloaded once per device into the browser's cache, then it hears
+// with no key, no limits and no cost. Groq stays as the backup when a key is saved.
+const HEAR_LIB='https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js';
+const HEAR_MODELS=['onnx-community/whisper-tiny.en','onnx-community/whisper-base.en','onnx-community/whisper-small.en'];
+let hearWorker=null,hearWorkerModel='',hearSeq=0,hearWaiting=new Map(),hearReady=false,hearFiles={},hearLastPct=-1,hearLoadP=null,hearActive=0,hearWatch=null;
+function hearEngineNow(c){c=c||state;return ['local','groq','browser'].includes(c.hearEngine)?c.hearEngine:'local';}
+function hearModelNow(c){c=c||state;return HEAR_MODELS.includes(c.hearModel)?c.hearModel:'onnx-community/whisper-base.en';}
+function hearNeedsBrowser(){const e=hearEngineNow();return e==='browser'||(e==='groq'&&!state.groqKey);}
+function showHearEngine(){const e=document.getElementById('hearEngineInput');const b=document.getElementById('hearLocalBox');if(e&&b)b.style.display=e.value==='local'?'':'none';}
+window.showHearEngine=showHearEngine;
+function hearStatus(t){const el=document.getElementById('hearStatus');if(el&&t)el.textContent=t;}
+function hearShowReady(){let saved='';try{saved=localStorage.getItem('bl_hearSaved')||'';}catch(e){}const m=(document.getElementById('hearModelInput')||{}).value||hearModelNow();if(saved.split('|').includes(m))hearStatus('His ears are saved on this device. Free forever, no limits.');}
+function hearMarkSaved(m){try{const l=(localStorage.getItem('bl_hearSaved')||'').split('|').filter(Boolean);if(!l.includes(m)){l.push(m);localStorage.setItem('bl_hearSaved',l.join('|'));}}catch(e){}}
+function hearWorkerCode(){return `
+let asr=null,asrModel='',loading=null,loadingModel='',chain=Promise.resolve();
+async function load(model){if(asr&&asrModel===model)return asr;if(!loading||loadingModel!==model){loadingModel=model;loading=(async()=>{postMessage({type:'stage',stage:'lib'});const T=await import(${JSON.stringify(HEAR_LIB)});try{T.env.allowLocalModels=false;}catch(e){}postMessage({type:'stage',stage:'model'});const p=await T.pipeline('automatic-speech-recognition',model,{dtype:'q8',device:'wasm',progress_callback:x=>{if(x&&x.status==='progress')postMessage({type:'progress',file:x.file,loaded:x.loaded,total:x.total});}});return p;})();loading.catch(()=>{loading=null;});}const p=await loading;asr=p;asrModel=model;postMessage({type:'stage',stage:'ready'});return p;}
+onmessage=e=>{const d=e.data;chain=chain.then(async()=>{try{const a=await load(d.model);if(!d.audio){postMessage({id:d.id,type:'ready'});return;}postMessage({id:d.id,type:'stage',stage:'run'});const long=d.audio.length>16000*29;const out=await a(d.audio,long?{chunk_length_s:30,stride_length_s:5}:{});postMessage({id:d.id,type:'text',text:String((out&&out.text)||'')});}catch(err){postMessage({id:d.id,type:'error',message:String((err&&err.message)||err)});}});};`;}
+function hearReset(){if(hearWorker){try{hearWorker.terminate();}catch(e){}}hearWorker=null;hearWorkerModel='';hearReady=false;hearFiles={};hearLastPct=-1;hearLoadP=null;const err=new Error('his ears were changed in Settings');hearWaiting.forEach(o=>o.rej(err));hearWaiting.clear();}
+function getHearWorker(){
+  const model=hearModelNow();
+  if(hearWorker&&hearWorkerModel===model)return hearWorker;
+  if(hearWorker)hearReset();
+  if(!('Worker'in window))throw new Error('this browser can\'t run on-device listening');
+  const url=URL.createObjectURL(new Blob([hearWorkerCode()],{type:'text/javascript'}));
+  const w=new Worker(url,{type:'module'});hearWorker=w;hearWorkerModel=model;hearActive=Date.now();
+  w.onmessage=e=>{const d=e.data;hearActive=Date.now();
+    if(d.type==='progress'){if(d.file&&d.total){hearFiles[d.file]={l:d.loaded||0,t:d.total};let l=0,t=0;for(const k in hearFiles){l+=hearFiles[k].l;t+=hearFiles[k].t;}const pct=Math.floor(l/t*100);if(pct!==hearLastPct&&t>5e6){hearLastPct=pct;const msg=`Getting his ears ready: ${pct}% of ${Math.round(t/1e6)} MB (only the first time on this device)`;hearStatus(msg);if(pct%5===0||pct>=99)showToast(msg,4000);}}return;}
+    if(d.type==='stage'){if(d.stage==='ready'&&!hearReady){hearReady=true;hearMarkSaved(model);hearStatus('His ears are saved on this device. Free forever, no limits.');}return;}
+    const o=hearWaiting.get(d.id);if(!o)return;hearWaiting.delete(d.id);
+    if(d.type==='error'){if(!hearReady){hearReset();hearStatus('His ears didn\'t finish downloading. Tap Get ready to try again.');}o.rej(new Error(d.message));return;}
+    o.res(d.type==='text'?d.text:null);};
+  w.onerror=e=>{const msg='on-device listening stopped in this browser'+(e&&e.message?' ('+e.message+')':'');const err=new Error(msg);hearWaiting.forEach(o=>o.rej(err));hearWaiting.clear();if(hearWorker===w){hearWorker=null;hearWorkerModel='';hearReady=false;hearLoadP=null;}};
+  // if nothing at all happens for 3 minutes (stuck download), give up so Groq or a retry can take over
+  if(!hearWatch)hearWatch=setInterval(()=>{if(!hearWaiting.size)return;if(Date.now()-hearActive>180000){const err=new Error('it stopped responding for 3 minutes');hearWaiting.forEach(o=>o.rej(err));hearWaiting.clear();hearReset();}},5000);
+  return w;
+}
+function hearAsk(audio){return new Promise((res,rej)=>{let w;try{w=getHearWorker();}catch(e){return rej(e);}const id=++hearSeq;hearWaiting.set(id,{res,rej});hearActive=Date.now();if(audio)w.postMessage({id,model:hearWorkerModel,audio},[audio.buffer]);else w.postMessage({id,model:hearWorkerModel});});}
+function hearWarm(){if(hearReady&&hearWorkerModel===hearModelNow())return Promise.resolve();if(!hearLoadP||hearWorkerModel!==hearModelNow()){hearLoadP=hearAsk(null);hearLoadP.catch(()=>{hearLoadP=null;});}return hearLoadP;}
+async function hearPrepare(){const sel=document.getElementById('hearModelInput');if(sel&&sel.value!==hearModelNow()){state.hearModel=sel.value;hearReset();try{saveLocal();}catch(e){}}hearStatus('Getting his ears ready…');try{await hearWarm();hearStatus('His ears are saved on this device. Free forever, no limits.');showToast('His ears are ready ✓');}catch(e){hearStatus('His ears couldn\'t get ready ('+e.message+'). Check the connection and tap Get ready again.');}}
+window.hearPrepare=hearPrepare;
+// The recording comes in as compressed audio; Whisper wants plain 16 kHz mono samples.
+async function blobTo16k(blob){const buf=await blob.arrayBuffer();const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!OAC)throw new Error('this browser can\'t read the recording');const ctx=new OAC(1,16000,16000);const ab=await new Promise((res,rej)=>{const p=ctx.decodeAudioData(buf,res,rej);if(p&&p.then)p.then(res,rej);});if(ab.numberOfChannels===1)return new Float32Array(ab.getChannelData(0));const a=ab.getChannelData(0),b=ab.getChannelData(1),out=new Float32Array(a.length);for(let i=0;i<a.length;i++)out[i]=(a[i]+b[i])/2;return out;}
+// Whisper sometimes "hears" words in silence; drop those.
+function hearClean(t){t=String(t||'').replace(/\[[^\]]*\]/g,' ').replace(/\((?:silence|music|inaudible|blank[ _]audio|no speech|background noise)[^)]*\)/gi,' ').replace(/\s+/g,' ').trim();if(/^(you\.?|thank you\.?|thanks for watching!?|\.+)$/i.test(t))return '';return t;}
+async function hearLocal(blob){const pcm=await blobTo16k(blob);if(pcm.length<1600)return '';return hearClean(await hearAsk(pcm));}
 
 // ── Groq voice: records in 45-second pieces, transcribes each as it goes,
 // retries failures, keeps the screen awake, and never throws audio away.
@@ -1717,6 +1781,7 @@ async function startGroq(){
   grabWakeLock(vs);
   stream.getAudioTracks().forEach(t=>t.onended=()=>{if(voiceSess===vs&&!vs.stopping){showToast('Microphone was interrupted — transcribing what was captured',6000);stopVoice();}});
   vs.clock=setInterval(()=>voiceTick(vs),1000);
+  if(hearEngineNow()==='local')hearWarm();
   startVoiceSegment(vs);
 }
 
@@ -1749,6 +1814,12 @@ async function transcribeVoiceSegment(vs,blob,type,idx){
   vs.pending++;voiceTick(vs);
   const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
   let err=null;
+  if(hearEngineNow()==='local'){
+    try{vs.texts[idx]=await hearLocal(blob);vs.pending--;voiceTick(vs);maybeFinishVoice(vs);return;}
+    catch(e){console.error('On-device hearing failed:',e);err=e;
+      if(!state.groqKey){vs.failed.push({blob,type,idx});vs.lastErr='on-device listening: '+e.message;vs.pending--;voiceTick(vs);maybeFinishVoice(vs);return;}
+      showToast('On-device listening had a problem ('+e.message+'), so Groq is hearing this one',8000);err=null;}
+  }
   for(let attempt=0;attempt<3;attempt++){
     try{
       const fd=new FormData();
@@ -2351,7 +2422,8 @@ function vmCaption(t){document.getElementById('vmCaption').textContent=t||'';}
 async function openVoiceMode(){
   unlockVoiceAudio();wakeVoiceCtx();
   let chat=getChat();if(!chat){createNewChat();chat=getChat();}
-  if(!state.groqKey&&!(window.SpeechRecognition||window.webkitSpeechRecognition)){showToast('Talking out loud needs your Groq key in Settings so he can hear you',8000);return;}
+  if(hearNeedsBrowser()&&!(window.SpeechRecognition||window.webkitSpeechRecognition)){showToast('This browser can\'t listen on its own. In Settings, under How he hears you, pick On this device',9000);return;}
+  if(hearEngineNow()==='local')hearWarm();
   vm.on=true;vm.paused=false;document.getElementById('voiceMode').classList.add('open');document.getElementById('vmPauseBtn').textContent='Pause';
   document.getElementById('vmChatTitle').textContent=chat?chat.title||'':'';vmCaption('');
   try{if('wakeLock'in navigator)vm.wake=await navigator.wakeLock.request('screen');}catch(e){}
@@ -2373,7 +2445,7 @@ window.vmOrbTap=vmOrbTap;
 async function vmListen(){
   if(!vm.on||vm.paused)return;vmStopListening();const run=++vm.run;vm.heard=false;vm.forceStop=false;
   vmSet('listening','Listening…');
-  if(!state.groqKey)return vmListenBrowser(run);
+  if(hearNeedsBrowser())return vmListenBrowser(run);
   try{if(!vm.stream||!vm.stream.active)vm.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
   catch(e){vmSet('idle','Bloodink needs the microphone. Allow it, then tap the circle');return;}
   if(run!==vm.run)return;
@@ -2407,8 +2479,16 @@ function vmListenBrowser(run){
 async function vmTranscribe(blob,type,run){
   if(blob.size<2000){return vmListen();}
   const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
-  let text='';
-  for(const model of['whisper-large-v3-turbo','whisper-large-v3']){
+  let text='',viaGroq=true;
+  if(hearEngineNow()==='local'){
+    vmSet('thinking',hearReady?'Hearing you…':'Getting his ears ready (only the first time on this device)…');
+    try{text=await hearLocal(blob);viaGroq=false;}
+    catch(e){console.error('On-device hearing failed:',e);if(run!==vm.run)return;
+      if(!state.groqKey){vmSet('idle','He couldn\'t hear that ('+e.message+'). Tap the circle to try again');return;}
+      showToast('On-device listening had a problem, so Groq heard this one',7000);}
+    if(run!==vm.run)return;
+  }
+  if(viaGroq)for(const model of['whisper-large-v3-turbo','whisper-large-v3']){
     try{const fd=new FormData();fd.append('file',blob,'talk.'+ext);fd.append('model',model);fd.append('language','en');
       const r=await fetch('https://api.groq.com/openai/v1/audio/transcriptions',{method:'POST',headers:{'Authorization':`Bearer ${state.groqKey}`},body:fd});
       if(!r.ok){if(r.status===401){vmSet('idle','Groq didn\'t accept your key. Check it in Settings');return;}continue;}
@@ -2517,11 +2597,11 @@ window.hearDeepgramVoice=hearDeepgramVoice;
 function hearKokoroVoice(){unlockVoiceAudio();wakeVoiceCtx();const c=Object.assign(voiceFormValues(),{voiceEngine:'kokoro'});speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,c);}
 window.hearKokoroVoice=hearKokoroVoice;
 
-function openSettings(){const rxI=document.getElementById('hisReactsInput');if(rxI)rxI.checked=!state.hisReactsOff;{const rrI=document.getElementById('reactReplyInput');if(rrI)rrI.checked=!state.reactReplyOff;}try{bkRenderSwitch();}catch(_){}document.getElementById('apiKeyInput').value=state.apiKey;document.getElementById('groqKeyInput').value=state.groqKey;document.getElementById('azureEndpointInput').value=state.azureEndpoint||'';document.getElementById('azureKeyInput').value=state.azureKey||'';document.getElementById('azureDeploymentsInput').value=state.azureDeployments||'';document.getElementById('featherlessKeyInput').value=state.featherlessKey||'';document.getElementById('featherlessModelsInput').value=state.featherlessModels||'';document.getElementById('featherlessMaxInput').value=state.featherlessMaxTokens||4000;document.getElementById('flMaxValue').textContent=state.featherlessMaxTokens||4000;document.getElementById('tinkerKeyInput').value=state.tinkerKey||'';document.getElementById('tinkerModelsInput').value=state.tinkerModels||'';document.getElementById('voiceKeyInput').value=state.voiceKey||'';document.getElementById('voiceRegionInput').value=state.voiceRegion||'eastus';document.getElementById('voiceNameInput').value=state.voiceName||'en-US-Jimmie:DragonHDFlashLatestNeural';document.getElementById('voiceCustomInput').value=state.voiceCustom||'';document.getElementById('voiceAutoInput').checked=!!state.voiceAuto;document.getElementById('voiceEngineInput').value=voiceEngineNow();document.getElementById('deepgramKeyInput').value=state.deepgramKey||'';document.getElementById('deepgramVoiceInput').value=state.deepgramVoice||'aura-2-jupiter-en';document.getElementById('deepgramSpeedInput').value=state.deepgramSpeed||1;document.getElementById('deepgramSpeedValue').textContent=(parseFloat(state.deepgramSpeed)||1).toFixed(2);document.getElementById('kokoroVoiceInput').value=state.kokoroVoice||'am_michael';document.getElementById('kokoroSpeedInput').value=state.kokoroSpeed||0.95;document.getElementById('kokoroSpeedValue').textContent=(parseFloat(state.kokoroSpeed)||0.95).toFixed(2);showVoiceEngine();fillDeviceVoices();document.getElementById('fbApiKey').value=state.fbApiKey;document.getElementById('fbProjectId').value=state.fbProjectId;document.getElementById('fbAppId').value=state.fbAppId;document.getElementById('fbSyncKey').value=state.fbSyncKey;document.getElementById('systemPromptInput').value=state.systemPrompt;document.getElementById('modelSelect').value=state.model;document.getElementById('temperatureInput').value=state.temperature;document.getElementById('tempValue').textContent=parseFloat(state.temperature).toFixed(3);document.getElementById('repetitionInput').value=state.repetitionPenalty;document.getElementById('repValue').textContent=state.repetitionPenalty;document.getElementById('ctxInput').value=state.ctxSize||20;document.getElementById('ctxValue').textContent=state.ctxSize||20;document.getElementById('recentCtxInput').value=state.recentCtx||12;document.getElementById('recentCtxValue').textContent=state.recentCtx||12;document.getElementById('synthInput').value=state.synthFreq||10;document.getElementById('synthValue').textContent=state.synthFreq||10;document.getElementById('thinkInput').value=Math.max(0,THINK_LEVELS.findIndex(l=>l.key===(state.thinkLevel||'default')));updateThinkNote();loadModelInfo();fillReachSettings();document.getElementById('settingsModal').classList.add('visible');}
+function openSettings(){const rxI=document.getElementById('hisReactsInput');if(rxI)rxI.checked=!state.hisReactsOff;{const rrI=document.getElementById('reactReplyInput');if(rrI)rrI.checked=!state.reactReplyOff;}try{bkRenderSwitch();}catch(_){}document.getElementById('apiKeyInput').value=state.apiKey;document.getElementById('groqKeyInput').value=state.groqKey;document.getElementById('hearEngineInput').value=hearEngineNow();document.getElementById('hearModelInput').value=hearModelNow();showHearEngine();hearShowReady();document.getElementById('azureEndpointInput').value=state.azureEndpoint||'';document.getElementById('azureKeyInput').value=state.azureKey||'';document.getElementById('azureDeploymentsInput').value=state.azureDeployments||'';document.getElementById('featherlessKeyInput').value=state.featherlessKey||'';document.getElementById('featherlessModelsInput').value=state.featherlessModels||'';document.getElementById('featherlessMaxInput').value=state.featherlessMaxTokens||4000;document.getElementById('flMaxValue').textContent=state.featherlessMaxTokens||4000;document.getElementById('tinkerKeyInput').value=state.tinkerKey||'';document.getElementById('tinkerModelsInput').value=state.tinkerModels||'';document.getElementById('voiceKeyInput').value=state.voiceKey||'';document.getElementById('voiceRegionInput').value=state.voiceRegion||'eastus';document.getElementById('voiceNameInput').value=state.voiceName||'en-US-Jimmie:DragonHDFlashLatestNeural';document.getElementById('voiceCustomInput').value=state.voiceCustom||'';document.getElementById('voiceAutoInput').checked=!!state.voiceAuto;document.getElementById('voiceEngineInput').value=voiceEngineNow();document.getElementById('deepgramKeyInput').value=state.deepgramKey||'';document.getElementById('deepgramVoiceInput').value=state.deepgramVoice||'aura-2-jupiter-en';document.getElementById('deepgramSpeedInput').value=state.deepgramSpeed||1;document.getElementById('deepgramSpeedValue').textContent=(parseFloat(state.deepgramSpeed)||1).toFixed(2);document.getElementById('kokoroVoiceInput').value=state.kokoroVoice||'am_michael';document.getElementById('kokoroSpeedInput').value=state.kokoroSpeed||0.95;document.getElementById('kokoroSpeedValue').textContent=(parseFloat(state.kokoroSpeed)||0.95).toFixed(2);showVoiceEngine();fillDeviceVoices();document.getElementById('fbApiKey').value=state.fbApiKey;document.getElementById('fbProjectId').value=state.fbProjectId;document.getElementById('fbAppId').value=state.fbAppId;document.getElementById('fbSyncKey').value=state.fbSyncKey;document.getElementById('systemPromptInput').value=state.systemPrompt;document.getElementById('modelSelect').value=state.model;document.getElementById('temperatureInput').value=state.temperature;document.getElementById('tempValue').textContent=parseFloat(state.temperature).toFixed(3);document.getElementById('repetitionInput').value=state.repetitionPenalty;document.getElementById('repValue').textContent=state.repetitionPenalty;document.getElementById('ctxInput').value=state.ctxSize||20;document.getElementById('ctxValue').textContent=state.ctxSize||20;document.getElementById('recentCtxInput').value=state.recentCtx||12;document.getElementById('recentCtxValue').textContent=state.recentCtx||12;document.getElementById('synthInput').value=state.synthFreq||10;document.getElementById('synthValue').textContent=state.synthFreq||10;document.getElementById('thinkInput').value=Math.max(0,THINK_LEVELS.findIndex(l=>l.key===(state.thinkLevel||'default')));updateThinkNote();loadModelInfo();fillReachSettings();document.getElementById('settingsModal').classList.add('visible');}
 window.openSettings=openSettings;
 function closeSettings(){document.getElementById('settingsModal').classList.remove('visible');}
 window.closeSettings=closeSettings;
-function saveSettings(){const hadFb=!!state.fbApiKey;state.apiKey=document.getElementById('apiKeyInput').value.trim();state.groqKey=document.getElementById('groqKeyInput').value.trim();state.azureEndpoint=document.getElementById('azureEndpointInput').value.trim();state.azureKey=document.getElementById('azureKeyInput').value.trim();state.azureDeployments=document.getElementById('azureDeploymentsInput').value.trim();{const m=state.azureEndpoint.match(/\/openai\/deployments\/([^/?]+)/);if(m&&!linesOf(state.azureDeployments).includes(m[1]))state.azureDeployments=(state.azureDeployments?state.azureDeployments+'\n':'')+m[1];}state.featherlessKey=document.getElementById('featherlessKeyInput').value.trim();state.featherlessModels=document.getElementById('featherlessModelsInput').value.trim();state.featherlessMaxTokens=parseInt(document.getElementById('featherlessMaxInput').value)||4000;state.tinkerKey=document.getElementById('tinkerKeyInput').value.trim();state.tinkerModels=document.getElementById('tinkerModelsInput').value.trim();readVoiceSettings();readReachSettings();const pickedModel=document.getElementById('modelSelect').value;rebuildCustomModels();populateModelSelect();if(MODELS.some(m=>m.id===pickedModel))document.getElementById('modelSelect').value=pickedModel;state.fbApiKey=document.getElementById('fbApiKey').value.trim();state.fbProjectId=document.getElementById('fbProjectId').value.trim();state.fbAppId=document.getElementById('fbAppId').value.trim();state.fbSyncKey=document.getElementById('fbSyncKey').value.trim();state.systemPrompt=document.getElementById('systemPromptInput').value.trim();state.model=document.getElementById('modelSelect').value;state.temperature=parseFloat(document.getElementById('temperatureInput').value);state.repetitionPenalty=parseFloat(document.getElementById('repetitionInput').value);state.ctxSize=parseInt(document.getElementById('ctxInput').value);state.recentCtx=parseInt(document.getElementById('recentCtxInput').value);state.synthFreq=parseInt(document.getElementById('synthInput').value);state.thinkLevel=(THINK_LEVELS[parseInt(document.getElementById('thinkInput').value)]||THINK_LEVELS[1]).key;const chat=getChat();if(chat)chat.model=state.model;saveLocal();closeSettings();showToast('Settings saved');if(state.fbApiKey&&(!hadFb||!db))initFirebase();else if(state.fbSyncKey&&db)listenRealtime();updateQuickModelSwitch();pushReachConfig(true);}
+function saveSettings(){const hadFb=!!state.fbApiKey;state.apiKey=document.getElementById('apiKeyInput').value.trim();state.groqKey=document.getElementById('groqKeyInput').value.trim();state.hearEngine=document.getElementById('hearEngineInput').value;{const hm=document.getElementById('hearModelInput').value;if(hm!==hearModelNow()){state.hearModel=hm;hearReset();}else state.hearModel=hm;}state.azureEndpoint=document.getElementById('azureEndpointInput').value.trim();state.azureKey=document.getElementById('azureKeyInput').value.trim();state.azureDeployments=document.getElementById('azureDeploymentsInput').value.trim();{const m=state.azureEndpoint.match(/\/openai\/deployments\/([^/?]+)/);if(m&&!linesOf(state.azureDeployments).includes(m[1]))state.azureDeployments=(state.azureDeployments?state.azureDeployments+'\n':'')+m[1];}state.featherlessKey=document.getElementById('featherlessKeyInput').value.trim();state.featherlessModels=document.getElementById('featherlessModelsInput').value.trim();state.featherlessMaxTokens=parseInt(document.getElementById('featherlessMaxInput').value)||4000;state.tinkerKey=document.getElementById('tinkerKeyInput').value.trim();state.tinkerModels=document.getElementById('tinkerModelsInput').value.trim();readVoiceSettings();readReachSettings();const pickedModel=document.getElementById('modelSelect').value;rebuildCustomModels();populateModelSelect();if(MODELS.some(m=>m.id===pickedModel))document.getElementById('modelSelect').value=pickedModel;state.fbApiKey=document.getElementById('fbApiKey').value.trim();state.fbProjectId=document.getElementById('fbProjectId').value.trim();state.fbAppId=document.getElementById('fbAppId').value.trim();state.fbSyncKey=document.getElementById('fbSyncKey').value.trim();state.systemPrompt=document.getElementById('systemPromptInput').value.trim();state.model=document.getElementById('modelSelect').value;state.temperature=parseFloat(document.getElementById('temperatureInput').value);state.repetitionPenalty=parseFloat(document.getElementById('repetitionInput').value);state.ctxSize=parseInt(document.getElementById('ctxInput').value);state.recentCtx=parseInt(document.getElementById('recentCtxInput').value);state.synthFreq=parseInt(document.getElementById('synthInput').value);state.thinkLevel=(THINK_LEVELS[parseInt(document.getElementById('thinkInput').value)]||THINK_LEVELS[1]).key;const chat=getChat();if(chat)chat.model=state.model;saveLocal();closeSettings();showToast('Settings saved');if(state.fbApiKey&&(!hadFb||!db))initFirebase();else if(state.fbSyncKey&&db)listenRealtime();updateQuickModelSwitch();pushReachConfig(true);}
 window.saveSettings=saveSettings;
 function populateModelSelect(){const g={};MODELS.forEach(m=>{if(!g[m.provider])g[m.provider]=[];g[m.provider].push(m);});document.getElementById('modelSelect').innerHTML=Object.entries(g).map(([p,ms])=>`<optgroup label="${p}">${ms.map(m=>`<option value="${m.id}" ${!m.hasFn?'style="color:#c7a853;"':''}>${m.name}${m.vision?' 👁':''}${!m.hasFn?' ⚠':''}</option>`).join('')}</optgroup>`).join('');}
 
@@ -3897,6 +3977,7 @@ function voiceNoteHtml(msg,i){
 
 
 // ── Her notes for each model, his answers to her reactions, the Memories page, and follow-ups ──
+['hearEngine','hearModel'].forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
 ['modelNotes','modelNotesAt','reactReplyOff','memAskOff','memAskAt','memAskCount','followUps','followUpsAt','followUpsOff','followAskedSeen'].forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
 
 // Notes for one model: her own words, sent only when that model is the one writing.
