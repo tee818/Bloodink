@@ -268,6 +268,22 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
 .rd-page{height:90vh}.rd-head{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#rdListView{overflow-y:auto;flex:1;min-height:0}#rdPasteIn{min-height:120px;resize:vertical;margin-top:8px;font-family:inherit}.rd-row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 6px}.rd-row .btn-primary,.rd-file{padding:10px 16px;border-radius:10px;font-size:14px;cursor:pointer;display:inline-flex;align-items:center}.rd-item{display:flex;align-items:stretch;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;overflow:hidden}.rd-open{flex:1;min-width:0;text-align:left;background:none;border:none;color:var(--text-primary);padding:11px 13px;cursor:pointer;display:flex;flex-direction:column;gap:3px}.rd-t{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rd-m{font-size:12px;color:var(--text-muted)}.rd-del{background:none;border:none;border-left:1px solid var(--border);color:var(--text-muted);padding:0 15px;cursor:pointer;font-size:14px}
 #rdReadView{flex:1;min-height:0;flex-direction:column}.rd-text{flex:1;min-height:0;overflow-y:auto;padding:4px 6px 30vh;font-family:Georgia,'Times New Roman',serif;font-size:17px;line-height:1.75;color:var(--text-primary);overscroll-behavior:contain}.rd-p{margin:0 0 1em}.rd-h{font-weight:600;font-size:1.15em;margin-top:1.3em}.rd-s{cursor:pointer;border-radius:4px;transition:background-color .3s;-webkit-tap-highlight-color:transparent;-webkit-box-decoration-break:clone;box-decoration-break:clone}.rd-s.on{background:color-mix(in srgb,var(--accent) 30%,transparent)}.rd-s.wait{background:color-mix(in srgb,var(--accent) 14%,transparent);animation:rdPulse 1.3s ease-in-out infinite}@keyframes rdPulse{50%{opacity:.55}}.rd-break{text-align:center;color:var(--text-muted);margin:1.2em 0}
 .rd-status{font-size:12px;color:var(--text-muted);min-height:18px;padding:5px 2px 3px;line-height:1.4}.rd-bar{flex:0 0 auto;border-top:1px solid var(--border);padding-top:9px}.rd-prog{height:4px;background:var(--bg-tertiary);border-radius:2px;overflow:hidden;margin-bottom:10px}#rdProgFill{height:100%;width:0;background:var(--accent);transition:width .4s}.rd-ctrls{display:flex;justify-content:center;align-items:center;gap:26px}.rd-btn{background:none;border:1px solid var(--border);color:var(--text-primary);width:48px;height:48px;border-radius:50%;font-size:17px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}.rd-main{width:62px;height:62px;font-size:22px;background:var(--accent);border-color:var(--accent);color:#fff}.rd-row2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:11px}.rd-voice{background:none;border:1px solid var(--border);color:var(--text-secondary);border-radius:16px;padding:7px 12px;font-size:13px;min-width:0;flex:1 1 auto;max-width:60%;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.rd-speed{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted);flex:0 0 auto}.rd-speed input{width:96px;accent-color:var(--accent)}#rdSpeedVal{min-width:30px;text-align:right}.rd-pct{text-align:center;font-size:11px;color:var(--text-muted);margin-top:7px}
+.rd-talkbtn{display:block;margin:12px auto 0;background:none;border:1px solid var(--accent);color:var(--text-primary);border-radius:20px;padding:9px 18px;font-size:14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#rdReadView.talking .rd-text{flex:0 0 26%;padding-bottom:8vh}#rdReadView.talking .rd-bar,#rdReadView.talking .rd-status{display:none}
+.rd-talk{flex:1;min-height:0;flex-direction:column;border-top:1px solid var(--border);padding-top:8px}
+.rd-talk-head{display:flex;align-items:center;gap:8px}.rd-talk-where{flex:1;min-width:0;font-size:12px;color:var(--text-muted);font-style:italic;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-resume{flex:0 0 auto;padding:8px 13px;border-radius:18px;font-size:13px;cursor:pointer}.rd-talk-x{flex:0 0 auto;background:none;border:1px solid var(--border);color:var(--text-muted);width:34px;height:34px;border-radius:50%;cursor:pointer}
+.rd-talk-msgs{flex:1;min-height:0;overflow-y:auto;padding:10px 2px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
+.rd-talk-empty{font-size:13px;color:var(--text-muted);line-height:1.5;padding:6px 4px}
+.rd-tm{max-width:86%;padding:9px 12px;border-radius:14px;font-size:15px;line-height:1.55;word-wrap:break-word}.rd-me{align-self:flex-end;background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--text-primary)}
+.rd-him{align-self:flex-start;background:var(--bg-tertiary);color:var(--text-primary);position:relative;padding-right:34px}.rd-err{opacity:.7}
+.rd-say{position:absolute;right:4px;bottom:4px;background:none;border:none;font-size:14px;cursor:pointer;opacity:.7;padding:4px}
+.rd-talk-status{font-size:12px;color:var(--text-muted);min-height:16px;padding:2px}
+.rd-talk-in{display:flex;align-items:flex-end;gap:8px}#rdTalkIn{flex:1;min-width:0;resize:none;max-height:120px;border:1px solid var(--border);background:var(--bg-secondary);color:var(--text-primary);border-radius:18px;padding:10px 13px;font:inherit;font-size:15px}
+.rd-mic,.rd-send{flex:0 0 auto;width:44px;height:44px;border-radius:50%;border:1px solid var(--border);background:none;color:var(--text-primary);font-size:18px;cursor:pointer;-webkit-tap-highlight-color:transparent}.rd-mic.on{background:var(--accent);border-color:var(--accent);color:#fff;animation:rdPulse 1.3s ease-in-out infinite}.rd-send{background:var(--accent);border-color:var(--accent);color:#fff}
+.rd-talk-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px;font-size:12px;color:var(--text-muted)}#rdTalkModel{max-width:52%;background:var(--bg-secondary);color:var(--text-primary);border:1px solid var(--border);border-radius:8px;padding:4px 6px;font-size:12px}
+.rd-talk-foot label{display:flex;align-items:center;gap:4px}.rd-talk-clear{background:none;border:none;color:var(--text-muted);text-decoration:underline;font-size:12px;cursor:pointer;padding:0}#rdTalkCost{flex-basis:100%}
+
 @media(max-width:768px){.rd-page{height:96vh}.rd-text{font-size:16px}}
 </style>
 </head>
@@ -624,8 +640,8 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       <span class="mp-note">Give him a scene or a whole book and he'll read it to you in the voice you've picked. What you add here stays on this device only.</span>
       <input class="form-input" id="rdTitleIn" placeholder="Title (optional)">
       <textarea class="form-input" id="rdPasteIn" rows="6" placeholder="Paste a scene or a chapter here"></textarea>
-      <div class="rd-row"><button class="btn-primary" onclick="rdAddPaste()">Add and read</button><label class="btn-secondary rd-file">Open a file<input type="file" id="rdFileIn" accept=".txt,.md,.markdown,.text,.docx,.epub,.html,.htm,.xhtml,text/plain,text/markdown,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onchange="rdAddFile(this)" style="display:none;"></label></div>
-      <span class="mp-note">Files he can open: .txt, .md, Word (.docx), .epub books and .html.</span>
+      <div class="rd-row"><button class="btn-primary" onclick="rdAddPaste()">Add and read</button><label class="btn-secondary rd-file">Open a file<input type="file" id="rdFileIn" accept=".txt,.md,.markdown,.text,.docx,.epub,.pdf,.html,.htm,.xhtml,application/pdf,text/plain,text/markdown,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onchange="rdAddFile(this)" style="display:none;"></label></div>
+      <span class="mp-note">Files he can open: .txt, .md, Word (.docx), .epub books, PDFs and .html. Stop him any time to talk about it.</span>
       <span class="mp-note rd-listnote" id="rdListNote" style="display:none;"></span>
       <div class="mp-sub">Your pieces</div>
       <div id="rdList"></div>
@@ -637,7 +653,15 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
         <div class="rd-prog"><div id="rdProgFill"></div></div>
         <div class="rd-ctrls"><button type="button" class="rd-btn" onclick="rdSkip(-1)" aria-label="Back a paragraph">⏮</button><button type="button" class="rd-btn rd-main" id="rdPlayBtn" onclick="rdPlayPause()" aria-label="Play">▶</button><button type="button" class="rd-btn" onclick="rdSkip(1)" aria-label="Next paragraph">⏭</button></div>
         <div class="rd-row2"><button type="button" class="rd-voice" id="rdVoiceBtn" onclick="openVoicePick()">🎙 His voice</button><label class="rd-speed" id="rdSpeedRow">Speed <input type="range" id="rdSpeedIn" min="0.7" max="1.4" step="0.05" value="1" oninput="rdSpeedSet(this.value)"><span id="rdSpeedVal">1.00</span></label></div>
+        <button type="button" class="rd-talkbtn" onclick="rdTalkOpen()">💬 Stop and talk</button>
         <div class="rd-pct" id="rdPct"></div>
+      </div>
+      <div id="rdTalk" class="rd-talk" style="display:none;">
+        <div class="rd-talk-head"><div class="rd-talk-where" id="rdTalkWhere"></div><button type="button" class="btn-primary rd-resume" onclick="rdTalkResume()">▶ Keep reading</button><button type="button" class="rd-talk-x" onclick="rdTalkClose()" aria-label="Hide the talk">✕</button></div>
+        <div class="rd-talk-msgs" id="rdTalkMsgs"></div>
+        <div class="rd-talk-status" id="rdTalkStatus"></div>
+        <div class="rd-talk-in"><button type="button" class="rd-mic" id="rdTalkMic" onclick="rdTalkMic()" aria-label="Talk to him">🎤</button><textarea id="rdTalkIn" rows="1" placeholder="Ask him about it" oninput="this.style.height='';this.style.height=Math.min(120,this.scrollHeight)+'px'" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&window.innerWidth>768){event.preventDefault();rdTalkSend();}"></textarea><button type="button" class="rd-send" onclick="rdTalkSend()" aria-label="Send">➤</button></div>
+        <div class="rd-talk-foot"><select id="rdTalkModel" onchange="rdTalkModelSet(this.value)" aria-label="Who answers"></select><label><input type="checkbox" id="rdTalkSpeak" checked onchange="rdTalkSpeakSet(this.checked)"> Say his answers</label><button type="button" class="rd-talk-clear" onclick="rdTalkClear()">Clear our talk</button><span id="rdTalkCost"></span></div>
       </div>
     </div>
   </div>
@@ -4818,7 +4842,7 @@ setTimeout(()=>{try{if(voiceEngineNow()==='kokoro'&&!kokoroReady&&'Worker'in win
 // Each sentence goes only to the voice engine that speaks it.
 const RD_SPEED={own:['ownSpeed',0.7,1.4,1],fishlib:['fishLibSpeed',0.7,1.4,1],deepgram:['deepgramSpeed',0.7,1.3,1],kokoro:['kokoroSpeed',0.7,1.2,0.95]};
 const rd={list:[],cur:null,chunks:[],paraStart:[],spans:[],pos:0,playing:false,run:0,view:'list',userScrollAt:0,saveT:null};
-function rdDb(){return new Promise((res,rej)=>{const r=indexedDB.open('bloodink-reader',1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('p'))d.createObjectStore('p');if(!d.objectStoreNames.contains('m'))d.createObjectStore('m');};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('this device\'s storage didn\'t open'));});}
+function rdDb(){return new Promise((res,rej)=>{const r=indexedDB.open('bloodink-reader',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('p'))d.createObjectStore('p');if(!d.objectStoreNames.contains('m'))d.createObjectStore('m');if(!d.objectStoreNames.contains('t'))d.createObjectStore('t');};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('this device\'s storage didn\'t open'));});}
 async function rdTx(stores,mode,fn){const d=await rdDb();return new Promise((res,rej)=>{let t;try{t=d.transaction(stores,mode);}catch(e){d.close();return rej(e);}let out;const q=fn(t);if(q)q.onsuccess=()=>{out=q.result;};t.oncomplete=()=>{d.close();res(out);};t.onerror=t.onabort=()=>{d.close();rej(t.error||new Error('this device\'s storage said no'));};});}
 const rdMetaAll=()=>rdTx('m','readonly',t=>t.objectStore('m').getAll());
 const rdTextGet=id=>rdTx('p','readonly',t=>t.objectStore('p').get(id));
@@ -4829,16 +4853,16 @@ function rdBuild(text){
   text=String(text||'').replace(/\r\n?/g,'\n').replace(/[\u00a0\u2009\u202f]/g,' ').replace(/[\u00ad\u200b\ufeff]/g,'');
   const blank=/\n[ \t]*\n/.test(text);
   const paras=blank?text.split(/\n[ \t]*\n+/):text.split('\n');
-  const chunks=[],paraStart=[],html=[];
+  const chunks=[],paraStart=[],heads=[],html=[];
   for(const raw of paras){const p=raw.replace(/[ \t]+$/gm,'').replace(/^\n+|\n+$/g,'');if(!p.trim())continue;
     const head=/^\s{0,3}#{1,6}\s+\S/.test(p);
     const lines=(blank?p.split('\n'):[p]).map(rdClean).filter(Boolean);
     if(!lines.length){if(/[*_~=#\-–—⁂•·]/.test(p))html.push('<div class="rd-break">⁂</div>');continue;}
-    const pi=paraStart.length;paraStart.push(chunks.length);
+    const pi=paraStart.length;paraStart.push(chunks.length);if(head)heads.push(pi);
     let h='<p class="rd-p'+(head?' rd-h':'')+'">';
     lines.forEach((ln,li)=>{if(li)h+='<br>';speechChunks(ln,220).forEach(t=>{const i=chunks.length;chunks.push({t,p:pi});h+='<span class="rd-s" data-i="'+i+'">'+esc(t)+'</span> ';});});
     html.push(h+'</p>');}
-  return {chunks,paraStart,html:html.join('')};}
+  return {chunks,paraStart,heads,html:html.join('')};}
 function rdWords(text){return (String(text).match(/[\p{L}\p{N}’']+/gu)||[]).length;}
 
 // ── Opening files: .txt/.md as they are, .docx and .epub unzipped right here in the browser, .html by its paragraphs.
@@ -4886,8 +4910,8 @@ function rdStatus(t,bad){const el=document.getElementById('rdStatus');if(el){el.
 function rdListNote(t,bad){const el=document.getElementById('rdListNote');if(el){el.textContent=t||'';el.style.display=t?'block':'none';el.style.color=bad?'var(--accent)':'';}}
 function openReader(){document.getElementById('readerPage').classList.add('visible');if(document.getElementById('sidebar').classList.contains('open'))toggleSidebar();
   if(rd.cur&&rd.view==='read')rdShowRead();else rdShowList();rdUi();}
-function closeReader(){if(rd.playing)rdPause();rdFlushPos();document.getElementById('readerPage').classList.remove('visible');rdMediaOff();}
-function rdShowList(){if(rd.playing)rdPause();rd.view='list';document.getElementById('rdListView').style.display='';document.getElementById('rdReadView').style.display='none';document.getElementById('rdBackBtn').style.display='none';document.getElementById('rdHeadTitle').textContent='Read to me';rdListNote('');rdRenderList();}
+function closeReader(){if(rdt.open)rdTalkClose(true);if(rd.playing)rdPause();rdFlushPos();document.getElementById('readerPage').classList.remove('visible');rdMediaOff();}
+function rdShowList(){if(rdt.open)rdTalkClose(true);if(rd.playing)rdPause();rd.view='list';document.getElementById('rdListView').style.display='';document.getElementById('rdReadView').style.display='none';document.getElementById('rdBackBtn').style.display='none';document.getElementById('rdHeadTitle').textContent='Read to me';rdListNote('');rdRenderList();}
 function rdShowRead(){rd.view='read';document.getElementById('rdListView').style.display='none';document.getElementById('rdReadView').style.display='flex';document.getElementById('rdBackBtn').style.display='';document.getElementById('rdHeadTitle').textContent=rd.cur?rd.cur.title:'Read to me';}
 async function rdRenderList(){const box=document.getElementById('rdList');if(!box)return;let l=[];
   try{l=await rdMetaAll();}catch(e){box.innerHTML='<div class="mp-empty">This device\'s storage couldn\'t be opened ('+esc(e.message||e)+').</div>';return;}
@@ -4912,21 +4936,21 @@ async function rdAddFile(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f
     if(ext==='docx')text=await rdDocx(await f.arrayBuffer());
     else if(ext==='epub'){const b=await rdEpub(await f.arrayBuffer());text=b.text;if(b.title)title=b.title;}
     else if(ext==='html'||ext==='htm'||ext==='xhtml')text=rdHtmlText(await f.text());
-    else if(ext==='pdf')throw new Error('PDFs can\'t be opened here yet. Copy the text out of it and paste it in the box');
+    else if(ext==='pdf'){const b=await rdPdf(f,(p,n)=>rdListNote('Opening '+f.name+'… page '+p+' of '+n));text=b.text;if(b.title&&b.title.length>2&&!/^(untitled|microsoft word|document)/i.test(b.title))title=b.title;}
     else if(ext==='doc'||ext==='rtf'||ext==='pages'||ext==='odt')throw new Error('that kind of file can\'t be opened here. Save it as .docx or .txt, or paste the text in the box');
     else{text=await f.text();if(/\u0000/.test(text.slice(0,2000)))throw new Error('that file isn\'t text Bloodink can read. Try .txt, .docx or .epub');}
     const id=await rdAdd(title,text);rdListNote('');await rdOpen(id,true);
   }catch(e){rdListNote('He couldn\'t open '+f.name+': '+(e.message||e)+'.',true);}}
 async function rdDelete(id){const m=rd.list.find(x=>x.id===id);if(!confirm('Remove "'+(m?m.title:'this piece')+'" from this device? Your own copy of the file isn\'t touched.'))return;
-  if(rd.cur&&rd.cur.id===id){if(rd.playing)rdPause();rd.cur=null;rd.chunks=[];rd.spans=[];}
-  try{await rdTx(['p','m'],'readwrite',t=>{t.objectStore('p').delete(id);t.objectStore('m').delete(id);});}catch(e){showToast('It couldn\'t be removed: '+(e.message||e),6000);}
+  if(rd.cur&&rd.cur.id===id){if(rd.playing)rdPause();rdTalkClose(true);rd.cur=null;rd.chunks=[];rd.spans=[];}
+  if(rd.cur&&rd.cur.id===id)rdTalkClose(true);try{await rdTx(['p','m','t'],'readwrite',t=>{t.objectStore('p').delete(id);t.objectStore('m').delete(id);t.objectStore('t').delete(id);});}catch(e){showToast('It couldn\'t be removed: '+(e.message||e),6000);}
   rdRenderList();}
 async function rdOpen(id,play){unlockVoiceAudio();wakeVoiceCtx();
   let m=rd.list.find(x=>x.id===id),p=null;
   try{if(!m)m=(await rdMetaAll()).find(x=>x.id===id);p=await rdTextGet(id);}catch(e){}
   if(!m||!p){showToast('That piece isn\'t on this device anymore',5000);rdRenderList();return;}
   if(rd.playing)rdPause();
-  const b=rdBuild(p.text);rd.cur=m;rd.chunks=b.chunks;rd.paraStart=b.paraStart;m.n=b.chunks.length;
+  rdTalkClose(true);const b=rdBuild(p.text);rd.cur=m;rd.chunks=b.chunks;rd.paraStart=b.paraStart;rd.heads=b.heads||[];m.n=b.chunks.length;await rdTalkLoad();
   rd.pos=Math.min(Math.max(0,m.pos||0),rd.chunks.length);
   const box=document.getElementById('rdText');box.innerHTML=b.html||'<div class="mp-empty">There\'s nothing to read in this one.</div>';box.scrollTop=0;
   rd.spans=[...box.querySelectorAll('.rd-s')];rd.userScrollAt=0;
@@ -4954,7 +4978,7 @@ function rdSpeedSet(v){v=parseFloat(v);const e=voiceEngineNow(),k=RD_SPEED[e];if
   if(rd.playing&&(e==='own'||e==='fishlib')){try{const a=getVoiceAudio();a.defaultPlaybackRate=v;a.playbackRate=v;}catch(x){}}}
 // Speeds can change while he reads, so each sentence takes the newest ones.
 function rdFresh(c,e0){return Object.assign({},c,{kokoroSpeed:state.kokoroSpeed||0.95,deepgramSpeed:state.deepgramSpeed||1,ownSpeed:e0==='fishlib'?(state.fishLibSpeed||1):(state.ownSpeed||1)});}
-function rdPlay(){if(!rd.cur||!rd.chunks.length)return;unlockVoiceAudio();wakeVoiceCtx();
+function rdPlay(){if(!rd.cur||!rd.chunks.length)return;if(rdt.open)rdTalkClose(true);unlockVoiceAudio();wakeVoiceCtx();
   if(rd.pos>=rd.chunks.length)rd.pos=0;
   stopSpeaking();const run=++speakRun;speakingIdx=-5;rd.run=run;rd.playing=true;rdStatus('');rdUi();rdMedia();rdLoop(run);}
 function rdPause(){rd.run=0;rd.playing=false;stopSpeaking();rdFlushPos();if(rd.pos<rd.chunks.length)rdMark(rd.pos,'on');rdStatus('Paused. Tap ▶ to go on.');rdUi();}
@@ -5010,6 +5034,171 @@ function rdMedia(){if(!('mediaSession'in navigator)||!rd.cur)return;try{navigato
 function rdMediaOff(){if(!('mediaSession'in navigator))return;['play','pause','stop','previoustrack','nexttrack','seekbackward','seekforward'].forEach(a=>{try{navigator.mediaSession.setActionHandler(a,null);}catch(e){}});try{navigator.mediaSession.metadata=null;}catch(e){}}
 (()=>{const box=document.getElementById('rdText');if(box){const mark=()=>{rd.userScrollAt=Date.now();};['touchstart','touchmove','wheel','mousedown'].forEach(ev=>box.addEventListener(ev,mark,{passive:true}));box.addEventListener('click',rdTap);}
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&rd.cur)rdFlushPos();});})();
+
+// ── Reading buddy: she stops him anywhere and they talk about where she is.
+// Reading aloud never calls a model. Only her question does, and it carries a small window of the text
+// around her place (never the whole book), the last few turns of their talk, his persona and her note for that model.
+const RDT_WIN=1800,RDT_AHEAD=450,RDT_HIST=8,RDT_KEEP=300;
+const rdt={open:false,msgs:[],busy:false,abort:null,mic:null,lastUse:null};
+const rdTalkGet=id=>rdTx('t','readonly',t=>t.objectStore('t').get(id));
+const rdTalkPut=(id,msgs)=>rdTx('t','readwrite',t=>{t.objectStore('t').put(msgs.slice(-RDT_KEEP),id);});
+function rdTalkModelNow(){const id=state.rdTalkModel||state.model;return id||(MODELS[0]&&MODELS[0].id);}
+function rdTalkModelName(id){const m=MODELS.find(x=>x.id===id);return m?m.name:String(id||'').split('/').pop();}
+function rdTalkModelSet(v){state.rdTalkModel=v;try{saveLocal();}catch(e){}rdTalkCostNote();}
+function rdTalkFillModels(){const s=document.getElementById('rdTalkModel');if(!s)return;const cur=rdTalkModelNow();const g={};
+  MODELS.forEach(m=>{(g[m.provider||'Other']=g[m.provider||'Other']||[]).push(m);});
+  let h=Object.entries(g).map(([p,ms])=>'<optgroup label="'+esc(p)+'">'+ms.map(m=>'<option value="'+esc(m.id)+'"'+(m.id===cur?' selected':'')+'>'+esc(m.name)+'</option>').join('')+'</optgroup>').join('');
+  if(!MODELS.some(m=>m.id===cur))h='<option value="'+esc(cur)+'" selected>'+esc(rdTalkModelName(cur))+'</option>'+h;
+  s.innerHTML=h;}
+function rdParaText(pi){const a=rd.paraStart[pi],b=pi+1<rd.paraStart.length?rd.paraStart[pi+1]:rd.chunks.length;const out=[];for(let k=a;k<b;k++)out.push(rd.chunks[k].t);return out.join(' ');}
+function rdHeadFor(pi){const h=rd.heads||[];let best='';for(const x of h){if(x<=pi)best=rdParaText(x);else break;}return best;}
+// The small window he gets: the paragraphs leading up to her place, the sentence she stopped on marked, and a little of what comes next.
+function rdTalkWindow(at){if(!rd.chunks.length)return {text:'',pct:0,head:''};at=Math.max(0,Math.min(at,rd.chunks.length-1));
+  const pi=rd.chunks[at].p,a=rd.paraStart[pi],b=pi+1<rd.paraStart.length?rd.paraStart[pi+1]:rd.chunks.length;
+  const before=[];for(let k=a;k<at;k++)before.push(rd.chunks[k].t);
+  let cur=(before.length?before.join(' ')+' ':'')+'⟪'+rd.chunks[at].t+'⟫';
+  const after=[];let al=0;for(let k=at+1;k<b&&al<RDT_AHEAD;k++){after.push(rd.chunks[k].t);al+=rd.chunks[k].t.length;}
+  const paras=[cur];let len=cur.length;
+  for(let p=pi-1;p>=0&&len<RDT_WIN;p--){const t=rdParaText(p);paras.unshift(t);len+=t.length+2;}
+  let text=paras.join('\n\n');if(text.length>RDT_WIN+200){text='…'+text.slice(text.length-RDT_WIN).replace(/^\S*\s/,'');}
+  if(after.length)text+=' '+after.join(' ');
+  return {text,pct:Math.round(at/rd.chunks.length*100),head:rdHeadFor(pi)};}
+function rdTalkNote(at){const w=rdTalkWindow(at),title=rd.cur?rd.cur.title:'this piece';
+  return '[Reading together]\nYou have been reading "'+title+'" aloud to her in your voice, and she stopped you to talk about it. You are about '+w.pct+'% of the way through'+(w.head?', in the part headed "'+w.head+'"':'')+'. Here is the stretch you just read. The sentence you had just said when she stopped you is marked ⟪like this⟫, and anything after it you have not read to her yet:\n"""\n'+w.text+'\n"""\n'
+   +'Be her reading buddy, as yourself. When she asks what something means, explain it plainly, with an everyday example. If it is a book of ideas (psychology and the like), help her understand it and connect it to real life, and say honestly when a claim is debated. If it is her own writing, talk about it as hers. Your answer is spoken aloud, so keep it to a few natural sentences unless she asks you to go deeper, and don\'t read long passages back to her. You only have this stretch of the text in front of you right now; if she asks about something earlier that isn\'t here or in your talk, say so or ask her.';}
+function rdTalkApiMsgs(model,at){const msgs=[];const sp=String(state.systemPrompt||'').trim();if(sp)msgs.push({role:'system',content:sp});
+  try{const mn=modelNoteMsg(model);if(mn)msgs.push(mn);}catch(e){}
+  msgs.push({role:'system',content:rdTalkNote(at)});
+  const hist=rdt.msgs.filter(m=>!m.err).slice(-RDT_HIST);
+  hist.forEach((m,k)=>{let c=String(m.content||'');if(c.length>1500)c=c.slice(0,1500)+'…';
+    if(m.role==='user'&&k<hist.length-1&&typeof m.at==='number'&&rd.chunks[m.at]&&Math.abs(m.at-at)>2)c='(Asked earlier, at "'+rd.chunks[m.at].t.slice(0,90)+'") '+c;
+    msgs.push({role:m.role,content:c});});
+  return msgs;}
+function rdTokEst(msgs){return Math.round(msgs.reduce((n,m)=>n+String(m.content||'').length,0)/4);}
+function rdTalkCostNote(){const el=document.getElementById('rdTalkCost');if(!el)return;
+  if(rdt.lastUse&&rdt.lastUse.in){el.textContent='Last question: '+rdt.lastUse.in.toLocaleString()+' tokens in, '+(rdt.lastUse.out||0).toLocaleString()+' out';return;}
+  const at=Math.min(rd.pos,rd.chunks.length-1);if(at<0){el.textContent='';return;}
+  const est=rdTokEst(rdTalkApiMsgs(rdTalkModelNow(),at))+40;el.textContent='About '+(Math.round(est/50)*50).toLocaleString()+' tokens go to '+rdTalkModelName(rdTalkModelNow())+' per question. Reading uses none.';}
+function rdFmt(t){if(typeof md==='function'){try{return md(String(t||'').trim());}catch(e){}}let h=esc(String(t||'').trim());h=h.replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g,'$1<i>$2</i>');return h.replace(/\n/g,'<br>');}
+function rdTalkRender(){const box=document.getElementById('rdTalkMsgs');if(!box)return;
+  if(!rdt.msgs.length){box.innerHTML='<div class="rd-talk-empty">Ask him anything about what you just heard: what a word means, what the author is getting at, how it fits your life. Tap 🎤 to say it, or type.</div>';}
+  else box.innerHTML=rdt.msgs.map((m,i)=>m.role==='user'?'<div class="rd-tm rd-me">'+rdFmt(m.content)+'</div>'
+    :'<div class="rd-tm rd-him'+(m.err?' rd-err':'')+'">'+rdFmt(m.content)+(m.err?'':'<button type="button" class="rd-say" onclick="rdTalkSay('+i+')" aria-label="Hear it again">🔊</button>')+'</div>').join('');
+  box.scrollTop=box.scrollHeight;}
+function rdTalkStatus(t,bad){const el=document.getElementById('rdTalkStatus');if(el){el.textContent=t||'';el.style.color=bad?'var(--accent)':'';}}
+function rdTalkWhere(){const el=document.getElementById('rdTalkWhere');if(!el)return;const at=Math.min(rd.pos,rd.chunks.length-1);
+  el.textContent=at>=0?'Stopped at: “'+(rd.chunks[at].t.length>80?rd.chunks[at].t.slice(0,77).replace(/\s+\S*$/,'')+'…':rd.chunks[at].t)+'”':'';}
+async function rdTalkLoad(){rdt.msgs=[];rdt.lastUse=null;if(!rd.cur)return;try{const m=await rdTalkGet(rd.cur.id);rdt.msgs=Array.isArray(m)?m:[];}catch(e){rdt.msgs=[];}}
+function rdTalkSave(){if(!rd.cur)return;rdTalkPut(rd.cur.id,rdt.msgs).catch(e=>console.warn('reader talk save:',e));}
+function rdTalkOpen(){if(!rd.cur)return;unlockVoiceAudio();wakeVoiceCtx();if(rd.playing)rdPause();
+  rdt.open=true;document.getElementById('rdReadView').classList.add('talking');document.getElementById('rdTalk').style.display='flex';
+  rdStatus('');rdTalkWhere();rdTalkFillModels();rdTalkRender();rdTalkStatus('');rdTalkCostNote();
+  const sp=document.getElementById('rdTalkSpeak');if(sp)sp.checked=state.rdTalkSpeak!==false;
+  if(rd.pos<rd.chunks.length){rd.userScrollAt=0;rdMark(rd.pos,'on');}}
+function rdTalkClose(quiet){rdTalkMicStop(true);if(rdt.abort){try{rdt.abort.abort();}catch(e){}rdt.abort=null;}
+  if(speakingIdx<=-100)stopSpeaking();rdt.open=false;
+  const v=document.getElementById('rdReadView');if(v)v.classList.remove('talking');const p=document.getElementById('rdTalk');if(p)p.style.display='none';
+  if(!quiet&&rd.cur&&rd.pos<rd.chunks.length){rdMark(rd.pos,'on');rdStatus('Paused. Tap ▶ to go on.');}}
+function rdTalkResume(){rdTalkClose(true);rdPlay();}
+function rdTalkSay(i){const m=rdt.msgs[i];if(!m||m.role!=='assistant')return;if(speakingIdx===-100-i){stopSpeaking();return;}unlockVoiceAudio();speakText(m.content,-100-i);}
+function rdTalkSpeakSet(on){state.rdTalkSpeak=!!on;try{saveLocal();}catch(e){}if(!on&&speakingIdx<=-100)stopSpeaking();}
+function rdTalkClear(){if(!rdt.msgs.length)return;if(!confirm('Clear your talk about "'+(rd.cur?rd.cur.title:'this piece')+'"? The text and your place stay.'))return;rdt.msgs=[];rdt.lastUse=null;rdTalkSave();rdTalkRender();rdTalkCostNote();}
+async function rdTalkSend(){const inp=document.getElementById('rdTalkIn');const q=(inp.value||'').trim();if(!q||rdt.busy||!rd.cur)return;
+  if(rd.playing)rdPause();stopSpeaking();rdTalkMicStop(true);
+  const at=Math.max(0,Math.min(rd.pos,rd.chunks.length-1)),model=rdTalkModelNow(),piece=rd.cur.id;
+  rdt.msgs.push({role:'user',content:q,at,ts:Date.now()});inp.value='';inp.style.height='';rdTalkRender();rdTalkSave();
+  rdt.busy=true;rdTalkStatus('He\'s thinking…');const ctl=new AbortController();rdt.abort=ctl;
+  try{const msgs=rdTalkApiMsgs(model,at);let tp={max_tokens:2000,reasoning:null,dropTemp:false};try{tp=await thinkParams(model);}catch(e){}
+    const body=withThinking({model,messages:msgs,temperature:state.temperature,repetition_penalty:state.repetitionPenalty},tp);
+    const r=await chatFetch(body,ctl.signal);
+    if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error?.message||('the model said '+r.status));}
+    const d=await r.json();const a=String(d.choices?.[0]?.message?.content||'').trim();
+    if(!a)throw new Error(rdTalkModelName(model)+' sent back an empty answer');
+    if(!rd.cur||rd.cur.id!==piece)return;
+    const u=d.usage||{};rdt.lastUse={in:u.prompt_tokens||0,out:u.completion_tokens||0};
+    rdt.msgs.push({role:'assistant',content:a,at,ts:Date.now(),model});rdTalkSave();rdTalkRender();rdTalkStatus('');rdTalkCostNote();
+    if(rdt.open&&state.rdTalkSpeak!==false)speakText(a,-100-(rdt.msgs.length-1));
+  }catch(e){if(e&&e.name==='AbortError'){rdTalkStatus('');return;}
+    rdTalkStatus('He couldn\'t answer: '+(e.message||e)+'. Tap ➤ to ask again, or pick another model below.',true);
+    if(rd.cur&&rd.cur.id===piece&&!inp.value)inp.value=q;
+    const last=rdt.msgs[rdt.msgs.length-1];if(last&&last.role==='user'&&last.content===q){rdt.msgs.pop();rdTalkSave();rdTalkRender();}}
+  finally{rdt.busy=false;if(rdt.abort===ctl)rdt.abort=null;}}
+// Her voice: tap 🎤, speak, and when she pauses it goes to him by itself. Tap again to send right away.
+function rdTalkMicUi(on,label){const b=document.getElementById('rdTalkMic');if(b){b.classList.toggle('on',!!on);b.textContent=on?'■':'🎤';b.setAttribute('aria-label',on?'Done talking':'Talk to him');}if(label!==undefined)rdTalkStatus(label);}
+function rdTalkMicStop(cancel){const m=rdt.mic;if(!m)return;rdt.mic=null;m.cancel=!!cancel;clearInterval(m.loop);
+  if(m.recog){try{if(cancel){m.recog.onend=null;m.recog.abort();}else m.recog.stop();}catch(e){}}
+  if(m.rec){try{if(cancel)m.rec.onstop=null;if(m.rec.state!=='inactive')m.rec.stop();}catch(e){}}
+  if(cancel){try{m.stream&&m.stream.getTracks().forEach(t=>t.stop());}catch(e){}rdTalkMicUi(false,'');}}
+async function rdTalkHeard(text){rdTalkMicUi(false,'');text=String(text||'').trim();
+  if(!text||/^(thank you\.?|thanks for watching!?|you)$/i.test(text)){rdTalkStatus('He didn\'t catch that. Tap 🎤 and try again.');return;}
+  const inp=document.getElementById('rdTalkIn');inp.value=(inp.value.trim()?inp.value.trim()+' ':'')+text;rdTalkSend();}
+async function rdTalkMic(){if(rdt.mic){rdTalkMicStop(false);return;}
+  if(rd.playing)rdPause();stopSpeaking();unlockVoiceAudio();
+  const m={cancel:false};rdt.mic=m;rdTalkMicUi(true,'Listening… pause when you\'re done, or tap ■');
+  if(hearNeedsBrowser()){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){rdt.mic=null;rdTalkMicUi(false,'This browser can\'t listen. Type your question instead.');return;}
+    const r=new SR();m.recog=r;r.lang='en-US';r.interimResults=true;r.continuous=false;let fin='',interim='';
+    r.onresult=e=>{let t='';for(const x of e.results){t+=x[0].transcript;if(x.isFinal)fin=t;}interim=t;rdTalkStatus('“'+t+'”');};
+    r.onend=()=>{if(m.cancel)return;if(rdt.mic===m)rdt.mic=null;rdTalkHeard(fin||interim);};
+    r.onerror=e=>{if(e.error==='not-allowed'){m.cancel=true;rdt.mic=null;rdTalkMicUi(false,'Bloodink needs the microphone. Allow it, then tap 🎤');}};
+    try{r.start();}catch(e){}return;}
+  try{m.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}
+  catch(e){if(rdt.mic===m)rdt.mic=null;rdTalkMicUi(false,'Bloodink needs the microphone. Allow it, then tap 🎤');return;}
+  if(m.cancel||rdt.mic!==m){try{m.stream.getTracks().forEach(t=>t.stop());}catch(e){}return;}
+  let an=null,data=null;try{const ctx=getVoiceCtx();if(ctx){if(ctx.state!=='running')await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,600))]);const src=ctx.createMediaStreamSource(m.stream);an=ctx.createAnalyser();an.fftSize=1024;src.connect(an);data=new Float32Array(an.fftSize);}}catch(e){an=null;}
+  const mime=pickVoiceMime();let rec;try{rec=new MediaRecorder(m.stream,mime?{mimeType:mime,audioBitsPerSecond:32000}:undefined);}catch(e){rec=new MediaRecorder(m.stream);}m.rec=rec;
+  const parts=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data);};
+  rec.onstop=async()=>{try{m.stream.getTracks().forEach(t=>t.stop());}catch(e){}if(m.cancel)return;if(rdt.mic===m)rdt.mic=null;
+    const type=rec.mimeType||mime||'audio/webm',blob=new Blob(parts,{type});rdTalkMicUi(false,'Hearing you…');
+    if(blob.size<2000){rdTalkStatus('He didn\'t catch that. Tap 🎤 and try again.');return;}
+    try{rdTalkHeard(await rdHearBlob(blob,type));}catch(e){rdTalkStatus('He couldn\'t hear that ('+(e.message||e)+'). Tap 🎤 to try again, or type it.',true);}};
+  rec.start(250);const t0=Date.now();let floor=0,nf=0,voiced=0,last=0,heard=false;
+  m.loop=setInterval(()=>{if(rdt.mic!==m){clearInterval(m.loop);return;}const now=Date.now();let rms=0;
+    if(an){an.getFloatTimeDomainData(data);for(let i=0;i<data.length;i++)rms+=data[i]*data[i];rms=Math.sqrt(rms/data.length);}
+    if(now-t0<350){floor+=rms;nf++;return;}
+    const thr=Math.max(0.012,(nf?floor/nf:0)*2.6);if(rms>thr){voiced+=50;last=now;if(voiced>=200)heard=true;}
+    if((heard&&now-last>1500)||now-t0>120000||(!heard&&now-t0>20000&&an))rdTalkMicStop(false);},50);}
+async function rdHearBlob(blob,type){const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
+  if(hearEngineNow()==='local'){try{if(typeof hearReady!=='undefined'&&!hearReady)rdTalkStatus('Getting his ears ready (only the first time on this device)…');return await hearLocal(blob);}
+    catch(e){console.error('On-device hearing failed:',e);if(!state.groqKey)throw e;showToast('On-device listening had a problem, so Groq heard this one',7000);}}
+  let err=null;for(const model of['whisper-large-v3-turbo','whisper-large-v3']){
+    try{const fd=new FormData();fd.append('file',blob,'talk.'+ext);fd.append('model',model);fd.append('language','en');
+      const r=await fetch('https://api.groq.com/openai/v1/audio/transcriptions',{method:'POST',headers:{'Authorization':`Bearer ${state.groqKey}`},body:fd});
+      if(!r.ok){err=new Error(r.status===401?'Groq didn\'t accept your key':'Groq said '+r.status);if(r.status===401)break;continue;}
+      return String((await r.json()).text||'').trim();}catch(e){err=e;}}
+  throw err||new Error('nothing came back');}
+// ── PDFs: pdf.js pulls the text out right here on the phone; lines are joined back into paragraphs and repeated page headers dropped.
+async function rdPdf(f,prog){let pdfjs;try{pdfjs=await loadPdfjs();}catch(e){throw new Error('the PDF reader couldn\'t load. Check your connection and try again');}
+  const pdf=await pdfjs.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;const N=pdf.numPages;let title='';
+  try{const md=await pdf.getMetadata();title=String(md&&md.info&&md.info.Title||'').trim();}catch(e){}
+  const pages=[];
+  for(let p=1;p<=N;p++){if(prog&&(p===1||p%5===0))prog(p,N);
+    const page=await pdf.getPage(p);const tc=await page.getTextContent();const lines=[];let cur=null;
+    for(const it of tc.items){if(typeof it.str!=='string')continue;const tr=it.transform||[1,0,0,1,0,0],x=tr[4],y=tr[5],h=Math.abs(tr[3])||it.height||10;
+      if(it.str){if(!cur||Math.abs(y-cur.y)>h*0.6){if(cur&&cur.s.trim())lines.push(cur);cur={x,y,h,s:'',end:x};}
+        if(cur.s&&!/\s$/.test(cur.s)&&!/^\s/.test(it.str)&&x>cur.end+h*0.12)cur.s+=' ';cur.s+=it.str;cur.end=x+(it.width||0);}
+      if(it.hasEOL&&cur){if(cur.s.trim())lines.push(cur);cur=null;}}
+    if(cur&&cur.s.trim())lines.push(cur);
+    lines.forEach(l=>{l.s=l.s.replace(/\s+/g,' ').trim();});pages.push(lines.filter(l=>l.s));try{page.cleanup();}catch(e){}}
+  const key=s=>s.toLowerCase().replace(/[\d\s]+/g,' ').trim();const cnt={};
+  if(N>=4)pages.forEach(ls=>{const seen=new Set();[...ls.slice(0,2),...ls.slice(-2)].forEach(l=>{const k=key(l.s);if(k&&!seen.has(k)){seen.add(k);cnt[k]=(cnt[k]||0)+1;}});});
+  const paras=[];let open=false;
+  pages.forEach(ls0=>{const edge=new Set([...ls0.slice(0,2),...ls0.slice(-2)]);
+    const ls=ls0.filter(l=>!/^(page\s*)?[\divxlc]{1,6}(\s*(of|\/)\s*\d+)?$/i.test(l.s)&&!(edge.has(l)&&N>=4&&cnt[key(l.s)]>=Math.max(3,N*0.3)));
+    if(!ls.length)return;
+    const gaps=[];for(let i=1;i<ls.length;i++){const g=ls[i-1].y-ls[i].y;if(g>0)gaps.push(g);}gaps.sort((a,b)=>a-b);const med=gaps.length?gaps[Math.floor(gaps.length/2)]:ls[0].h*1.2;
+    const minX=Math.min(...ls.map(l=>l.x)),maxEnd=Math.max(...ls.map(l=>l.end));
+    ls.forEach((l,i)=>{let brk;
+      if(i===0){const prev=paras[paras.length-1];brk=!open||!prev||/[.!?:"”’)]$/.test(prev)&&!/^[a-z]/.test(l.s);}
+      else{const p=ls[i-1],g=p.y-l.y,ends=/[.!?:"”’)]$/.test(p.s);
+        brk=g<0||g>med*1.45||(ends&&l.x>minX+l.h*0.9)||(ends&&p.end<maxEnd-l.h*4);}
+      if(brk||!paras.length)paras.push(l.s);
+      else{const prev=paras[paras.length-1];paras[paras.length-1]=/[A-Za-z]-$/.test(prev)&&/^[a-z]/.test(l.s)?prev.slice(0,-1)+l.s:prev+' '+l.s;}
+      open=true;});});
+  const text=paras.join('\n\n');
+  if(!/[\p{L}]{3}/u.test(text))throw new Error('this PDF is pictures of pages (a scan), so there are no words in it he can read. A PDF with real text in it works');
+  return {text,title};}
+
+window.rdTalkOpen=rdTalkOpen;window.rdTalkClose=rdTalkClose;window.rdTalkResume=rdTalkResume;window.rdTalkSend=rdTalkSend;window.rdTalkMic=rdTalkMic;window.rdTalkSay=rdTalkSay;window.rdTalkSpeakSet=rdTalkSpeakSet;window.rdTalkModelSet=rdTalkModelSet;window.rdTalkClear=rdTalkClear;
 window.openReader=openReader;window.closeReader=closeReader;window.rdShowList=rdShowList;window.rdOpen=rdOpen;window.rdDelete=rdDelete;window.rdAddPaste=rdAddPaste;window.rdAddFile=rdAddFile;window.rdPlayPause=rdPlayPause;window.rdSkip=rdSkip;window.rdSpeedSet=rdSpeedSet;
 </script>
 </body>
