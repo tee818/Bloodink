@@ -259,6 +259,10 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
 .sidebar{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
 .welcome-screen{background:transparent!important}
 .welcome-screen .web-pattern{display:none}
+.rd-page{height:90vh}.rd-head{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#rdListView{overflow-y:auto;flex:1;min-height:0}#rdPasteIn{min-height:120px;resize:vertical;margin-top:8px;font-family:inherit}.rd-row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 6px}.rd-row .btn-primary,.rd-file{padding:10px 16px;border-radius:10px;font-size:14px;cursor:pointer;display:inline-flex;align-items:center}.rd-item{display:flex;align-items:stretch;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;overflow:hidden}.rd-open{flex:1;min-width:0;text-align:left;background:none;border:none;color:var(--text-primary);padding:11px 13px;cursor:pointer;display:flex;flex-direction:column;gap:3px}.rd-t{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rd-m{font-size:12px;color:var(--text-muted)}.rd-del{background:none;border:none;border-left:1px solid var(--border);color:var(--text-muted);padding:0 15px;cursor:pointer;font-size:14px}
+#rdReadView{flex:1;min-height:0;flex-direction:column}.rd-text{flex:1;min-height:0;overflow-y:auto;padding:4px 6px 30vh;font-family:Georgia,'Times New Roman',serif;font-size:17px;line-height:1.75;color:var(--text-primary);overscroll-behavior:contain}.rd-p{margin:0 0 1em}.rd-h{font-weight:600;font-size:1.15em;margin-top:1.3em}.rd-s{cursor:pointer;border-radius:4px;transition:background-color .3s;-webkit-tap-highlight-color:transparent;-webkit-box-decoration-break:clone;box-decoration-break:clone}.rd-s.on{background:color-mix(in srgb,var(--accent) 30%,transparent)}.rd-s.wait{background:color-mix(in srgb,var(--accent) 14%,transparent);animation:rdPulse 1.3s ease-in-out infinite}@keyframes rdPulse{50%{opacity:.55}}.rd-break{text-align:center;color:var(--text-muted);margin:1.2em 0}
+.rd-status{font-size:12px;color:var(--text-muted);min-height:18px;padding:5px 2px 3px;line-height:1.4}.rd-bar{flex:0 0 auto;border-top:1px solid var(--border);padding-top:9px}.rd-prog{height:4px;background:var(--bg-tertiary);border-radius:2px;overflow:hidden;margin-bottom:10px}#rdProgFill{height:100%;width:0;background:var(--accent);transition:width .4s}.rd-ctrls{display:flex;justify-content:center;align-items:center;gap:26px}.rd-btn{background:none;border:1px solid var(--border);color:var(--text-primary);width:48px;height:48px;border-radius:50%;font-size:17px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}.rd-main{width:62px;height:62px;font-size:22px;background:var(--accent);border-color:var(--accent);color:#fff}.rd-row2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:11px}.rd-voice{background:none;border:1px solid var(--border);color:var(--text-secondary);border-radius:16px;padding:7px 12px;font-size:13px;min-width:0;flex:1 1 auto;max-width:60%;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.rd-speed{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted);flex:0 0 auto}.rd-speed input{width:96px;accent-color:var(--accent)}#rdSpeedVal{min-width:30px;text-align:right}.rd-pct{text-align:center;font-size:11px;color:var(--text-muted);margin-top:7px}
+@media(max-width:768px){.rd-page{height:96vh}.rd-text{font-size:16px}}
 </style>
 </head>
 <body>
@@ -306,6 +310,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     <div class="homepage-actions">
       <button class="homepage-btn" onclick="createNewChat()">+ New Conversation</button>
       <button class="homepage-btn" onclick="openMemories()">💭 Memories (<span id="homepageMemoryCount">0</span>)</button>
+      <button class="homepage-btn" onclick="openReader()">📖 Read to me</button>
       <button class="homepage-btn" onclick="manualSync()">↻ Sync now</button>
       <button class="homepage-btn" onclick="openImport()">⬆ Import JSON</button>
     </div>
@@ -354,6 +359,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     <button class="sidebar-btn" onclick="manualSync();toggleSidebar()">↻ Sync</button>
     <button class="sidebar-btn" onclick="openSearch();toggleSidebar()">Search</button>
     <button class="sidebar-btn" onclick="openMemories()">Memories (<span id="memoryCount">0</span>)</button>
+    <button class="sidebar-btn" onclick="openReader()">📖 Read to me</button>
     <button class="sidebar-btn" onclick="openMemPage('main',true)">💭 Create Memory</button>
     <button class="sidebar-btn" onclick="openConvoIndex()">🗂 Conversation Index</button>
     <button class="sidebar-btn" onclick="runMergePreview()">🔗 Merge Memories</button>
@@ -593,6 +599,32 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     <div class="mp-tabs"><button class="mp-tab" data-tab="main" onclick="mpTabTo('main')">His memories</button><button class="mp-tab" data-tab="journal" onclick="mpTabTo('journal')">Our journal</button><button class="mp-tab" data-tab="follow" onclick="mpTabTo('follow')">Follow-ups</button><button class="mp-tab" data-tab="notes" onclick="mpTabTo('notes')">Model notes</button></div>
     <div id="memPageSearchRow"><input class="form-input" id="memPageSearch" placeholder="Search memories" oninput="mpSearch(this.value)" style="flex:1;"><button class="btn-primary" onclick="mpNew()">+ New</button></div>
     <div id="memPageBody"></div>
+  </div>
+</div>
+
+<div class="modal" id="readerPage">
+  <div class="modal-content mem-page rd-page">
+    <div class="mp-head"><div class="modal-header rd-head" id="rdHeadTitle" style="margin:0;">Read to me</div><div style="display:flex;gap:8px;flex:0 0 auto;"><button class="btn-secondary" id="rdBackBtn" onclick="rdShowList()" style="display:none;">All pieces</button><button class="btn-secondary" onclick="closeReader()">Close</button></div></div>
+    <div id="rdListView">
+      <span class="mp-note">Give him a scene or a whole book and he'll read it to you in the voice you've picked. What you add here stays on this device only.</span>
+      <input class="form-input" id="rdTitleIn" placeholder="Title (optional)">
+      <textarea class="form-input" id="rdPasteIn" rows="6" placeholder="Paste a scene or a chapter here"></textarea>
+      <div class="rd-row"><button class="btn-primary" onclick="rdAddPaste()">Add and read</button><label class="btn-secondary rd-file">Open a file<input type="file" id="rdFileIn" accept=".txt,.md,.markdown,.text,.docx,.epub,.html,.htm,.xhtml,text/plain,text/markdown,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onchange="rdAddFile(this)" style="display:none;"></label></div>
+      <span class="mp-note">Files he can open: .txt, .md, Word (.docx), .epub books and .html.</span>
+      <span class="mp-note rd-listnote" id="rdListNote" style="display:none;"></span>
+      <div class="mp-sub">Your pieces</div>
+      <div id="rdList"></div>
+    </div>
+    <div id="rdReadView" style="display:none;">
+      <div id="rdText" class="rd-text"></div>
+      <div class="rd-status" id="rdStatus"></div>
+      <div class="rd-bar">
+        <div class="rd-prog"><div id="rdProgFill"></div></div>
+        <div class="rd-ctrls"><button type="button" class="rd-btn" onclick="rdSkip(-1)" aria-label="Back a paragraph">⏮</button><button type="button" class="rd-btn rd-main" id="rdPlayBtn" onclick="rdPlayPause()" aria-label="Play">▶</button><button type="button" class="rd-btn" onclick="rdSkip(1)" aria-label="Next paragraph">⏭</button></div>
+        <div class="rd-row2"><button type="button" class="rd-voice" id="rdVoiceBtn" onclick="openVoicePick()">🎙 His voice</button><label class="rd-speed" id="rdSpeedRow">Speed <input type="range" id="rdSpeedIn" min="0.7" max="1.4" step="0.05" value="1" oninput="rdSpeedSet(this.value)"><span id="rdSpeedVal">1.00</span></label></div>
+        <div class="rd-pct" id="rdPct"></div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -2624,7 +2656,7 @@ function vpickNote(t,bad){const el=document.getElementById('vpickNote');if(el){e
 function vpickChoose(i){const x=vpickOptions()[i];if(!x)return;Object.assign(state,x.cfg);try{saveLocal();}catch(e){}
   const sel=document.getElementById('voiceEngineInput');if(sel){sel.value=state.voiceEngine;try{showVoiceEngine();}catch(e){}}
   const fs=document.getElementById('fishLibVoiceInput');if(fs&&x.cfg.fishLibVoice)fs.value=x.cfg.fishLibVoice;
-  vpickRender();vpickNote('He\'ll speak in '+x.label+' now.'+((x.k.startsWith('fish:')&&!state.fishKey)?' Add your Fish key in Settings so this voice can play.':''),x.k.startsWith('fish:')&&!state.fishKey);}
+  vpickRender();try{rdVoiceChanged();}catch(e){}vpickNote('He\'ll speak in '+x.label+' now.'+((x.k.startsWith('fish:')&&!state.fishKey)?' Add your Fish key in Settings so this voice can play.':''),x.k.startsWith('fish:')&&!state.fishKey);}
 async function vpickHear(i){const x=vpickOptions()[i];if(!x)return;unlockVoiceAudio();wakeVoiceCtx();
   if(speakingIdx===-3){stopSpeaking();vpickNote('Stopped.');return;}
   vpickNote('Getting a sample of '+x.label+'…');ownDown={};
@@ -4553,6 +4585,204 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 // his own voice: once it's been downloaded on this device, get it ready in the background so his first words come faster
 setTimeout(()=>{try{if(voiceEngineNow()==='own'&&localStorage.getItem('bloodink_own_ready')&&'Worker'in window&&((state.ownWhere||'auto')==='phone'||((state.ownWhere||'auto')==='auto'&&!((state.ownPcUrl&&state.ownPcKey)||(state.fishKey&&state.fishVoice))))){const go=()=>ownReady().catch(()=>{});('requestIdleCallback'in window)?requestIdleCallback(go,{timeout:6000}):go();}}catch(e){}},5000);
 setTimeout(()=>{try{if(voiceEngineNow()==='kokoro'&&!kokoroReady&&'Worker'in window){const go=()=>kokoroSpeak('Hi.',state).catch(()=>{});('requestIdleCallback'in window)?requestIdleCallback(go,{timeout:4000}):go();}}catch(e){}},5000);
+// ── Read to me: she gives him a scene or a whole book and he reads it aloud in whichever voice is chosen.
+// Her pieces live only in this device's own storage (never synced, never in Export All, never in the repo).
+// Each sentence goes only to the voice engine that speaks it.
+const RD_SPEED={own:['ownSpeed',0.7,1.4,1],fishlib:['fishLibSpeed',0.7,1.4,1],deepgram:['deepgramSpeed',0.7,1.3,1],kokoro:['kokoroSpeed',0.7,1.2,0.95]};
+const rd={list:[],cur:null,chunks:[],paraStart:[],spans:[],pos:0,playing:false,run:0,view:'list',userScrollAt:0,saveT:null};
+function rdDb(){return new Promise((res,rej)=>{const r=indexedDB.open('bloodink-reader',1);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('p'))d.createObjectStore('p');if(!d.objectStoreNames.contains('m'))d.createObjectStore('m');};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error||new Error('this device\'s storage didn\'t open'));});}
+async function rdTx(stores,mode,fn){const d=await rdDb();return new Promise((res,rej)=>{let t;try{t=d.transaction(stores,mode);}catch(e){d.close();return rej(e);}let out;const q=fn(t);if(q)q.onsuccess=()=>{out=q.result;};t.oncomplete=()=>{d.close();res(out);};t.onerror=t.onabort=()=>{d.close();rej(t.error||new Error('this device\'s storage said no'));};});}
+const rdMetaAll=()=>rdTx('m','readonly',t=>t.objectStore('m').getAll());
+const rdTextGet=id=>rdTx('p','readonly',t=>t.objectStore('p').get(id));
+const rdMetaPut=m=>rdTx('m','readwrite',t=>{t.objectStore('m').put(Object.assign({},m),m.id);});
+// Plain words to show and say: no markdown marks; a line of only symbols (*** or ---) is a scene break.
+function rdClean(line){const t=speakableText(line).replace(/\s+/g,' ').trim();return /[\p{L}\p{N}]/u.test(t)?t:'';}
+function rdBuild(text){
+  text=String(text||'').replace(/\r\n?/g,'\n').replace(/[\u00a0\u2009\u202f]/g,' ').replace(/[\u00ad\u200b\ufeff]/g,'');
+  const blank=/\n[ \t]*\n/.test(text);
+  const paras=blank?text.split(/\n[ \t]*\n+/):text.split('\n');
+  const chunks=[],paraStart=[],html=[];
+  for(const raw of paras){const p=raw.replace(/[ \t]+$/gm,'').replace(/^\n+|\n+$/g,'');if(!p.trim())continue;
+    const head=/^\s{0,3}#{1,6}\s+\S/.test(p);
+    const lines=(blank?p.split('\n'):[p]).map(rdClean).filter(Boolean);
+    if(!lines.length){if(/[*_~=#\-–—⁂•·]/.test(p))html.push('<div class="rd-break">⁂</div>');continue;}
+    const pi=paraStart.length;paraStart.push(chunks.length);
+    let h='<p class="rd-p'+(head?' rd-h':'')+'">';
+    lines.forEach((ln,li)=>{if(li)h+='<br>';speechChunks(ln,220).forEach(t=>{const i=chunks.length;chunks.push({t,p:pi});h+='<span class="rd-s" data-i="'+i+'">'+esc(t)+'</span> ';});});
+    html.push(h+'</p>');}
+  return {chunks,paraStart,html:html.join('')};}
+function rdWords(text){return (String(text).match(/[\p{L}\p{N}’']+/gu)||[]).length;}
+
+// ── Opening files: .txt/.md as they are, .docx and .epub unzipped right here in the browser, .html by its paragraphs.
+async function rdUnzip(buf){const u=new Uint8Array(buf),dv=new DataView(buf);let e=-1;
+  for(let i=u.length-22;i>=Math.max(0,u.length-65557);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break;}}
+  if(e<0)throw new Error('this file isn\'t a readable .docx or .epub');
+  const cnt=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const td=new TextDecoder();const files={};
+  for(let k=0;k<cnt&&p+46<=u.length;k++){if(dv.getUint32(p,true)!==0x02014b50)break;
+    const method=dv.getUint16(p+10,true),comp=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lho=dv.getUint32(p+42,true);
+    files[td.decode(u.subarray(p+46,p+46+nl))]={method,comp,lho};p+=46+nl+el+cl;}
+  return {files,async text(name){let f=files[name];if(!f){const k=Object.keys(files).find(x=>x.toLowerCase()===String(name).toLowerCase());f=k&&files[k];}if(!f)return null;
+    const nl=dv.getUint16(f.lho+26,true),el=dv.getUint16(f.lho+28,true),s=f.lho+30+nl+el;const data=u.subarray(s,s+f.comp);let out;
+    if(f.method===0)out=data;
+    else if(f.method===8){if(!('DecompressionStream'in window))throw new Error('this browser is too old to open it. Update Chrome and try again');out=new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());}
+    else throw new Error('it uses a kind of packing Bloodink can\'t open');
+    return td.decode(out);}};}
+async function rdDocx(buf){const z=await rdUnzip(buf);const x=await z.text('word/document.xml');if(!x)throw new Error('this .docx has no document inside it');
+  const doc=new DOMParser().parseFromString(x,'application/xml');const out=[];
+  const walk=(n,acc)=>{for(const ch of n.children){const ln=ch.localName;if(ln==='p')continue;if(ln==='t')acc.s+=ch.textContent;else if(ln==='tab')acc.s+=' ';else if(ln==='br'||ln==='cr')acc.s+='\n';else if(ln!=='delText'&&ln!=='instrText'&&ln!=='pPr'&&ln!=='rPr')walk(ch,acc);}};
+  for(const p of doc.getElementsByTagName('w:p')){const acc={s:''};walk(p,acc);let s=acc.s;
+    const st=p.getElementsByTagName('w:pStyle')[0];const sv=st&&(st.getAttribute('w:val')||'');if(/^(heading|title)/i.test(sv)&&s.trim())s='# '+s.trim();
+    out.push(s);}
+  return out.join('\n\n');}
+function rdInline(el){let s='';const w=n=>{for(const c of n.childNodes){if(c.nodeType===3)s+=c.nodeValue.replace(/\s+/g,' ');else if(c.nodeType===1){if(c.tagName==='BR')s+='\n';else if(!/^(SCRIPT|STYLE|RT|RP)$/.test(c.tagName))w(c);}}};w(el);return s.replace(/ *\n */g,'\n').trim();}
+const RD_BLOCK=['P','H1','H2','H3','H4','H5','H6','LI','BLOCKQUOTE','PRE','DIV','SECTION','ARTICLE','TD','DT','DD','FIGCAPTION','HR'];
+function rdHtmlText(h){const d=new DOMParser().parseFromString(h,'text/html');d.querySelectorAll('script,style,noscript,head').forEach(x=>x.remove());
+  const sel=RD_BLOCK.join(',').toLowerCase();const out=[];
+  const walk=n=>{for(const ch of n.children){const tag=ch.tagName;if(tag==='HR'){out.push('***');continue;}
+    if(RD_BLOCK.includes(tag)&&!ch.querySelector(sel)){const t=rdInline(ch);if(t)out.push((/^H[1-6]$/.test(tag)?'# ':'')+t);}else walk(ch);}};
+  walk(d.body||d.documentElement);return out.join('\n\n');}
+function rdJoin(base,rel){const out=[];(base+rel).split('/').forEach(s=>{if(s==='..')out.pop();else if(s&&s!=='.')out.push(s);});return out.join('/');}
+async function rdEpub(buf){const z=await rdUnzip(buf);const P=new DOMParser();const cont=await z.text('META-INF/container.xml');
+  let opfPath=null;if(cont){const r=[...P.parseFromString(cont,'application/xml').getElementsByTagName('*')].find(n=>n.localName==='rootfile');opfPath=r&&r.getAttribute('full-path');}
+  if(!opfPath)opfPath=Object.keys(z.files).find(k=>/\.opf$/i.test(k));if(!opfPath)throw new Error('this .epub has no table of contents Bloodink can follow');
+  const opf=P.parseFromString(await z.text(opfPath)||'','application/xml');const base=opfPath.includes('/')?opfPath.slice(0,opfPath.lastIndexOf('/')+1):'';
+  const all=[...opf.getElementsByTagName('*')];const man={};all.filter(n=>n.localName==='item').forEach(it=>{man[it.getAttribute('id')]={href:it.getAttribute('href')||'',type:it.getAttribute('media-type')||''};});
+  const spine=all.filter(n=>n.localName==='itemref'&&n.getAttribute('linear')!=='no').map(n=>man[n.getAttribute('idref')]).filter(Boolean);
+  const tEl=all.find(n=>n.localName==='title');const parts=[];
+  for(const it of spine){if(it.type&&!/html|xml/i.test(it.type))continue;let rel=it.href.split('#')[0];try{rel=decodeURIComponent(rel);}catch(e){}
+    const h=await z.text(rdJoin(base,rel));if(h){const t=rdHtmlText(h);if(t.trim())parts.push(t);}}
+  return {title:tEl?tEl.textContent.trim():'',text:parts.join('\n\n')};}
+
+// ── The page
+function rdStatus(t,bad){const el=document.getElementById('rdStatus');if(el){el.textContent=t||'';el.style.color=bad?'var(--accent)':'';}}
+function rdListNote(t,bad){const el=document.getElementById('rdListNote');if(el){el.textContent=t||'';el.style.display=t?'block':'none';el.style.color=bad?'var(--accent)':'';}}
+function openReader(){document.getElementById('readerPage').classList.add('visible');if(document.getElementById('sidebar').classList.contains('open'))toggleSidebar();
+  if(rd.cur&&rd.view==='read')rdShowRead();else rdShowList();rdUi();}
+function closeReader(){if(rd.playing)rdPause();rdFlushPos();document.getElementById('readerPage').classList.remove('visible');rdMediaOff();}
+function rdShowList(){if(rd.playing)rdPause();rd.view='list';document.getElementById('rdListView').style.display='';document.getElementById('rdReadView').style.display='none';document.getElementById('rdBackBtn').style.display='none';document.getElementById('rdHeadTitle').textContent='Read to me';rdListNote('');rdRenderList();}
+function rdShowRead(){rd.view='read';document.getElementById('rdListView').style.display='none';document.getElementById('rdReadView').style.display='flex';document.getElementById('rdBackBtn').style.display='';document.getElementById('rdHeadTitle').textContent=rd.cur?rd.cur.title:'Read to me';}
+async function rdRenderList(){const box=document.getElementById('rdList');if(!box)return;let l=[];
+  try{l=await rdMetaAll();}catch(e){box.innerHTML='<div class="mp-empty">This device\'s storage couldn\'t be opened ('+esc(e.message||e)+').</div>';return;}
+  l.sort((a,b)=>(b.readAt||b.at||0)-(a.readAt||a.at||0));rd.list=l;
+  if(!l.length){box.innerHTML='<div class="mp-empty">Nothing here yet. Paste a scene or open a file above.</div>';return;}
+  box.innerHTML=l.map(m=>{const pct=m.n?Math.min(100,Math.round((m.pos||0)/m.n*100)):0;const where=m.n&&(m.pos||0)>=m.n?'Finished':pct?pct+'% read':'Not started yet';
+    return '<div class="rd-item"><button type="button" class="rd-open" onclick="rdOpen(\''+m.id+'\')"><span class="rd-t">'+esc(m.title||'Untitled')+'</span><span class="rd-m">'+where+' · '+(m.words||0).toLocaleString()+' words</span></button><button type="button" class="rd-del" onclick="rdDelete(\''+m.id+'\')" aria-label="Remove from this device">✕</button></div>';}).join('');}
+async function rdAdd(title,text){
+  const b=rdBuild(text);if(!b.chunks.length)throw new Error('there are no words in it to read');
+  const id='r'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const m={id,title:(title||'').trim().slice(0,120)||'Untitled',n:b.chunks.length,words:rdWords(text),pos:0,at:Date.now(),readAt:Date.now()};
+  await rdTx(['p','m'],'readwrite',t=>{t.objectStore('p').put({id,text:String(text)},id);t.objectStore('m').put(m,id);});
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{});}catch(e){}
+  return id;}
+async function rdAddPaste(){unlockVoiceAudio();wakeVoiceCtx();const ta=document.getElementById('rdPasteIn'),ti=document.getElementById('rdTitleIn');const text=ta.value;
+  if(!text.trim()){rdListNote('Paste a scene in the box first.',true);return;}
+  const first=(text.trim().split('\n')[0]||'').replace(/^[#>*\s]+/,'').trim();const title=ti.value.trim()||(first.length>60?first.slice(0,57).replace(/\s+\S*$/,'')+'…':first);
+  try{const id=await rdAdd(title,text);ta.value='';ti.value='';await rdOpen(id,true);}catch(e){rdListNote('He couldn\'t take that one: '+(e.message||e)+'.',true);}}
+async function rdAddFile(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;unlockVoiceAudio();wakeVoiceCtx();
+  rdListNote('Opening '+f.name+'…');
+  try{const ext=((f.name.match(/\.([^.]+)$/)||[])[1]||'').toLowerCase();let title=f.name.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').trim(),text='';
+    if(ext==='docx')text=await rdDocx(await f.arrayBuffer());
+    else if(ext==='epub'){const b=await rdEpub(await f.arrayBuffer());text=b.text;if(b.title)title=b.title;}
+    else if(ext==='html'||ext==='htm'||ext==='xhtml')text=rdHtmlText(await f.text());
+    else if(ext==='pdf')throw new Error('PDFs can\'t be opened here yet. Copy the text out of it and paste it in the box');
+    else if(ext==='doc'||ext==='rtf'||ext==='pages'||ext==='odt')throw new Error('that kind of file can\'t be opened here. Save it as .docx or .txt, or paste the text in the box');
+    else{text=await f.text();if(/\u0000/.test(text.slice(0,2000)))throw new Error('that file isn\'t text Bloodink can read. Try .txt, .docx or .epub');}
+    const id=await rdAdd(title,text);rdListNote('');await rdOpen(id,true);
+  }catch(e){rdListNote('He couldn\'t open '+f.name+': '+(e.message||e)+'.',true);}}
+async function rdDelete(id){const m=rd.list.find(x=>x.id===id);if(!confirm('Remove "'+(m?m.title:'this piece')+'" from this device? Your own copy of the file isn\'t touched.'))return;
+  if(rd.cur&&rd.cur.id===id){if(rd.playing)rdPause();rd.cur=null;rd.chunks=[];rd.spans=[];}
+  try{await rdTx(['p','m'],'readwrite',t=>{t.objectStore('p').delete(id);t.objectStore('m').delete(id);});}catch(e){showToast('It couldn\'t be removed: '+(e.message||e),6000);}
+  rdRenderList();}
+async function rdOpen(id,play){unlockVoiceAudio();wakeVoiceCtx();
+  let m=rd.list.find(x=>x.id===id),p=null;
+  try{if(!m)m=(await rdMetaAll()).find(x=>x.id===id);p=await rdTextGet(id);}catch(e){}
+  if(!m||!p){showToast('That piece isn\'t on this device anymore',5000);rdRenderList();return;}
+  if(rd.playing)rdPause();
+  const b=rdBuild(p.text);rd.cur=m;rd.chunks=b.chunks;rd.paraStart=b.paraStart;m.n=b.chunks.length;
+  rd.pos=Math.min(Math.max(0,m.pos||0),rd.chunks.length);
+  const box=document.getElementById('rdText');box.innerHTML=b.html||'<div class="mp-empty">There\'s nothing to read in this one.</div>';box.scrollTop=0;
+  rd.spans=[...box.querySelectorAll('.rd-s')];rd.userScrollAt=0;
+  rdShowRead();rdMark(rd.pos<rd.chunks.length?rd.pos:-1,'on');rdUi();
+  if(play)rdPlay();
+  else rdStatus(rd.pos>0&&rd.pos<rd.chunks.length?'He\'ll pick up where you left off. Tap ▶.':'Tap ▶ and he\'ll start. Tap any sentence to start there.');}
+function rdMark(i,cls,end){rd.spans.forEach(s=>{if(s.classList.contains('on')||s.classList.contains('wait'))s.classList.remove('on','wait');});
+  if(i>=0){end=end||i+1;let first=null;for(let k=i;k<end&&k<rd.spans.length;k++){rd.spans[k].classList.add(cls);if(!first)first=rd.spans[k];}
+    const box=document.getElementById('rdText');
+    if(first&&rd.view==='read'&&Date.now()-rd.userScrollAt>6000){const r=first.getBoundingClientRect(),br=box.getBoundingClientRect();if(br.height&&(r.top<br.top+30||r.bottom>br.bottom-30))first.scrollIntoView({block:'center',behavior:'smooth'});}}
+  rdProg(i<0?rd.chunks.length:i);}
+function rdProg(i){const n=rd.chunks.length||1,pct=Math.min(100,Math.round(i/n*100));const f=document.getElementById('rdProgFill');if(f)f.style.width=pct+'%';
+  const t=document.getElementById('rdPct');if(t){const pi=rd.chunks[i]?rd.chunks[i].p+1:rd.paraStart.length;t.textContent=rd.chunks.length?(i>=rd.chunks.length?'The end':pct+'% · paragraph '+pi+' of '+rd.paraStart.length):'';}}
+function rdSavePos(i){if(!rd.cur)return;rd.pos=i;rd.cur.pos=i;rd.cur.readAt=Date.now();clearTimeout(rd.saveT);rd.saveT=setTimeout(rdFlushPos,1200);}
+function rdFlushPos(){clearTimeout(rd.saveT);rd.saveT=null;if(rd.cur){rd.cur.pos=rd.pos;rdMetaPut(rd.cur).catch(e=>console.warn('reader save:',e));}}
+function rdVoiceLabel(){try{const cur=vpickCurrent();const x=vpickOptions().find(o=>o.k===cur);return x?x.label:'His voice';}catch(e){return 'His voice';}}
+function rdUi(){const b=document.getElementById('rdPlayBtn');if(b){b.textContent=rd.playing?'❚❚':'▶';b.setAttribute('aria-label',rd.playing?'Pause':'Play');}
+  const vb=document.getElementById('rdVoiceBtn');if(vb)vb.textContent='🎙 '+rdVoiceLabel();
+  const e=voiceEngineNow(),k=RD_SPEED[e],si=document.getElementById('rdSpeedIn'),sv=document.getElementById('rdSpeedVal'),sl=document.getElementById('rdSpeedRow');
+  if(si&&sv&&sl){if(k){si.disabled=false;si.min=k[1];si.max=k[2];const v=Math.min(k[2],Math.max(k[1],parseFloat(state[k[0]])||k[3]));si.value=v;sv.textContent=v.toFixed(2);sl.title='';sl.style.opacity='';}
+    else{si.disabled=true;sv.textContent='—';sl.title='This voice reads at its own pace';sl.style.opacity='.5';}}
+  try{if('mediaSession'in navigator&&rd.cur)navigator.mediaSession.playbackState=rd.playing?'playing':'paused';}catch(e){}}
+function rdSpeedSet(v){v=parseFloat(v);const e=voiceEngineNow(),k=RD_SPEED[e];if(!k||!v)return;state[k[0]]=v;try{saveLocal();}catch(e){}
+  document.getElementById('rdSpeedVal').textContent=v.toFixed(2);
+  if(rd.playing&&(e==='own'||e==='fishlib')){try{const a=getVoiceAudio();a.defaultPlaybackRate=v;a.playbackRate=v;}catch(x){}}}
+// Speeds can change while he reads, so each sentence takes the newest ones.
+function rdFresh(c,e0){return Object.assign({},c,{kokoroSpeed:state.kokoroSpeed||0.95,deepgramSpeed:state.deepgramSpeed||1,ownSpeed:e0==='fishlib'?(state.fishLibSpeed||1):(state.ownSpeed||1)});}
+function rdPlay(){if(!rd.cur||!rd.chunks.length)return;unlockVoiceAudio();wakeVoiceCtx();
+  if(rd.pos>=rd.chunks.length)rd.pos=0;
+  stopSpeaking();const run=++speakRun;speakingIdx=-5;rd.run=run;rd.playing=true;rdStatus('');rdUi();rdMedia();rdLoop(run);}
+function rdPause(){rd.run=0;rd.playing=false;stopSpeaking();rdFlushPos();if(rd.pos<rd.chunks.length)rdMark(rd.pos,'on');rdStatus('Paused. Tap ▶ to go on.');rdUi();}
+function rdPlayPause(){if(rd.playing)rdPause();else rdPlay();}
+function rdJump(i,play){if(!rd.chunks.length)return;i=Math.max(0,Math.min(rd.chunks.length-1,i));const was=rd.playing;
+  if(was){rd.run=0;stopSpeaking();rd.playing=false;}rd.pos=i;rdMark(i,'on');rdSavePos(i);if(was||play)rdPlay();else rdUi();}
+function rdSkip(d){if(!rd.chunks.length)return;const cur=Math.min(rd.pos,rd.chunks.length-1),pi=rd.chunks[cur].p,start=rd.paraStart[pi];
+  if(d<0)rdJump(cur>start?start:rd.paraStart[Math.max(0,pi-1)]);
+  else if(pi+1<rd.paraStart.length)rdJump(rd.paraStart[pi+1]);
+  else showToast('That\'s the last paragraph');}
+function rdTap(ev){const s=ev.target.closest&&ev.target.closest('.rd-s');if(!s)return;const i=parseInt(s.dataset.i);if(!isNaN(i))rdJump(i,true);}
+async function rdLoop(run){
+  const live=()=>run===speakRun&&rd.run===run;
+  try{
+    let c=state,e=voiceEngineNow(c);const e0=e;
+    if(e==='fishlib'){if(!(c.fishKey||'').trim())throw new Error('add your Fish API key in Settings first, or pick another voice');c=fishLibCfg(c);if(!c.fishVoice)throw new Error('pick a Fish voice in Settings first');e='own';}
+    if(e==='own'){await ownLoadSamples();if(!live())return;if(!ownPlaces(c).length){c=ownFallback(c);e=voiceEngineNow(c);}else{ownCfg=c;ownDown={};}}
+    if(e==='azure'&&!c.voiceKey)throw new Error('add your Azure Speech key in Settings first, or pick another voice');
+    const N=rd.chunks.length;let i=rd.pos;
+    if(e==='own'||e==='azure'||e==='kokoro'){
+      // He makes the next sentence while this one plays, so there's no gap between them.
+      const ctl=new AbortController();if(e==='azure')window._voiceAbort=ctl;const my=ownRun;
+      const make=k=>{const t=rd.chunks[k].t,cc=rdFresh(c,e0);const p=e==='own'?ownMakeAny(t,run,my,cc):e==='azure'?azureSpeak(t,ctl.signal,cc):kokoroSpeak(t,cc);p.catch(()=>{});return p;};
+      let pending=make(i);
+      while(i<N){
+        rdMark(i,'wait');const slow=setTimeout(()=>{if(live())rdStatus('He\'s getting his words ready…');},1500);
+        let g;try{g=await pending;}finally{clearTimeout(slow);}
+        if(!live())return;
+        const n=i+1;pending=n<N?make(n):null;
+        rdStatus('');rdMark(i,'on');rdSavePos(i);
+        if(g){const cc=rdFresh(c,e0);if(e==='own')await ownPlay(g,run,cc);else if(e==='azure')await playBlob(g,run);else await playPcm(g.pcm,g.sr,run);}
+        if(!live())return;
+        i=n;rd.pos=i;}
+    }else{
+      // Deepgram and the device voice take a paragraph's sentences at a time.
+      while(i<N){const pi=rd.chunks[i].p,end=pi+1<rd.paraStart.length?rd.paraStart[pi+1]:N;const grp=[];let len=0,j=i;
+        while(j<end&&(!grp.length||len+rd.chunks[j].t.length<900)){grp.push(rd.chunks[j].t);len+=rd.chunks[j].t.length;j++;}
+        rdMark(i,'on',j);rdSavePos(i);
+        if(e==='deepgram')await deepgramSpeak(grp,run,rdFresh(c,e0));else await deviceSpeak(grp,run,c);
+        if(!live())return;
+        i=j;rd.pos=i;}
+    }
+    rd.pos=N;rdSavePos(N);rdFlushPos();rdMark(-1);rdStatus('That\'s the end. Tap ▶ to hear it again from the start.');
+  }catch(err){if(live()&&err&&err.name!=='AbortError'){const msg=String(err.message||err);rdStatus('He stopped reading: '+msg+'. Tap ▶ to try again, or tap 🎙 to pick another voice.',true);showToast('Reading: '+msg,9000);}}
+  finally{if(rd.run===run){rd.run=0;rd.playing=false;if(run===speakRun)speakingIdx=-1;rdFlushPos();if(rd.pos<rd.chunks.length)rdMark(rd.pos,'on');rdUi();}}
+}
+function rdVoiceChanged(){rdUi();if(rd.playing){rd.run=0;stopSpeaking();rd.playing=false;rdPlay();}}
+// Lock screen and headphone buttons.
+function rdMedia(){if(!('mediaSession'in navigator)||!rd.cur)return;try{navigator.mediaSession.metadata=new MediaMetadata({title:rd.cur.title||'Untitled',artist:'Bloodink',album:'Read to me'});}catch(e){}
+  const h=(a,f)=>{try{navigator.mediaSession.setActionHandler(a,f);}catch(e){}};
+  h('play',()=>{if(!rd.playing)rdPlay();});h('pause',()=>{if(rd.playing)rdPause();});h('stop',()=>{if(rd.playing)rdPause();});
+  h('previoustrack',()=>rdSkip(-1));h('nexttrack',()=>rdSkip(1));h('seekbackward',()=>rdSkip(-1));h('seekforward',()=>rdSkip(1));}
+function rdMediaOff(){if(!('mediaSession'in navigator))return;['play','pause','stop','previoustrack','nexttrack','seekbackward','seekforward'].forEach(a=>{try{navigator.mediaSession.setActionHandler(a,null);}catch(e){}});try{navigator.mediaSession.metadata=null;}catch(e){}}
+(()=>{const box=document.getElementById('rdText');if(box){const mark=()=>{rd.userScrollAt=Date.now();};['touchstart','touchmove','wheel','mousedown'].forEach(ev=>box.addEventListener(ev,mark,{passive:true}));box.addEventListener('click',rdTap);}
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&rd.cur)rdFlushPos();});})();
+window.openReader=openReader;window.closeReader=closeReader;window.rdShowList=rdShowList;window.rdOpen=rdOpen;window.rdDelete=rdDelete;window.rdAddPaste=rdAddPaste;window.rdAddFile=rdAddFile;window.rdPlayPause=rdPlayPause;window.rdSkip=rdSkip;window.rdSpeedSet=rdSpeedSet;
 </script>
 </body>
 </html>
