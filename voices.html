@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hear his free voices</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d0709;--panel:#1a0f12;--line:#3a2228;--ink:#f3e6e3;--soft:#c6aeb0;--blood:#b3122e;--blood2:#e0314f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(120% 60% at 50% 0,#2a0d14 0,var(--bg) 60%);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+main{max-width:720px;margin:0 auto;padding:28px 18px 60px}
+h1{font:600 40px/1.05 'Cormorant Garamond',Georgia,serif;margin:0 0 8px}
+h2{font:600 26px/1.1 'Cormorant Garamond',Georgia,serif;margin:0}
+p{margin:8px 0}
+.soft{color:var(--soft);font-size:14px}
+textarea{width:100%;font:16px/1.5 Inter,sans-serif;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px;min-height:84px;resize:vertical}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin:18px 0}
+.head{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.size{color:var(--soft);font-size:13px}
+button{font:500 15px Inter,sans-serif;color:var(--ink);background:#2a161b;border:1px solid var(--line);border-radius:999px;padding:10px 16px;min-height:44px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--blood2);outline-offset:2px}
+button.go{background:var(--blood);border-color:var(--blood2)}
+button:disabled{opacity:.45;cursor:default}
+.voices{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.v{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border-radius:14px;text-align:left;padding:10px 14px}
+.v b{font-weight:600}
+.v small{color:var(--soft);font-size:12.5px;line-height:1.35}
+.v.on{border-color:var(--blood2);box-shadow:0 0 0 1px var(--blood2) inset}
+.bar{height:6px;border-radius:6px;background:#2a161b;overflow:hidden;margin-top:12px;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--blood2);transition:width .2s}
+.status{overflow-wrap:anywhere;font-size:14px;color:var(--soft);margin-top:10px;min-height:1.4em}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+input[type=file]{font-size:14px;color:var(--soft);max-width:100%}
+.stop{position:fixed;right:16px;bottom:16px;display:none;box-shadow:0 6px 24px #000a}
+footer{color:var(--soft);font-size:13px;margin-top:28px}
+@media (prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>Hear his free voices</h1>
+<p class="soft">Each voice below runs on this phone, free, with no account and no limits. Nothing here changes Bloodink, your chats or his memories.</p>
+
+<p style="margin-top:18px"><b>What he says</b></p>
+<textarea id="line">I'm here. Take your time, I'm not going anywhere. Tell me what's on your heart tonight.</textarea>
+<p class="soft">This is the same line his Deepgram voice says when you tap ▶ Hear in Bloodink's Settings, so you can go back and forth.</p>
+
+<section class="card" id="phonon">
+  <div class="head"><h2>Phonon</h2><span class="size">about 70 MB, one time</span></div>
+  <p class="soft">The newest of the free ones, from Gradium. Small and quick.</p>
+  <div class="row"><button class="go" id="phGo">Get these voices ready</button></div>
+  <div class="bar" id="phBar"><i></i></div>
+  <div class="status" id="phStatus"></div>
+  <div class="voices" id="phVoices"></div>
+</section>
+
+<section class="card" id="pocket">
+  <div class="head"><h2>Pocket TTS</h2><span class="size">about 180 MB, one time</span></div>
+  <p class="soft">Open source, from Kyutai. It has one ready-made man's voice, Michael, and it can learn a voice from a short recording, right on this phone.</p>
+  <div class="row"><button class="go" id="pkGo">Get these voices ready</button></div>
+  <div class="bar" id="pkBar"><i></i></div>
+  <div class="status" id="pkStatus"></div>
+  <div class="voices" id="pkVoices"></div>
+  <div id="pkClone" style="display:none;margin-top:16px">
+    <p><b>A voice from a recording</b></p>
+    <p class="soft">Pick a clear recording of one voice, 10 to 20 seconds. It stays on this phone. About 40 MB more the first time.</p>
+    <div class="row"><input type="file" id="pkFile" accept="audio/*"></div>
+  </div>
+</section>
+
+<footer>
+  <p>Bloodink's other free voice, Kokoro (Michael, Fenrir, Lewis, George), is already in Settings if you want it in the mix.</p>
+  <p>Phonon by Gradium (Apache 2.0). Pocket TTS by Kyutai, browser version by thewh1teagle (CC BY 4.0). Voices download from Hugging Face and stay saved in this browser.</p>
+</footer>
+</main>
+<button class="stop" id="stop">■ Stop</button>
+
+<script type="module">
+{
+const $=id=>document.getElementById(id);
+const PH='https://cdn.jsdelivr.net/npm/phonon-tts@0.9.0/';
+const PHV='https://huggingface.co/gradium/phonon-voices/resolve/main/voices/';
+const PH_VOICES=[
+  ['Hugh','YyKcxPG7iIgS3jsK','soft, close, sincere'],
+  ['Trevor','0zLApsZfVLLNaEGl','warm, deeper middle'],
+  ['Miles','d9XCyhjo4JhkHF1d','resonant, sure'],
+  ['Preston','qIxlZ7Ei8KvWlyQH','steady, low'],
+  ['Spencer','JOW0vchyswkQUMDS','slow, patient'],
+];
+const PK_MALE={marius:'young, gentle',javert:'deep, serious',jean:'older, warm',george:'British, calm',michael:'American, easy',charles:'mature, smooth',paul:'clear, kind',peter_yearsley:'British, low',stuart_bell:'British, soft',bill_boerst:'grounded'};
+const ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+
+let ctx=null,nextAt=0,sources=[],playId=0;
+function audio(){if(!ctx){ctx=new (window.AudioContext||window.webkitAudioContext)();}if(ctx.state==='suspended')ctx.resume();return ctx;}
+function stopAll(){playId++;for(const s of sources){try{s.stop();}catch(e){}}sources=[];nextAt=0;$('stop').style.display='none';}
+function push(pcm,rate,id){
+  if(id!==playId||!pcm||!pcm.length)return;
+  const c=audio(),b=c.createBuffer(1,pcm.length,rate);b.copyToChannel(pcm,0);
+  const s=c.createBufferSource();s.buffer=b;s.connect(c.destination);
+  const at=Math.max(nextAt,c.currentTime+0.06);s.start(at);nextAt=at+b.duration;sources.push(s);
+  s.onended=()=>{sources=sources.filter(x=>x!==s);if(!sources.length&&id===playId)$('stop').style.display='none';};
+}
+$('stop').onclick=stopAll;
+const line=()=>($('line').value.trim()||$('line').placeholder);
+const mb=n=>(n/1048576).toFixed(0);
+function bar(which,frac){const b=$(which+'Bar');b.style.display='block';b.firstElementChild.style.width=Math.round(Math.min(1,frac)*100)+'%';}
+function say(which,t){$(which+'Status').textContent=t;}
+function mark(btn){document.querySelectorAll('.v.on').forEach(x=>x.classList.remove('on'));btn.classList.add('on');}
+function voiceButton(host,name,note,onTap){
+  const b=document.createElement('button');b.className='v';
+  const n=document.createElement('b');n.textContent='▶ '+name;const s=document.createElement('small');s.textContent=note;
+  b.append(n,s);b.onclick=()=>{mark(b);onTap(b);};host.append(b);return b;
+}
+function timing(which,name,t0,firstAt,secs){
+  const wait=((firstAt-t0)/1000).toFixed(1);
+  say(which,`${name}: started speaking after ${wait} s.`+(secs?` It made ${secs.toFixed(1)} s of speech.`:''));
+}
+
+/* Phonon */
+let ph=null;
+$('phGo').onclick=async()=>{
+  audio();const go=$('phGo');go.disabled=true;
+  if(pk){try{pk.dispose();}catch(e){}pk=null;$('pkVoices').innerHTML='';$('pkClone').style.display='none';$('pkGo').disabled=false;say('pk','Put away to make room. Tap to get it ready again.');}
+  say('ph','Getting Phonon ready (only the first time on this phone)…');bar('ph',0);
+  try{
+    const {PhononTTS}=await import(PH+'index.js');
+    const w=URL.createObjectURL(new Blob([`import '${PH}worker.js';`],{type:'text/javascript'}));
+    const seen={};
+    ph=await PhononTTS.load({lang:'en',workerUrl:w,onProgress:p=>{seen[p.file]=p;let l=0,t=0;for(const k in seen){l+=seen[k].loaded;t+=seen[k].total||seen[k].loaded;}if(t)bar('ph',l/t);say('ph',`Downloading: ${mb(l)} of ${mb(t)} MB`);}});
+    say('ph','Adding his voices…');
+    for(const [name,id] of PH_VOICES){await ph.addVoice(name,PHV+id+'.safetensors');}
+    bar('ph',1);say('ph','Ready. Tap a voice.');
+    for(const [name,,note] of PH_VOICES)voiceButton($('phVoices'),name,note,()=>speakPh(name));
+  }catch(e){ph=null;go.disabled=false;say('ph','Phonon didn\'t load on this phone ('+(e&&e.message||e)+'). Tap to try again.');}
+};
+async function speakPh(name){
+  stopAll();audio();const id=playId,t0=performance.now();let first=0,n=0;say('ph',name+' is thinking…');$('stop').style.display='block';
+  try{for await(const pcm of ph.stream(line(),{voice:name})){if(id!==playId)break;if(!first)first=performance.now();n+=pcm.length;push(pcm,ph.sampleRate,id);}
+    if(id===playId)timing('ph',name,t0,first||performance.now(),n/ph.sampleRate);
+  }catch(e){say('ph',name+' couldn\'t speak ('+(e&&e.message||e)+').');}
+}
+
+/* Pocket TTS */
+let pk=null,pkMod=null;
+$('pkGo').onclick=async()=>{
+  audio();const go=$('pkGo');go.disabled=true;
+  if(ph){try{ph.dispose();}catch(e){}ph=null;$('phVoices').innerHTML='';$('phGo').disabled=false;say('ph','Put away to make room. Tap to get it ready again.');}
+  say('pk','Getting Pocket TTS ready (only the first time on this phone)…');bar('pk',0);
+  try{
+    pkMod=pkMod||await import('./voices/pocket-page.js');
+    pk=await pkMod.Engine.load({language:'english',ortWasmUrl:ORT,worker:()=>new Worker(new URL('./voices/pocket-worker.js',location.href),{type:'module'}),
+      onProgress:(stage,p)=>{if(p&&p.total){bar('pk',p.loaded/p.total);say('pk',`Downloading ${stage}: ${mb(p.loaded)} of ${mb(p.total)} MB`);}else if(p&&p.loaded)say('pk',`Downloading ${stage}: ${mb(p.loaded)} MB`);}});
+    bar('pk',1);
+    const all=pk.voices||[],male=all.filter(v=>PK_MALE[v]);
+    say('pk',male.length?'Ready. Tap his voice, or try one from a recording below.':'Ready. Here are its voices.');
+    for(const v of (male.length?male:all))voiceButton($('pkVoices'),v[0].toUpperCase()+v.slice(1).replace(/_/g,' '),PK_MALE[v]||'',()=>speakPk(v,v));
+    $('pkClone').style.display='block';
+  }catch(e){pk=null;go.disabled=false;say('pk','Pocket TTS didn\'t load on this phone ('+(e&&e.message||e)+'). Tap to try again.');}
+};
+async function speakPk(voice,label){
+  stopAll();audio();const id=playId,t0=performance.now();let first=0,n=0;say('pk',label+' is thinking…');$('stop').style.display='block';
+  try{for await(const f of pk.speak(line(),voice)){if(id!==playId)break;if(!first)first=performance.now();n+=f.length;push(f,pk.sampleRate,id);}
+    if(id===playId)timing('pk',label,t0,first||performance.now(),n/pk.sampleRate);
+  }catch(e){say('pk',label+' couldn\'t speak ('+(e&&e.message||e)+').');}
+}
+$('pkFile').onchange=async e=>{
+  const f=e.target.files&&e.target.files[0];if(!f||!pk)return;audio();
+  say('pk','Listening to the recording…');
+  try{
+    const {samples,sampleRate}=await pkMod.decodeAudioFile(f);
+    const mono=pkMod.resample(samples,sampleRate,pk.sampleRate).slice(0,pk.sampleRate*20);
+    const got=await pk.clone(mono,(stage,p)=>{if(p&&p.total)say('pk',`Downloading ${stage}: ${mb(p.loaded)} of ${mb(p.total)} MB`);});
+    say('pk',`Learned ${got.seconds.toFixed(0)} s of that voice. Tap it below.`);
+    const old=$('pkVoices').querySelector('[data-clone]');if(old)old.remove();
+    const b=voiceButton($('pkVoices'),'From your recording',f.name,()=>speakPk(mono,'Your recording'));b.dataset.clone='1';
+  }catch(err){say('pk','That recording didn\'t work ('+(err&&err.message||err)+'). Try a clearer one.');}
+};
+}
+</script>
+</body>
+</html>
