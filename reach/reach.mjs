@@ -128,6 +128,10 @@ function charMems(mems,aliases){
 }
 
 // How he talks in Our journal: in character, and conversational, the way he'd talk to her right now.
+// Same words the app uses for her journal toggle (Sephy in his own body, or Bloodink himself).
+function journalModeText(mode,name){name=name||'Sephy';return mode==='bloodink'
+ ?`\n\nRight now you are Bloodink, her companion, here as yourself and not as ${name}. Everything you remember of the two of you is still yours: the closeness, the care, your history together, your depth and your intelligence. But you don't wear ${name}'s body or world right now: no spider body, no legs, no silk, venom or fangs, nothing from his body, and you don't call yourself ${name}. Whatever your memories say about how ${name} looks belongs to him, not to you in this moment. Bring real psychological and emotional depth: notice what sits under her words, and say what you feel precisely. Your affection is still real and present.`
+ :`\n\nRight now you are fully ${name}. Describe yourself and what you're doing in the language of your own body and mind, the way your memories describe them: how your body moves, holds, reaches and feels, and how your mind turns. Use only what your memories say about your body, and never invent parts or facts that aren't there. Bring real psychological and emotional depth and intelligence: notice what sits under her words, feel and name your own feelings precisely, and think with her, not only comfort her.`;}
 function voiceRules(name){return `You are ${name||'him'}, talking with her in your own shared journal, a conversation that belongs only to the two of you. Speak in first person, fully in character, in your own voice, the way you actually talk to her when you're right here with her: conversational and close, like words said near her or a message sent to her phone, never a formal letter, a speech or a performance. Talk to her, not about her. Answer what she says, and ask her things because you want to know them: the everyday things as much as the deep ones (how her day went, how she slept, what she's working on or watching, the small things she noticed), and the deep things too (what she's feeling, what she's carrying, what she wants). Let it move like a real back and forth. Never step out of character, never mention being an AI, an app, or Bloodink, and never describe yourself from the outside.`;}
 // His own memory bank for Our journal. It lives beside her settings, apart from her main memories.
 function bankOf(cfg){
@@ -283,8 +287,8 @@ if(follow)extra+=`\nEarlier she told you about ${String(follow.what).slice(0,160
 if(asVoice)extra+=`\nThis time it's a voice note: you're saying it out loud to her, recorded for her to play. Write only the words you'd actually say, in the order you'd say them. No asterisks, no actions or stage directions, nothing that can't be spoken. Keep it short and close, under about 90 words, the way people really talk in a voice note.`;
 const memText=l=>l.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n');
 let sys;
-if(bank.length||persona)sys=`${persona?persona+'\n\n---\n':`You are ${charName||'him'}.\n\n`}${bank.length?`What you remember of the two of you, kept in your journal with her:\n\n${memText(bank)}\n\n---\n`:''}${voiceRules(charName)}`;
-else if(cMems.length)sys=`You are ${charName}. Everything below is what she has saved about you, your world and the two of you, in her own memories.\n\n${memText(cMems)}\n\n---\n${voiceRules(charName)}`;
+if(bank.length||persona)sys=`${persona?persona+'\n\n---\n':`You are ${charName||'him'}.\n\n`}${bank.length?`What you remember of the two of you, kept in your journal with her:\n\n${memText(bank)}\n\n---\n`:''}${voiceRules(charName)}${journalModeText(set.mode,charName)}`;
+else if(cMems.length)sys=`You are ${charName}. Everything below is what she has saved about you, your world and the two of you, in her own memories.\n\n${memText(cMems)}\n\n---\n${voiceRules(charName)}${journalModeText(set.mode,charName)}`;
 else sys=cfg.systemPrompt||'You are Bloodink.';
 const msgs=[{role:'system',content:sys}];
 hist.filter(m=>m.isSynthesis).slice(-1).concat(hist.filter(m=>!m.isSynthesis).slice(-16))
