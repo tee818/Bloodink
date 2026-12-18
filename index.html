@@ -2439,10 +2439,12 @@ async function ownVoicePick(inp){
   }catch(e){ownStatus('That recording didn\'t work ('+(e&&e.message||e)+'). Try a clearer one.',true);}
   finally{try{inp.value='';}catch(e){}}}
 window.ownVoicePick=ownVoicePick;
-async function hearOwnVoice(){unlockVoiceAudio();wakeVoiceCtx();
-  if(ownBusy&&speakingIdx===-2){stopSpeaking();ownStatus('Stopped. Tap Hear to try again.');return;}
-  if(!(await ownLoadSamples())){ownStatus('Choose his recording first, then tap Hear.',true);return;}
-  const c=Object.assign(voiceFormValues(),{voiceEngine:'own'});speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,c);}
+async function hearOwnVoice(){ownStatus('Starting his voice…');
+  try{unlockVoiceAudio();wakeVoiceCtx();
+    if(ownBusy&&speakingIdx===-2){stopSpeaking();ownStatus('Stopped. Tap Hear to try again.');return;}
+    if(!(await ownLoadSamples())){ownStatus('Choose his recording first, then tap Hear.',true);return;}
+    const c=Object.assign(voiceFormValues(),{voiceEngine:'own'});await speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,c);
+  }catch(e){ownStatus('His voice didn\'t play: '+(e&&e.message||e),true);}}
 window.hearOwnVoice=hearOwnVoice;
 // When his own voice isn't set up on this device, read with another voice rather than stay silent.
 function ownFallback(c){const f=Object.assign({},c,{voiceEngine:c.deepgramKey?'deepgram':'kokoro'});if(!ownFallbackTold){ownFallbackTold=true;showToast('His own voice isn\'t set up on this device yet, so another voice read this. Pick his recording in Settings here to hear him.',8000);}return f;}
