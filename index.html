@@ -653,6 +653,9 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       <span class="mp-note rd-listnote" id="rdListNote" style="display:none;"></span>
       <div class="mp-sub">Your library</div>
       <div id="rdList"><div class="mp-tabs rd-tabs" id="rdTabs"></div><input class="form-input rd-search" id="rdSearch" placeholder="Find a book" oninput="rdSearchSet(this.value)" style="display:none;"><div id="rdShelf"></div></div>
+      <div class="mp-sub">Move your library</div>
+      <span class="mp-note">To carry it to your phone or computer: save it to a file here, then open that file in Read to me on the other one. Books already there stay, and the furthest bookmark wins.</span>
+      <div class="rd-row"><button type="button" class="btn-secondary" onclick="rdLibSave()">⬇ Save library to a file</button><label class="btn-secondary rd-file">⬆ Open a library file<input type="file" id="rdLibIn" accept=".json,application/json" onchange="rdLibOpen(this)" style="display:none;"></label></div>
     </div>
     <div id="rdReadView" style="display:none;">
       <div id="rdText" class="rd-text"></div>
@@ -4913,6 +4916,51 @@ async function rdEpub(buf){const z=await rdUnzip(buf);const P=new DOMParser();co
     const h=await z.text(rdJoin(base,rel));if(h){const t=rdHtmlText(h);if(t.trim())parts.push(t);}}
   return {title:tEl?tEl.textContent.trim():'',text:parts.join('\n\n')};}
 
+// ── Moving the library between devices: one file she saves and opens; nothing goes online.
+async function rdLibSave(){rdListNote('Packing your library…');
+  try{const o={};await rdTx(['p','m','t'],'readonly',t=>{const a=t.objectStore('m').getAll(),b=t.objectStore('p').getAll(),c=t.objectStore('t').getAllKeys(),e=t.objectStore('t').getAll();
+      a.onsuccess=()=>o.m=a.result;b.onsuccess=()=>o.p=b.result;c.onsuccess=()=>o.tk=c.result;e.onsuccess=()=>o.tv=e.result;return null;});
+    const texts={};(o.p||[]).forEach(x=>{if(x&&x.id)texts[x.id]=x.text;});const talks={};(o.tk||[]).forEach((k,i)=>{talks[k]=o.tv[i];});
+    const books=(o.m||[]).filter(m=>m&&m.id&&typeof texts[m.id]==='string').map(m=>({meta:m,text:texts[m.id],talk:Array.isArray(talks[m.id])?talks[m.id]:[]}));
+    if(!books.length){rdListNote('There\'s nothing in this library to save yet.',true);return;}
+    const blob=new Blob([JSON.stringify({bloodinkLibrary:1,savedAt:Date.now(),books})],{type:'application/json'});
+    const dt=new Date(),name='Bloodink library '+dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0')+'.json';
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    rdListNote('Saved “'+name+'” with '+books.length+' book'+(books.length===1?'':'s')+' ('+(blob.size<1048576?Math.max(1,Math.round(blob.size/1024))+' KB':(blob.size/1048576).toFixed(1)+' MB')+'). Open it in Read to me on your other device.');
+  }catch(e){rdListNote('The library couldn\'t be saved: '+(e.message||e)+'.',true);}}
+const rdDoneTs=m=>typeof m.done==='number'&&m.done>0?m.done:0;
+async function rdLibOpen(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;rdListNote('Opening '+f.name+'…');
+  let data;try{data=JSON.parse(await f.text());}catch(e){rdListNote('That file isn\'t a Bloodink library.',true);return;}
+  if(!data||data.bloodinkLibrary!==1||!Array.isArray(data.books)){rdListNote('That file isn\'t a Bloodink library.',true);return;}
+  if(rd.playing)rdPause();if(rd.cur)rdFlushPos();
+  let mine=[];try{mine=await rdMetaAll();}catch(e){rdListNote('This device\'s storage couldn\'t be opened: '+(e.message||e)+'.',true);return;}
+  let added=0,moved=0,same=0,bad=0;
+  for(const b of data.books){
+    const m=b&&b.meta,text=b&&b.text;
+    if(!m||typeof m.id!=='string'||!/^[\w-]{1,40}$/.test(m.id)||typeof text!=='string'||!text.trim()){bad++;continue;}
+    const clean={id:m.id,title:String(m.title||'Untitled').slice(0,120),n:+m.n||0,words:+m.words||0,pos:Math.max(0,+m.pos||0),at:+m.at||Date.now(),readAt:+m.readAt||+m.at||Date.now()};
+    if(m.done===0||typeof m.done==='number')clean.done=+m.done;if(typeof m.chap==='string')clean.chap=m.chap.slice(0,90);
+    const talk=(Array.isArray(b.talk)?b.talk:[]).filter(x=>x&&(x.role==='user'||x.role==='assistant')&&typeof x.content==='string').map(x=>({role:x.role,content:x.content.slice(0,20000),at:+x.at||0,ts:+x.ts||0}));
+    const have=mine.find(x=>x.id===clean.id)||mine.find(x=>(x.title||'')===clean.title&&(x.words||0)===clean.words);
+    try{
+      if(!have){if(!clean.n){try{clean.n=rdBuild(text).chunks.length;}catch(e){}}
+        await rdTx(['p','m','t'],'readwrite',t=>{t.objectStore('p').put({id:clean.id,text},clean.id);t.objectStore('m').put(clean,clean.id);if(talk.length)t.objectStore('t').put(talk.slice(-RDT_KEEP),clean.id);});
+        mine.push(clean);added++;continue;}
+      // Same book on both: keep this device's text, take the bookmark she reached furthest, and put both talks together.
+      const u=Object.assign({},have);let changed=false;
+      if((clean.pos||0)>(have.pos||0)){u.pos=clean.pos;if(clean.chap)u.chap=clean.chap;changed=true;}
+      let quiet=false;if((clean.readAt||0)>(have.readAt||0)){u.readAt=clean.readAt;quiet=true;}
+      const dIn=rdDoneTs(clean),dHave=rdDoneTs(have);
+      if(dIn>dHave&&dIn>(have.readAt||0)){u.done=dIn;changed=true;}
+      let old=[];try{const g=await rdTalkGet(have.id);old=Array.isArray(g)?g:[];}catch(e){}
+      const key=x=>x.role+'|'+(x.ts||'')+'|'+x.content.slice(0,200);const seen=new Set(old.map(key));const extra=talk.filter(x=>!seen.has(key(x)));
+      if(extra.length){const all=old.concat(extra).sort((a,b)=>(a.ts||0)-(b.ts||0));await rdTalkPut(have.id,all);changed=true;}
+      if(changed||quiet){await rdMetaPut(u);Object.assign(have,u);}if(changed)moved++;else same++;
+    }catch(e){bad++;}}
+  rd.cur=null;rd.chunks=[];rd.spans=[];rdt.msgs=[];
+  const parts=[];if(added)parts.push(added+' new book'+(added===1?'':'s')+' added');if(moved)parts.push(moved+' brought up to date');if(same)parts.push(same+' already the same here');if(bad)parts.push(bad+' couldn\'t be read');
+  const msg=parts.length?'Done: '+parts.join(', ')+'.':'That file had no books in it.';rdListNote(msg,!added&&!moved&&bad>0);showToast(msg,6000);rdRenderList();}
+
 // ── The page
 function rdStatus(t,bad){const el=document.getElementById('rdStatus');if(el){el.textContent=t||'';el.style.color=bad?'var(--accent)':'';}}
 function rdListNote(t,bad){const el=document.getElementById('rdListNote');if(el){el.textContent=t||'';el.style.display=t?'block':'none';el.style.color=bad?'var(--accent)':'';}}
@@ -5233,7 +5281,7 @@ async function rdPdf(f,prog){let pdfjs;try{pdfjs=await loadPdfjs();}catch(e){thr
   if(!/[\p{L}]{3}/u.test(text))throw new Error('this PDF is pictures of pages (a scan), so there are no words in it he can read. A PDF with real text in it works');
   return {text,title};}
 
-window.rdShelfTo=rdShelfTo;window.rdSearchSet=rdSearchSet;window.rdFinSet=rdFinSet;window.rdFinToggle=rdFinToggle;window.rdTalkOpen=rdTalkOpen;window.rdTalkClose=rdTalkClose;window.rdTalkResume=rdTalkResume;window.rdTalkSend=rdTalkSend;window.rdTalkMic=rdTalkMic;window.rdTalkSay=rdTalkSay;window.rdTalkSpeakSet=rdTalkSpeakSet;window.rdTalkModelSet=rdTalkModelSet;window.rdTalkClear=rdTalkClear;
+window.rdLibSave=rdLibSave;window.rdLibOpen=rdLibOpen;window.rdShelfTo=rdShelfTo;window.rdSearchSet=rdSearchSet;window.rdFinSet=rdFinSet;window.rdFinToggle=rdFinToggle;window.rdTalkOpen=rdTalkOpen;window.rdTalkClose=rdTalkClose;window.rdTalkResume=rdTalkResume;window.rdTalkSend=rdTalkSend;window.rdTalkMic=rdTalkMic;window.rdTalkSay=rdTalkSay;window.rdTalkSpeakSet=rdTalkSpeakSet;window.rdTalkModelSet=rdTalkModelSet;window.rdTalkClear=rdTalkClear;
 window.openReader=openReader;window.closeReader=closeReader;window.rdShowList=rdShowList;window.rdOpen=rdOpen;window.rdDelete=rdDelete;window.rdAddPaste=rdAddPaste;window.rdAddFile=rdAddFile;window.rdPlayPause=rdPlayPause;window.rdSkip=rdSkip;window.rdSpeedSet=rdSpeedSet;
 </script>
 </body>
