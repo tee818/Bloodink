@@ -418,11 +418,17 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     <div class="firebase-box">
       <div class="firebase-box-title">🔊 Bloodink's voice (reads replies aloud)</div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Which voice engine</label><select class="form-input" id="voiceEngineInput" onchange="showVoiceEngine()">
+        <option value="own">His own voice (free, learned from your recording)</option>
         <option value="deepgram">Deepgram voices (fast, uses your Deepgram key)</option>
         <option value="kokoro">Bloodink's own free voice (no key, no account)</option>
         <option value="azure">Azure voices (free monthly allowance, needs a key)</option>
         <option value="device">This device's built-in voices</option>
       </select></div>
+      <div id="voiceOwnBox">
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">His recording</label><div style="display:flex;gap:8px;align-items:center;"><input type="file" class="form-input" id="ownVoiceFile" accept="audio/*,.wav,.mp3,.m4a,.ogg,.opus,.aac,.flac" style="flex:1;min-width:0;" onchange="ownVoicePick(this)"><button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;white-space:nowrap;" onclick="hearOwnVoice()">▶ Hear</button></div></div>
+      <small id="ownVoiceStatus" style="display:block;color:var(--text-muted);font-size:12px;margin:-4px 0 6px;">No recording on this device yet.</small>
+      <small style="display:block;color:var(--text-muted);font-size:12px;margin:0 0 12px;">Pick a clear recording of him talking, 10 to 20 seconds. Bloodink learns his voice right here, free, and the recording never leaves this device. Pick a new one any time to change his voice. The first time it downloads about 220 MB (best on Wi-Fi), then it's saved.</small>
+      </div>
       <div id="voiceDeepgramBox">
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Deepgram API key</label><input type="password" class="form-input" id="deepgramKeyInput" placeholder="Paste your Deepgram API key"></div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">His voice</label><div style="display:flex;gap:8px;align-items:center;"><select class="form-input" id="deepgramVoiceInput" style="flex:1;" onchange="hearDeepgramVoice()">
@@ -2314,7 +2320,7 @@ function voiceFormValues(){return{voiceKey:document.getElementById('voiceKeyInpu
 function readVoiceSettings(){Object.assign(state,voiceFormValues());}
 window.readVoiceSettings=readVoiceSettings;
 function voiceEngineNow(c){c=c||state;return c.voiceEngine||(c.deepgramKey?'deepgram':c.voiceKey?'azure':'device');}
-function showVoiceEngine(){const e=document.getElementById('voiceEngineInput').value;document.getElementById('voiceDeepgramBox').style.display=e==='deepgram'?'':'none';document.getElementById('voiceKokoroBox').style.display=e==='kokoro'?'':'none';document.getElementById('voiceAzureBox').style.display=e==='azure'?'':'none';document.getElementById('voiceDeviceBox').style.display=e==='device'?'':'none';}
+function showVoiceEngine(){const e=document.getElementById('voiceEngineInput').value;document.getElementById('voiceDeepgramBox').style.display=e==='deepgram'?'':'none';document.getElementById('voiceKokoroBox').style.display=e==='kokoro'?'':'none';document.getElementById('voiceAzureBox').style.display=e==='azure'?'':'none';document.getElementById('voiceDeviceBox').style.display=e==='device'?'':'none';const ob=document.getElementById('voiceOwnBox');if(ob)ob.style.display=e==='own'?'':'none';if(e==='own')ownShowStatus();}
 window.showVoiceEngine=showVoiceEngine;
 // Bloodink's own free voice: the open Kokoro model runs inside the page (in a background worker so the
 // app never freezes). Downloaded once per device, then the browser keeps it. No key, no account, no cost.
@@ -2354,6 +2360,68 @@ function getKokoroWorker(){
 }
 function kokoroSpeak(text,c){return new Promise((res,rej)=>{const w=getKokoroWorker();const id=++kokoroSeq;kokoroWaiting.set(id,{res,rej});if(!kokoroReady)kokoroStatus('Getting his voice ready…');w.postMessage({id,text,voice:c.kokoroVoice||'am_michael',speed:parseFloat(c.kokoroSpeed)||0.95});});}
 function kokoroCancel(){if(kokoroWorker){try{kokoroWorker.postMessage({type:'cancel'});}catch(e){}}}
+// His own voice: Pocket TTS (Kyutai, CC BY 4.0) learns his voice from a recording she picks, right on this device.
+// The recording is kept only in this device's own storage (not synced, not uploaded) and can be replaced any time.
+const OWN_ORT='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/',OWN_SR=24000;
+let ownMod=null,ownEng=null,ownLoading=null,ownSamples=null,ownMeta=null,ownCloned=null,ownSources=[],ownRun=0;
+function ownDb(){return new Promise((res,rej)=>{const r=indexedDB.open('bloodink-own-voice',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('v'))r.result.createObjectStore('v');};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function ownDbGet(){try{const db=await ownDb();return await new Promise((res,rej)=>{const t=db.transaction('v','readonly').objectStore('v').get('his');t.onsuccess=()=>res(t.result||null);t.onerror=()=>rej(t.error);});}catch(e){return null;}}
+async function ownDbPut(v){const db=await ownDb();await new Promise((res,rej)=>{const t=db.transaction('v','readwrite');t.objectStore('v').put(v,'his');t.oncomplete=()=>res();t.onerror=()=>rej(t.error);});}
+async function ownLoadSamples(){if(ownSamples)return ownSamples;const v=await ownDbGet();if(v&&v.samples){ownSamples=v.samples instanceof Float32Array?v.samples:new Float32Array(v.samples);ownMeta={name:v.name||'',at:v.at||0,seconds:v.seconds||ownSamples.length/OWN_SR};}return ownSamples;}
+function ownStatus(t){const el=document.getElementById('ownVoiceStatus');if(el&&t)el.textContent=t;}
+async function ownShowStatus(){await ownLoadSamples();if(ownMeta)ownStatus(`His voice is learned from "${ownMeta.name||'your recording'}" (${Math.round(ownMeta.seconds)} s), saved on this device. Tap Hear to hear him.`);else ownStatus('No recording on this device yet.');}
+async function ownModule(){if(!ownMod)ownMod=await import(new URL('./voices/pocket-page.js',location.href).href);return ownMod;}
+function ownEngine(){if(ownEng)return Promise.resolve(ownEng);
+  if(!ownLoading){ownLoading=(async()=>{const m=await ownModule();let last=-1;
+    const e=await m.Engine.load({language:'english',ortWasmUrl:OWN_ORT,worker:()=>new Worker(new URL('./voices/pocket-worker.js',location.href),{type:'module'}),
+      onProgress:(stage,p)=>{if(p&&p.total>5e6){const pct=Math.floor(p.loaded/p.total*100);if(pct!==last&&pct<100){last=pct;const msg=`Getting his voice ready: ${pct}% of ${Math.round(p.total/1e6)} MB (only the first time on this device)`;ownStatus(msg);showToast(msg,4000);}}}});
+    ownEng=e;ownCloned=null;try{localStorage.setItem('bloodink_own_ready','1');}catch(_){}return e;})();ownLoading.catch(()=>{ownLoading=null;});}
+  return ownLoading;}
+async function ownReady(){const s=await ownLoadSamples();if(!s)return null;const e=await ownEngine();
+  if(ownCloned!==s){await e.clone(s,(stage,p)=>{if(p&&p.total>5e6)ownStatus(`Getting his voice ready: ${Math.floor(p.loaded/p.total*100)}% (only the first time on this device)`);});ownCloned=s;}
+  return {e,s};}
+function ownStop(){ownRun++;ownSources.forEach(x=>{try{x.onended=null;x.stop();}catch(e){}});ownSources=[];try{if(ownEng)ownEng.cancel();}catch(e){}}
+// Speak one piece and resolve when the last of it has played.
+async function ownSpeak(text,run){
+  const r=await ownReady();if(!r)throw new Error('pick his recording in Settings on this device first');
+  const ctx=getVoiceCtx();if(!ctx)throw new Error('this browser can\'t play his voice');
+  if(ctx.state!=='running'){try{await Promise.race([ctx.resume(),new Promise(z=>setTimeout(z,800))]);}catch(e){}}
+  const my=ownRun;let at=0;
+  for await(const f of r.e.speak(text,r.s)){
+    if(run!==speakRun||my!==ownRun)break;
+    if(!f||!f.length)continue;const b=ctx.createBuffer(1,f.length,r.e.sampleRate||OWN_SR);b.copyToChannel(f,0);
+    const src=ctx.createBufferSource();src.buffer=b;src.connect(ctx.destination);
+    if(at<ctx.currentTime+0.05)at=ctx.currentTime+0.12;src.start(at);at+=b.duration;ownSources.push(src);
+    src.onended=()=>{const k=ownSources.indexOf(src);if(k>=0)ownSources.splice(k,1);};}
+  while(run===speakRun&&my===ownRun&&ctx.currentTime<at-0.02)await new Promise(z=>setTimeout(z,Math.min(250,(at-ctx.currentTime)*1000)));
+}
+async function ownSpeakAll(text,run){
+  if(!(await ownLoadSamples()))return false;
+  const t0=Date.now();if(!ownEng)ownStatus('Waking his voice…');
+  for(const ch of speechChunks(text,400)){if(run!==speakRun)return true;await ownSpeak(ch,run);
+    if(t0){ownShowStatus();}}
+  return true;}
+async function ownVoicePick(inp){
+  const f=inp.files&&inp.files[0];if(!f)return;unlockVoiceAudio();wakeVoiceCtx();
+  ownStatus('Listening to the recording…');
+  try{const m=await ownModule();const {samples,sampleRate}=await m.decodeAudioFile(f);
+    const mono=m.resample(samples,sampleRate,OWN_SR).slice(0,OWN_SR*20);
+    if(mono.length<OWN_SR*3)throw new Error('it\'s shorter than 3 seconds');
+    await ownDbPut({samples:mono,name:f.name,at:Date.now(),seconds:mono.length/OWN_SR});
+    ownSamples=mono;ownMeta={name:f.name,at:Date.now(),seconds:mono.length/OWN_SR};ownCloned=null;
+    const sel=document.getElementById('voiceEngineInput');if(sel){sel.value='own';showVoiceEngine();}
+    state.voiceEngine='own';try{saveLocal();}catch(e){}
+    ownStatus(`Saved "${f.name}" on this device. Tap Hear to hear him (the first time takes a little while).`);
+  }catch(e){ownStatus('That recording didn\'t work ('+(e&&e.message||e)+'). Try a clearer one.');}
+  finally{try{inp.value='';}catch(e){}}}
+window.ownVoicePick=ownVoicePick;
+async function hearOwnVoice(){unlockVoiceAudio();wakeVoiceCtx();if(!(await ownLoadSamples())){ownStatus('Pick his recording first, then tap Hear.');return;}const c=Object.assign(voiceFormValues(),{voiceEngine:'own'});speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,c);}
+window.hearOwnVoice=hearOwnVoice;
+// When his own voice isn't set up on this device, read with another voice rather than stay silent.
+function ownFallback(c){const f=Object.assign({},c,{voiceEngine:c.deepgramKey?'deepgram':'kokoro'});if(!ownFallbackTold){ownFallbackTold=true;showToast('His own voice isn\'t set up on this device yet, so another voice read this. Pick his recording in Settings here to hear him.',8000);}return f;}
+let ownFallbackTold=false;
+
+
 // 16-bit WAV from the model's raw samples, so the normal audio player can play it.
 function pcmToWav(f32,sr){const n=f32.length,b=new ArrayBuffer(44+n*2),v=new DataView(b);const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);for(let i=0;i<n;i++){const x=Math.max(-1,Math.min(1,f32[i]));v.setInt16(44+i*2,x<0?x*0x8000:x*0x7fff,true);}return new Blob([b],{type:'audio/wav'});}
 function fillDeviceVoices(){const sel=document.getElementById('deviceVoiceInput');if(!sel||!('speechSynthesis'in window))return;const draw=()=>{const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));sel.innerHTML='<option value="">Pick automatically</option>'+vs.map(v=>`<option value="${esc(v.name)}">${esc(v.name)} (${esc(v.lang)})</option>`).join('');sel.value=state.deviceVoice||'';};draw();speechSynthesis.onvoiceschanged=draw;}
@@ -2518,12 +2586,14 @@ function vmFeed(content,done){const sp=vm.speaker;if(!sp)return;let rest=content
   vm.spokenTo+=rest.length;const t=speakableText(rest.replace(/```[\s\S]*?(```|$)/g,' '));if(t){if(vm.state!=='speaking')vmSet('speaking','Speaking… (tap the circle to cut in)');sp.push(t);}if(done)sp.end();}
 // A speaker takes text bit by bit and plays it in order, in whichever voice is chosen.
 function vmMakeSpeaker(c){const engine=voiceEngineNow(c),run=speakRun;
+  if(engine==='own'&&!ownSamples)ownLoadSamples();
   if(engine==='deepgram'&&c.deepgramKey)return dgStreamSpeaker(c,run);
   let q=[],ended=false,closed=false,res,rej;const done=new Promise((a,b)=>{res=a;rej=b;});let wake=null;
   const loop=async()=>{try{for(;;){if(run!==speakRun){closed=true;return res();}
       if(!q.length){if(ended){closed=true;return res();}await new Promise(r=>wake=r);wake=null;continue;}
       const t=q.shift();
-      if(engine==='azure'&&c.voiceKey){const b=await azureSpeak(t,undefined,c);if(run!==speakRun)continue;await playBlob(b,run);}
+      if(engine==='own'){if(await ownLoadSamples())await ownSpeak(t,run);else{const f=ownFallback(c);if(f.voiceEngine==='deepgram'){await deepgramSpeak(speechChunks(t,600),run,f);}else{for(const ch of speechChunks(t,180)){const g=await kokoroSpeak(ch,f);if(run!==speakRun)break;if(g)await playPcm(g.pcm,g.sr,run);}}}}
+      else if(engine==='azure'&&c.voiceKey){const b=await azureSpeak(t,undefined,c);if(run!==speakRun)continue;await playBlob(b,run);}
       else if(engine==='kokoro'){for(const ch of speechChunks(t,180)){const g=await kokoroSpeak(ch,c);if(run!==speakRun)break;if(g)await playPcm(g.pcm,g.sr,run);}}
       else await deviceSpeak(speechChunks(t,220),run,c);}}catch(e){closed=true;rej(e);}};
   loop();
@@ -2550,13 +2620,18 @@ function dgStreamSpeaker(c,run){
     const f=pcm16ToF32(b),ab=ctx.createBuffer(1,f.length,SR);ab.getChannelData(0).set(f);const s=ctx.createBufferSource();s.buffer=ab;s.connect(ctx.destination);const t=Math.max(ctx.currentTime+0.04,nextT);s.start(t);nextT=t+ab.duration;dgSources.push(s);s.onended=()=>{dgSources=dgSources.filter(x=>x!==s);};};
   ws.onclose=ev=>{if(finished)return;finish(open?new Error('the connection to Deepgram closed early'):new Error('Deepgram didn\'t accept the connection. Check your Deepgram key in Settings and that it still has credit'));};
   return{push(t){if(finished)return;buf+=(buf?' ':'')+t;take(false);pump();},end(){ended=true;take(true);pump();},stop(){ended=true;q=[];buf='';finish();},done};}
-function stopSpeaking(){speakRun++;speakingIdx=-1;dgStop();kokoroCancel();kokoroWaitStop();if(voiceSrc){try{voiceSrc.stop();}catch(e){}voiceSrc=null;}if(window._voiceAbort){try{window._voiceAbort.abort();}catch(e){}window._voiceAbort=null;}try{if(voiceAudio){voiceAudio.pause();voiceAudio.removeAttribute('src');voiceAudio.load();}}catch(e){}try{if('speechSynthesis'in window)speechSynthesis.cancel();}catch(e){}voiceUrls.forEach(u=>URL.revokeObjectURL(u));voiceUrls=[];setSpeakButtons();}
+function stopSpeaking(){speakRun++;speakingIdx=-1;dgStop();kokoroCancel();try{ownStop();}catch(e){}kokoroWaitStop();if(voiceSrc){try{voiceSrc.stop();}catch(e){}voiceSrc=null;}if(window._voiceAbort){try{window._voiceAbort.abort();}catch(e){}window._voiceAbort=null;}try{if(voiceAudio){voiceAudio.pause();voiceAudio.removeAttribute('src');voiceAudio.load();}}catch(e){}try{if('speechSynthesis'in window)speechSynthesis.cancel();}catch(e){}voiceUrls.forEach(u=>URL.revokeObjectURL(u));voiceUrls=[];setSpeakButtons();}
 window.stopSpeaking=stopSpeaking;
 async function speakText(raw,idx,cfg){
   const c=cfg||state;stopSpeaking();const run=++speakRun;speakingIdx=idx;setSpeakButtons();
   const text=speakableText(raw);if(!text){speakingIdx=-1;setSpeakButtons();return;}
   try{
-    const engine=voiceEngineNow(c);
+    let engine=voiceEngineNow(c);
+    if(engine==='own'){
+      if(await ownSpeakAll(text,run))return;
+      if(run!==speakRun)return;
+      return speakText(raw,idx,ownFallback(c));
+    }
     if(engine==='deepgram'){
       await deepgramSpeak(speechChunks(text,600),run,c);
     }else if(engine==='kokoro'){
@@ -4251,6 +4326,8 @@ init().then(reachAfterInit).then(()=>{renderMoodBar();setTimeout(annivGreet,3500
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){renderMoodBar();setTimeout(annivGreet,2000);}});
 // If Bloodink's own voice is the chosen engine, get him ready quietly a few seconds after the app opens,
 // so the slow setup is already done by the time she taps Listen.
+// his own voice: once it's been downloaded on this device, get it ready in the background so his first words come faster
+setTimeout(()=>{try{if(voiceEngineNow()==='own'&&localStorage.getItem('bloodink_own_ready')&&'Worker'in window){const go=()=>ownReady().catch(()=>{});('requestIdleCallback'in window)?requestIdleCallback(go,{timeout:6000}):go();}}catch(e){}},5000);
 setTimeout(()=>{try{if(voiceEngineNow()==='kokoro'&&!kokoroReady&&'Worker'in window){const go=()=>kokoroSpeak('Hi.',state).catch(()=>{});('requestIdleCallback'in window)?requestIdleCallback(go,{timeout:4000}):go();}}catch(e){}},5000);
 </script>
 </body>
