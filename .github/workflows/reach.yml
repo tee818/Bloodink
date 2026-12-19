@@ -35,6 +35,10 @@ on:
         description: 'With force: make this one a voice note (still not if voice notes are off)'
         type: boolean
         default: false
+      no_quiet:
+        description: 'Turn quiet hours off (she asked for never quiet)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -64,3 +68,4 @@ jobs:
           ADD_MEM: ${{ github.event.inputs.add_mem }}
           ADD_SEALED: ${{ github.event.inputs.add_sealed }}
           VOICE: ${{ github.event.inputs.voice == 'true' }}
+          NO_QUIET: ${{ github.event.inputs.no_quiet == 'true' }}

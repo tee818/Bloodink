@@ -163,6 +163,12 @@ if(!cfg)done('Bloodink has not saved its reach-out settings yet.');
   }
 }
 const set0={...(cfg.settings||{})};
+if(process.env.NO_QUIET==='true'){
+  // Her answer: never quiet. Same time for start and end means no quiet hours, in the job and in the app.
+  const st={...(cfg.settings||{}),quietFrom:'00:00',quietTo:'00:00'};const at=Date.now();
+  await patchDoc(cfgId,{settings:st,settingsAt:at},['settings','settingsAt']);
+  done('Quiet hours: off. He can write at any hour now; her devices pick this up next time the app opens.');
+}
 if(ADD_SEALED){
   if(!cfg.vapid?.priv)done('Add: no device key yet, nothing added.');
   let list;
