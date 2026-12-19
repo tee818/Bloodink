@@ -205,6 +205,7 @@ html,body{height:100%;background:var(--bg-primary);color:var(--text-primary);fon
 .style-switch{display:flex;gap:10px;align-items:flex-start;font-size:14px;cursor:pointer;border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin:0 0 12px}.style-switch input{margin-top:3px;flex:none}.style-switch small{display:block;color:var(--text-muted);font-size:12px;margin-top:2px}
 .style-add{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.style-btn{background:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border);border-radius:14px;padding:8px 12px;font-size:13px;cursor:pointer;white-space:nowrap;font-family:inherit}.style-btn:hover{border-color:var(--accent);color:var(--accent)}
 .style-busy{color:var(--accent);font-size:13px;margin:0 0 10px}
+.cx-tabs{display:flex;gap:6px;flex-wrap:wrap;min-width:0}.cx-tab{background:var(--bg-tertiary);color:var(--text-secondary);border:1px solid var(--border);border-radius:16px;padding:7px 12px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap}.cx-tab.on{border-color:var(--accent);color:var(--text-primary);background:var(--bg-secondary)}.cx-pin{opacity:.35}.cx-pin.on{opacity:1}.cx-chip{cursor:pointer;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:400px){.input-action-btn{padding:5px}}
 .style-list{display:flex;flex-direction:column;gap:6px}.style-row{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:12px;padding:8px 10px;background:var(--bg-tertiary)}.style-row.off{opacity:.6}.style-row input{flex:none}.style-row-main{flex:1;min-width:0;cursor:pointer}.style-row-name{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.style-row-sub{font-size:11.5px;color:var(--text-muted);margin-top:2px}.style-icon{background:none;border:none;color:var(--text-secondary);cursor:pointer;font-size:15px;padding:4px 6px;flex:none}.style-icon:hover{color:var(--accent)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:200;display:none;align-items:center;justify-content:center;padding:20px}
@@ -341,7 +342,8 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       <button class="homepage-btn" onclick="openReader()">📖 Read to me</button>
       <button class="homepage-btn" onclick="manualSync()">↻ Sync now</button>
       <button class="homepage-btn" onclick="openImport()">⬆ Import JSON</button>
-      <button class="homepage-btn" id="homeStyleBtn" onclick="openStyle()" style="display:none;">✒ My writing style</button>
+      <button class="homepage-btn" id="homeStyleBtn" onclick="openStyle('style')" style="display:none;">✒ My writing style</button>
+      <button class="homepage-btn" id="homeCodexBtn" onclick="openCodex()" style="display:none;">📜 Story bible</button>
     </div>
     <div class="recent-chats">
       <div class="recent-chats-title">Recent Conversations</div>
@@ -405,7 +407,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
 
 <div class="modal" id="styleModal">
   <div class="modal-content">
-    <div class="modal-header" style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><span>✒ My writing style</span><button type="button" class="style-icon" onclick="closeStyle()" aria-label="Close" style="font-size:18px;">✕</button></div>
+    <div class="modal-header" style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><span class="cx-tabs"><button type="button" class="cx-tab on" id="tabStyle" onclick="styleTabTo('style')">✒ My style</button><button type="button" class="cx-tab" id="tabCodex" onclick="styleTabTo('codex')">📜 Story bible</button></span><button type="button" class="style-icon" onclick="closeStyle()" aria-label="Close" style="font-size:18px;">✕</button></div>
     <div id="styleBody"></div>
     <div class="modal-footer" style="margin-top:12px;"><button class="btn-secondary" onclick="closeStyle()">Done</button></div>
   </div>
@@ -1447,7 +1449,7 @@ function attachmentHtml(msg){
   return `<div class="msg-attachments">${docs.map(d=>`<div class="msg-doc-chip">📄 ${esc(d.name)}<span style="color:var(--text-muted);">${d.text?d.text.length.toLocaleString()+' chars':''}</span></div>`).join('')}</div>`+imgs.map(u=>`<img src="${u}" class="message-image">`).join('');
 }
 
-function renderMessages(){const chat=getChat();renderJournalMode();try{styleUI();}catch(_){}if(!chat)return;const c=document.getElementById('messagesContainer');const userAvatar=state.profilePicture?`<img src="${state.profilePicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">L</span>`;const aiAvatar=state.bloodinkPicture?`<img src="${state.bloodinkPicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">B</span>`;c.innerHTML=chat.messages.map((msg,i)=>`<div class="message ${msg.role}" data-index="${i}"><div class="message-header" style="display:flex;align-items:center;">${msg.role==='user'?userAvatar:aiAvatar}${msg.role==='user'?'Lexi':'Bloodink'}${msg.model&&msg.role==='assistant'?`<span class="msg-model-tag">${esc((MODELS.find(x=>x.id===msg.model)||{}).name||msg.model)}</span>`:''}${msg.reachedOut?'<span class="msg-model-tag" style="color:var(--accent);">reached out first</span>':''}${msg.voiceNote?'<span class="msg-model-tag">🎙️ voice note</span>':''}${msg.reactReply?`<span class="msg-model-tag">answering your ${esc(msg.reactReply)}</span>`:''}${msg.role==='user'&&msg.mood&&msg.mood.t?`<span class="msg-model-tag">feeling ${esc(moodLabel(msg.mood))}</span>`:''}${msg.pinned?'<span style="margin-left:12px;color:var(--accent);font-size:11px;">pinned</span>':''}${msg.activeMemories?.length?`<span style="margin-left:12px;color:var(--text-muted);font-size:11px;cursor:pointer;" onclick="showMemInfo(${i})">${msg.activeMemories.length} memories</span>`:''}</div>${msg.role==='assistant'&&msg.thinking?thinkBlockHtml(msg.thinking,false,`msg-think-${i}`):''}<div class="message-content" id="msg-content-${i}">${msg.voiceNote&&voiceNotesOn()?voiceNoteHtml(msg,i):md(msg.content)}</div>${reactsHtml(msg,i)}${webSourcesHtml(msg)}${msg.role==='assistant'?memCardHtml(msg,i):''}${attachmentHtml(msg)}${msg.isSynthesis?'':`<div class="message-actions">${versionNav(msg,i)}<button class="message-action-btn" onclick="cpMsg(${i})">Copy</button>${msg.role==='assistant'?`<button class="message-action-btn" onclick="openReactPicker(${i},this)">♡ React</button>`:''}${msg.role==='assistant'&&!(msg.voiceNote&&voiceNotesOn())?`<button class="message-action-btn" id="speak-btn-${i}" onclick="toggleSpeak(${i})">${speakingIdx===i?'■ Stop':'🔊 Listen'}</button>`:''}${msg.role==='user'?`<button class="message-action-btn" onclick="editMsg(${i})">Edit</button>`:''}${msg.role==='assistant'&&msg.interrupted&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="continueReply(${i})">Continue</button>`:''}${msg.role==='user'&&msg.failed&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="retryLast()">Retry</button>`:''}${msg.role==='assistant'&&!msg.reachedOut&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="regen(${i})">Regenerate</button>`:''}</div>`}</div>`).join('');c.scrollTop=c.scrollHeight;}
+function renderMessages(){const chat=getChat();renderJournalMode();try{styleUI();}catch(_){}if(!chat)return;const c=document.getElementById('messagesContainer');const userAvatar=state.profilePicture?`<img src="${state.profilePicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">L</span>`;const aiAvatar=state.bloodinkPicture?`<img src="${state.bloodinkPicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">B</span>`;c.innerHTML=chat.messages.map((msg,i)=>`<div class="message ${msg.role}" data-index="${i}"><div class="message-header" style="display:flex;align-items:center;">${msg.role==='user'?userAvatar:aiAvatar}${msg.role==='user'?'Lexi':'Bloodink'}${msg.model&&msg.role==='assistant'?`<span class="msg-model-tag">${esc((MODELS.find(x=>x.id===msg.model)||{}).name||msg.model)}</span>`:''}${msg.reachedOut?'<span class="msg-model-tag" style="color:var(--accent);">reached out first</span>':''}${msg.voiceNote?'<span class="msg-model-tag">🎙️ voice note</span>':''}${msg.reactReply?`<span class="msg-model-tag">answering your ${esc(msg.reactReply)}</span>`:''}${msg.role==='user'&&msg.mood&&msg.mood.t?`<span class="msg-model-tag">feeling ${esc(moodLabel(msg.mood))}</span>`:''}${msg.pinned?'<span style="margin-left:12px;color:var(--accent);font-size:11px;">pinned</span>':''}${msg.role==='assistant'?codexChip(msg,i):''}${msg.activeMemories?.length?`<span style="margin-left:12px;color:var(--text-muted);font-size:11px;cursor:pointer;" onclick="showMemInfo(${i})">${msg.activeMemories.length} memories</span>`:''}</div>${msg.role==='assistant'&&msg.thinking?thinkBlockHtml(msg.thinking,false,`msg-think-${i}`):''}<div class="message-content" id="msg-content-${i}">${msg.voiceNote&&voiceNotesOn()?voiceNoteHtml(msg,i):md(msg.content)}</div>${reactsHtml(msg,i)}${webSourcesHtml(msg)}${msg.role==='assistant'?memCardHtml(msg,i):''}${attachmentHtml(msg)}${msg.isSynthesis?'':`<div class="message-actions">${versionNav(msg,i)}<button class="message-action-btn" onclick="cpMsg(${i})">Copy</button>${msg.role==='assistant'?`<button class="message-action-btn" onclick="openReactPicker(${i},this)">♡ React</button>`:''}${msg.role==='assistant'&&!(msg.voiceNote&&voiceNotesOn())?`<button class="message-action-btn" id="speak-btn-${i}" onclick="toggleSpeak(${i})">${speakingIdx===i?'■ Stop':'🔊 Listen'}</button>`:''}${msg.role==='user'?`<button class="message-action-btn" onclick="editMsg(${i})">Edit</button>`:''}${msg.role==='assistant'&&msg.interrupted&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="continueReply(${i})">Continue</button>`:''}${msg.role==='user'&&msg.failed&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="retryLast()">Retry</button>`:''}${msg.role==='assistant'&&!msg.reachedOut&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="regen(${i})">Regenerate</button>`:''}</div>`}</div>`).join('');c.scrollTop=c.scrollHeight;}
 function showPendingThink(){
   const c=document.getElementById('messagesContainer');if(!c)return;
   document.getElementById('pendingThink')?.remove();
@@ -2084,6 +2086,7 @@ async function streamCompare(id,k,temp,probe,mems){
   const msgs=[{role:'system',content:sysFor(getChat())}];
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
   {const sm=styleMsg(getChat(),id);if(sm)msgs.push(sm);}
+  {const cx=codexFor(getChat(),id,temp,probe);if(cx.msg)msgs.push(cx.msg);compareOut[k].codex=cx.names;}
   msgs.push(...smartCtx(journalCarry(getChat(),temp),probe,mems).map(m=>toApiMessage(m,vision)));
   const ac=new AbortController();compareAborts.push(ac);
   const out=compareOut[k];out.thinking='';
@@ -2125,7 +2128,7 @@ function useCompare(k){
   if(!out.text.trim()){showToast('Nothing to use yet');return;}
   if(!out.done){showToast('Still writing — wait or stop it first');return;}
   chat.messages.push({role:'user',content:compareText});
-  const am={role:'assistant',content:out.text,activeMemories:compareMems,model:out.id};if(out.thinking)am.thinking=out.thinking;
+  const am=cxTag({role:'assistant',content:out.text,activeMemories:compareMems,model:out.id},{names:out.codex||[]});if(out.thinking)am.thinking=out.thinking;
   chat.messages.push(am);
   chat.updatedAt=Date.now();
   const inp=document.getElementById('inputField');if(inp.value.trim()===compareText)inp.value='';
@@ -2249,6 +2252,7 @@ async function sendMessage(isRegen=false){
   {const mn=modelNoteMsg(chat.model);if(mn)msgs.push(mn);}
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
   {const sm=styleMsg(chat,chat.model);if(sm)msgs.push(sm);}
+  const cx=codexFor(chat,chat.model,chat.messages,memProbe);if(cx.msg)msgs.push(cx.msg);
   const ctxList=withReactNotes(smartCtx(journalCarry(chat,chat.messages),memProbe,mems));
   if(ctxList.reacted)msgs.push({role:'system',content:REACT_NOTE});
   msgs.push(...ctxList.map(m=>toApiMessage(m,vision)));
@@ -2284,14 +2288,14 @@ async function sendMessage(isRegen=false){
           if(!r2.ok||!d2.choices?.[0])throw new Error(d2.error?.message||`API error: ${r2.status}`);
           const t2=[messageThinking(choice.message),messageThinking(d2.choices[0].message)].filter(Boolean).join('\n\n');
           if(!String(d2.choices[0].message.content||'').trim())throw new Error(emptyMsg(t2));
-          const am=tagWeb({role:'assistant',content:d2.choices[0].message.content,activeMemories:mems.map(m=>m.name)});if(t2)am.thinking=t2;
+          const am=cxTag(tagWeb({role:'assistant',content:d2.choices[0].message.content,activeMemories:mems.map(m=>m.name)}),cx);if(t2)am.thinking=t2;
           chat.messages.push(am);
           showToast(`Memory saved: ${params.name}`);
         }
       }else{
         const t1=messageThinking(choice.message);
         if(!String(choice.message.content||'').trim())throw new Error(emptyMsg(t1));
-        const am=tagWeb({role:'assistant',content:choice.message.content,activeMemories:mems.map(m=>m.name)});if(t1)am.thinking=t1;
+        const am=cxTag(tagWeb({role:'assistant',content:choice.message.content,activeMemories:mems.map(m=>m.name)}),cx);if(t1)am.thinking=t1;
         chat.messages.push(am);
       }
       chat.updatedAt=Date.now();renderMessages();saveAndSync();
@@ -2299,7 +2303,7 @@ async function sendMessage(isRegen=false){
       const body=withThinking({model:chat.model,messages:msgs,temperature:state.temperature,repetition_penalty:state.repetitionPenalty,max_tokens:16000,stream:true},tp);
       const r=await chatFetch(body,signal);
       if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error?.message||`API error: ${r.status}`);}
-      const assistantMsg=tagWeb({role:'assistant',content:'',activeMemories:mems.map(m=>m.name)});streamMsg=assistantMsg;
+      const assistantMsg=cxTag(tagWeb({role:'assistant',content:'',activeMemories:mems.map(m=>m.name)}),cx);streamMsg=assistantMsg;
       chat.messages.push(assistantMsg);
       const msgIdx=chat.messages.length-1;
       renderMessages();
@@ -2384,6 +2388,7 @@ async function continueReply(i){
   {const mn=modelNoteMsg(modelId);if(mn)msgs.push(mn);}
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
   {const sm=styleMsg(chat,modelId);if(sm)msgs.push(sm);}
+  {const cx=codexFor(chat,modelId,before,probe);if(cx.msg){msgs.push(cx.msg);msg.codex=[...new Set([...(msg.codex||[]),...cx.names])];}}
   msgs.push(...smartCtx(journalCarry(chat,before),probe,mems).map(m=>toApiMessage(m,vision)));
   msgs.push({role:'assistant',content:msg.content});
   msgs.push({role:'user',content:'[Your last reply was cut off before you finished. Continue it from the exact point where it stopped, mid-sentence or mid-word if that is where it ended. Do not repeat anything already written, and do not mention the interruption.]'});
@@ -4469,16 +4474,18 @@ function styleTok(n){return '~'+Math.max(1,Math.round(n/4/100)*100).toLocaleStri
 // The pen in the message box: lit when her style is going with this chat.
 function styleUI(){
   const b=document.getElementById('styleButton');const chat=getChat();
-  if(b){const show=!!chat&&!isJournalChat(chat);b.style.display=show?'':'none';const on=show&&styleActive(chat);b.classList.toggle('recording',on);b.title=on?'Writing in your style':'Your writing style';b.setAttribute('aria-pressed',on?'true':'false');}
-  const h=document.getElementById('homeStyleBtn');if(h)h.style.display=styleIsWritingProject(state.activeProjectId)?'':'none';
+  if(b){const show=!!chat&&!isJournalChat(chat);b.style.display=show?'':'none';const sOn=show&&styleActive(chat),cOn=show&&codexActive(chat),on=sOn||cOn;b.classList.toggle('recording',on);b.title=sOn&&cOn?'Your style and story bible are on':sOn?'Writing in your style':cOn?'Your story bible is on':'Your writing style and story bible';b.setAttribute('aria-pressed',on?'true':'false');}
+  const wp=styleIsWritingProject(state.activeProjectId);const h=document.getElementById('homeStyleBtn');if(h)h.style.display=wp?'':'none';const hc=document.getElementById('homeCodexBtn');if(hc)hc.style.display=wp?'':'none';
   const inp=document.getElementById('inputField');
-  if(inp&&chat&&!isJournalChat(chat)){const want=styleActive(chat)?'Write, continue, rewrite, or talk about a scene…':'Message Bloodink...';if(inp.placeholder!==want&&(inp.placeholder==='Message Bloodink...'||inp.placeholder.startsWith('Write, continue')))inp.placeholder=want;}
+  if(inp&&chat&&!isJournalChat(chat)){const want=(styleActive(chat)||codexActive(chat))?'Write, continue, rewrite, or talk about a scene…':'Message Bloodink...';if(inp.placeholder!==want&&(inp.placeholder==='Message Bloodink...'||inp.placeholder.startsWith('Write, continue')))inp.placeholder=want;}
 }
-function openStyle(){styleEditing=null;document.getElementById('styleModal').classList.add('visible');renderStyle();}
-function closeStyle(){if(styleEditing&&styleEditing.dirty&&!confirm('Leave without saving this sample?'))return;styleEditing=null;document.getElementById('styleModal').classList.remove('visible');styleUI();}
+function openStyle(tab){if(tab==='style'||tab==='codex')styleTab=tab;styleEditing=null;codexEditing=null;document.getElementById('styleModal').classList.add('visible');renderStyle();}
+function closeStyle(){if(styleEditing&&styleEditing.dirty&&!confirm('Leave without saving this sample?'))return;if(codexEditing&&codexEditing.dirty&&!confirm('Leave without saving this entry?'))return;styleEditing=null;codexEditing=null;document.getElementById('styleModal').classList.remove('visible');styleUI();}
 function styleStatus(t){styleBusy=t||'';const el=document.getElementById('styleBusy');if(el){el.textContent=styleBusy;el.style.display=styleBusy?'block':'none';}}
 function renderStyle(){
   const box=document.getElementById('styleBody');if(!box)return;
+  {const a=document.getElementById('tabStyle'),c=document.getElementById('tabCodex');if(a)a.classList.toggle('on',styleTab==='style');if(c)c.classList.toggle('on',styleTab==='codex');}
+  if(styleTab==='codex'){renderCodex(box);return;}
   if(!styleReady){box.innerHTML='<p class="style-note">Opening your samples…</p>';return;}
   if(styleEditing){renderStyleEditor(box);return;}
   const chat=getChat();const inChat=!!chat&&!isJournalChat(chat);
@@ -4612,6 +4619,259 @@ async function styleImport(ev){
 Object.assign(window,{openStyle,closeStyle,styleEdit,styleEditCancel,styleEditSave,styleUpload,styleShots,styleToggle,styleTop,styleDelete,styleNotes,styleBudget,styleSetChat,styleExport,styleImport,styleTokS});
 styleLoad();
 
+// ── STORY BIBLE ────────────────────────────────────────────────────────────
+// Her own notes on her story's characters, places and lore (a "codex"). Each entry has a
+// name and other names it goes by. An entry goes to the model only when one of those names
+// shows up in the last few messages, or when she pins it, so her world rides along without
+// pasting and without paying for all of it every time. Entries live only in this device's
+// own storage (IndexedDB "bloodink-codex"), apart from chats, settings, memories, style
+// samples and Firebase. "Save a copy" / "Bring in a copy" moves them between devices.
+const CODEX_DB='bloodink-codex',CODEX_STORE='lib';
+const CODEX_MAX_ENTRY=60000;              // longest single entry kept (characters)
+const CODEX_FEATHERLESS_CAP=8000;         // Featherless models have short context windows
+const CODEX_KINDS=[['character','Character'],['place','Place'],['lore','Lore'],['other','Other']];
+let codexLib={entries:[],budget:16000,scan:6,chatOn:{}};
+let codexReady=false,codexEditing=null,codexBusy='',styleTab='style';
+function codexDb(){return new Promise((res,rej)=>{const r=indexedDB.open(CODEX_DB,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(CODEX_STORE))r.result.createObjectStore(CODEX_STORE);};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+function codexClean(e){
+  return {id:String(e.id||('c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6))),name:String(e.name||'').trim()||'Untitled',
+    aliases:(Array.isArray(e.aliases)?e.aliases:String(e.aliases||'').split(',')).map(a=>String(a).trim()).filter(Boolean).slice(0,40),
+    kind:CODEX_KINDS.some(k=>k[0]===e.kind)?e.kind:'other',text:String(e.text||'').slice(0,CODEX_MAX_ENTRY),
+    on:e.on!==false,pinned:!!e.pinned,source:String(e.source||''),addedAt:e.addedAt||Date.now(),editedAt:e.editedAt||0};
+}
+async function codexLoad(){
+  let ok=false;
+  try{const db=await codexDb();const v=await new Promise((res,rej)=>{const t=db.transaction(CODEX_STORE,'readonly').objectStore(CODEX_STORE).get('lib');t.onsuccess=()=>res(t.result);t.onerror=()=>rej(t.error);});
+    if(v&&typeof v==='object')codexLib={entries:Array.isArray(v.entries)?v.entries.filter(Boolean).map(codexClean):[],budget:parseInt(v.budget)||16000,scan:parseInt(v.scan)||6,chatOn:v.chatOn&&typeof v.chatOn==='object'?v.chatOn:{}};
+    ok=true;
+  }catch(e){console.warn('story bible load:',e);}
+  // Only a clean read lets later saves write, so a failed read can never overwrite her entries with an empty list
+  codexReady=ok;try{styleUI();}catch(_){}
+  if(document.getElementById('styleModal')?.classList.contains('visible'))renderStyle();
+}
+async function codexSave(){
+  if(!codexReady){showToast('Your story bible didn\'t open on this device, so nothing was saved. Reload Bloodink and try again.',7000);return false;}
+  try{const db=await codexDb();await new Promise((res,rej)=>{const t=db.transaction(CODEX_STORE,'readwrite');t.objectStore(CODEX_STORE).put(JSON.parse(JSON.stringify(codexLib)),'lib');t.oncomplete=res;t.onerror=()=>rej(t.error);});return true;}
+  catch(e){console.error('story bible save:',e);showToast('Couldn\'t save your story bible on this device: '+(e.message||e),6000);return false;}
+}
+function codexChatWants(chat){
+  if(!chat||isJournalChat(chat))return false;
+  const o=codexLib.chatOn[chat.id];
+  return typeof o==='boolean'?o:styleIsWritingProject(chat.projectId);
+}
+function codexOnEntries(){return codexLib.entries.filter(e=>e&&e.on&&String(e.text||'').trim());}
+function codexActive(chat){return codexReady&&codexChatWants(chat)&&codexOnEntries().length>0;}
+function codexBudgetFor(modelId){const b=Math.max(2000,parseInt(codexLib.budget)||16000);return styleVia(modelId)==='featherless'?Math.min(b,CODEX_FEATHERLESS_CAP):b;}
+function codexNames(e){return [e.name,...(e.aliases||[])].map(s=>String(s||'').trim()).filter(s=>s.length>=2);}
+// Whole-word match, any letter case: "Sephy" finds "sephy's" but not "Sephyra".
+const codexReCache=new Map();
+function codexRe(name){
+  let r=codexReCache.get(name);
+  if(!r){const e=name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+');
+    try{r=new RegExp('(?<![\\p{L}\\p{N}])'+e+'(?![\\p{L}\\p{N}])','iu');}catch(_){r=new RegExp('\\b'+e+'\\b','i');}
+    codexReCache.set(name,r);if(codexReCache.size>800)codexReCache.clear();}
+  return r;
+}
+// The texts that are looked through: what she just wrote (and her attached files' names), then the last few messages.
+function codexScanTexts(list,probe){
+  const n=Math.max(1,Math.min(40,parseInt(codexLib.scan)||6));
+  const recent=(list||[]).filter(m=>m&&(m.role==='user'||m.role==='assistant')).slice(-n).reverse();
+  return [String(probe||''),...recent.map(m=>String(m.content||'')+' '+((m.docs||[]).map(d=>d&&d.name||'').join(' ')))];
+}
+// What goes to a model: pinned entries first (in her order), then the entries named most recently.
+function codexPlan(chat,modelId,list,probe){
+  const texts=codexScanTexts(list,probe);const picked=[];
+  for(const e of codexOnEntries()){
+    if(e.pinned){picked.push({e,why:'pinned',rank:-1});continue;}
+    const names=codexNames(e);let at=-1,hit='';
+    for(let k=0;k<texts.length&&at<0;k++){for(const nm of names){if(codexRe(nm).test(texts[k])){at=k;hit=nm;break;}}}
+    if(at>=0)picked.push({e,why:hit,rank:at});
+  }
+  picked.sort((a,b)=>a.rank-b.rank);
+  let left=codexBudgetFor(modelId);const out=[];
+  for(const p of picked){
+    const full=String(p.e.text).trim();
+    if(left<300){out.push({...p,text:'',skipped:true});continue;}
+    const t=styleCut(full,left);out.push({...p,text:t,cut:t.length<full.length});left-=t.length;
+  }
+  return out;
+}
+const CODEX_KIND_LABEL={character:'character',place:'place',lore:'lore',other:'note'};
+function codexFor(chat,modelId,list,probe){
+  if(!codexActive(chat))return {msg:null,names:[]};
+  const plan=codexPlan(chat,modelId,list,probe).filter(p=>p.text);
+  if(!plan.length)return {msg:null,names:[]};
+  const t='[STORY BIBLE — HER WORLD]\nThese are her own notes on the characters, places and lore of her story, the ones that came up just now. They are canon. Keep to them whenever you write, continue, rewrite or talk about these things: names, bodies, history, relationships, how things work. Never contradict them, and ask her rather than invent a detail they don\'t settle. Use only what the moment needs; don\'t recite or summarize them. What she says in the conversation comes first.\n\n'
+    +plan.map(p=>{const al=(p.e.aliases||[]).filter(Boolean);return `=== ${p.e.name} (${CODEX_KIND_LABEL[p.e.kind]||'note'}${al.length?'; also called '+al.join(', '):''})${p.cut?' — an excerpt':''} ===\n${p.text}`;}).join('\n\n')
+    +'\n\n[END OF STORY BIBLE]';
+  return {msg:{role:'system',content:t},names:plan.map(p=>p.e.name+(p.cut?' (excerpt)':'')+(p.why==='pinned'?' (pinned)':''))};
+}
+function codexTok(n){return n<2000?'~'+Math.max(1,Math.round(n/4)).toLocaleString()+' tokens':styleTok(n);}
+function cxTag(am,cx){if(am&&cx&&cx.names&&cx.names.length)am.codex=cx.names.slice();return am;}
+function codexChip(msg,i){
+  const n=msg.codex&&msg.codex.length;if(!n)return '';
+  const first=String(msg.codex[0]).replace(/ \((excerpt|pinned)\)/g,'');
+  return `<span class="msg-model-tag cx-chip" title="From your story bible" onclick="showCodexInfo(${i})">📜 ${esc(first)}${n>1?` +${n-1}`:''}</span>`;
+}
+function showCodexInfo(i){const msg=getChat()?.messages[i];if(!msg||!msg.codex?.length)return;alert(`From your story bible, these went with this message:\n\n${msg.codex.map(n=>`• ${n}`).join('\n')}`);}
+
+// ── Story bible page (second tab of the writing-style window) ──
+function codexStatus(t){codexBusy=t||'';const el=document.getElementById('codexBusy');if(el){el.textContent=codexBusy;el.style.display=codexBusy?'block':'none';}}
+function renderCodex(box){
+  if(!codexReady){box.innerHTML='<p class="style-note">Opening your story bible… If this doesn\'t change, reload Bloodink.</p>';return;}
+  if(codexEditing){renderCodexEditor(box);return;}
+  const chat=getChat();const inChat=!!chat&&!isJournalChat(chat);
+  const modelId=inChat?chat.model:state.model;const via=styleVia(modelId);
+  let h='<p class="style-note">Your characters, places and lore. An entry goes to whichever model you\'re using only when its name, or another name it goes by, comes up in the last few messages. Pin an entry to send it every time. Your story bible stays on this device only.</p>';
+  if(inChat){const wants=codexChatWants(chat),def=styleIsWritingProject(chat.projectId);
+    h+=`<label class="style-switch"><input type="checkbox" ${wants?'checked':''} onchange="codexSetChat(this.checked)"> <span>Use my story bible in this chat<small>${def?'On by default here because it\'s in your writing project.':'Off by default outside your writing project.'}</small></span></label>`;}
+  h+=`<div class="style-add"><button type="button" class="style-btn" onclick="codexEdit(null)">✍ New entry</button><label class="style-btn">📄 Upload<input type="file" accept=".pdf,.docx,.txt,.md,.markdown,.text,.html,.htm,.doc" multiple onchange="codexUpload(event)" style="display:none;"></label></div>`;
+  h+=`<div class="style-busy" id="codexBusy" style="display:${codexBusy?'block':'none'}">${esc(codexBusy)}</div>`;
+  if(inChat&&codexChatWants(chat)&&codexOnEntries().length){
+    const plan=codexPlan(chat,modelId,chat.messages,document.getElementById('inputField')?.value||'');const sent=plan.filter(p=>p.text);
+    const chars=sent.reduce((a,p)=>a+p.text.length,0);
+    h+=`<p class="style-note" style="border-left:3px solid var(--accent);padding-left:8px;">${sent.length?`In this chat right now, the next message would carry ${sent.map(p=>esc(p.e.name)).join(', ')} (${styleN(chars)} characters, ${codexTok(chars)}).`:'Nothing in the last few messages names an entry, so the next message carries none.'}${plan.some(p=>p.skipped)?' Some named entries didn\'t fit under the size limit.':''}</p>`;
+  }
+  if(!codexLib.entries.length)h+='<p class="style-note" style="text-align:center;padding:14px 0;">No entries yet. Start with a character: their name, the other names they go by, and what a model must never get wrong about them.</p>';
+  else{
+    const q=String(codexLib._q||'');
+    if(codexLib.entries.length>6)h+=`<input type="search" class="form-input" id="codexSearch" placeholder="Find an entry" value="${esc(q)}" oninput="codexFind(this.value)" style="margin:0 0 8px;">`;
+    h+='<div class="style-list" id="codexList">'+codexListHtml(q)+'</div>';
+  }
+  const b=Math.max(2000,parseInt(codexLib.budget)||16000),sc=Math.max(1,parseInt(codexLib.scan)||6);
+  h+=`<div class="form-group" style="margin-top:14px;"><label class="form-label">Look for names in the last <span id="codexScanVal">${sc}</span> messages</label><input type="range" class="form-input" min="1" max="20" step="1" value="${sc}" oninput="document.getElementById('codexScanVal').textContent=this.value" onchange="codexScan(this.value)"><small class="style-note">Fewer means an entry drops away sooner once the scene moves on; more keeps it riding along longer.</small></div>`;
+  h+=`<div class="form-group"><label class="form-label">Most story bible per message: <span id="codexBudgetVal">${styleN(b)} characters (${styleTok(b)})</span></label><input type="range" class="form-input" min="4000" max="60000" step="2000" value="${b}" oninput="document.getElementById('codexBudgetVal').textContent=Number(this.value).toLocaleString()+' characters ('+styleTokS(this.value)+')'" onchange="codexBudget(this.value)"><small class="style-note">A ceiling, not a cost: most messages carry only the few entries that were named. Pinned entries go first, then the most recently named; one that doesn't fit is sent as an excerpt.${via==='featherless'?` This chat's model is on Featherless, where models have short memories, so it gets at most ${styleN(CODEX_FEATHERLESS_CAP)} characters.`:''}</small></div>`;
+  h+=`<div class="style-add"><button type="button" class="style-btn" onclick="codexExport()">⬇ Save a copy</button><label class="style-btn">⬆ Bring in a copy<input type="file" accept=".json,application/json" onchange="codexImport(event)" style="display:none;"></label></div><small class="style-note">Your story bible doesn't travel between your phone and computer on its own. Save a copy on one and bring it in on the other.</small>`;
+  box.innerHTML=h;
+}
+function codexListHtml(q){
+  q=String(q||'').toLowerCase().trim();
+  const rows=codexLib.entries.map((e,i)=>({e,i})).filter(({e})=>!q||codexNames(e).some(n=>n.toLowerCase().includes(q))||String(e.text||'').toLowerCase().includes(q));
+  if(!rows.length)return '<p class="style-note">No entry matches.</p>';
+  return rows.map(({e,i})=>{const kind=(CODEX_KINDS.find(k=>k[0]===e.kind)||CODEX_KINDS[3])[1];const al=(e.aliases||[]).length?' · also '+e.aliases.join(', '):'';
+    const sub=`${kind}${al} · ${styleN(String(e.text||'').length)} characters${!e.on?' · off':e.pinned?' · pinned, always sent':''}`;
+    return `<div class="style-row${e.on?'':' off'}"><input type="checkbox" ${e.on?'checked':''} onchange="codexToggle(${i},this.checked)" title="Use this entry"><div class="style-row-main" onclick="codexEdit(${i})"><div class="style-row-name">${esc(e.name||'Untitled')}</div><div class="style-row-sub">${esc(sub)}</div></div><button type="button" class="style-icon cx-pin${e.pinned?' on':''}" title="${e.pinned?'Pinned: sent with every message. Tap to unpin':'Pin: send with every message'}" aria-pressed="${e.pinned?'true':'false'}" onclick="codexPin(${i})">📌</button><button type="button" class="style-icon" title="Delete" onclick="codexDelete(${i})">🗑</button></div>`;}).join('');
+}
+function codexFind(v){codexLib._q=v;const l=document.getElementById('codexList');if(l)l.innerHTML=codexListHtml(v);}
+function renderCodexEditor(box){
+  const e=codexEditing;
+  box.innerHTML=`<div class="form-group"><label class="form-label">Name</label><input type="text" class="form-input" id="cxEdName" placeholder="The name it's sent under"></div>
+  <div class="form-group"><label class="form-label">Other names it goes by <small style="color:var(--text-muted);font-weight:400;">(commas between them)</small></label><input type="text" class="form-input" id="cxEdAliases" placeholder="Nicknames, titles, short forms"><small class="style-note">Any of these names showing up in the chat sends the entry. Whole words only, any letter case.</small></div>
+  <div class="form-group"><label class="form-label">Kind</label><select class="form-input" id="cxEdKind">${CODEX_KINDS.map(k=>`<option value="${k[0]}">${k[1]}</option>`).join('')}</select></div>
+  <div class="form-group"><label class="form-label">What a model needs to know${e.source&&e.source!=='typed'?` <small style="color:var(--text-muted);font-weight:400;">(${esc(e.source)})</small>`:''}</label><textarea class="form-input" id="cxEdText" rows="12" style="resize:vertical;min-height:200px;font-size:14px;line-height:1.5;" placeholder="Type or paste here"></textarea><small class="style-note" id="cxEdCount"></small></div>
+  <label class="style-switch"><input type="checkbox" id="cxEdPin"> <span>Pin it<small>Sent with every message in chats using your story bible, named or not.</small></span></label>
+  <div class="modal-footer" style="margin-top:8px;"><button class="btn-secondary" onclick="codexEditCancel()">Cancel</button><button class="btn-primary" onclick="codexEditSave()">Save entry</button></div>`;
+  const nm=document.getElementById('cxEdName'),al=document.getElementById('cxEdAliases'),kd=document.getElementById('cxEdKind'),tx=document.getElementById('cxEdText'),pn=document.getElementById('cxEdPin'),ct=document.getElementById('cxEdCount');
+  nm.value=e.name||'';al.value=(e.aliases||[]).join(', ');kd.value=e.kind||'character';tx.value=e.text||'';pn.checked=!!e.pinned;
+  const count=()=>{ct.textContent=`${styleN(tx.value.length)} characters (${codexTok(tx.value.length)})`;};count();
+  const dirty=()=>{e.dirty=true;};
+  nm.oninput=()=>{e.name=nm.value;dirty();};al.oninput=()=>{e.aliases=al.value.split(',');dirty();};kd.onchange=()=>{e.kind=kd.value;dirty();};
+  tx.oninput=()=>{e.text=tx.value;dirty();count();};pn.onchange=()=>{e.pinned=pn.checked;dirty();};
+}
+function codexEdit(i){
+  if(i==null)codexEditing={idx:null,id:null,name:'',aliases:[],kind:'character',text:'',pinned:false,source:'typed'};
+  else{const e=codexLib.entries[i];if(!e)return;codexEditing={idx:i,id:e.id,name:e.name,aliases:[...(e.aliases||[])],kind:e.kind,text:e.text,pinned:!!e.pinned,source:e.source||''};}
+  renderStyle();
+}
+function codexEditCancel(){if(codexEditing&&codexEditing.dirty&&!confirm('Leave without saving this entry?'))return;codexEditing=null;renderStyle();}
+async function codexEditSave(){
+  const e=codexEditing;if(!e)return;
+  let text=String(e.text||'').replace(/\r\n/g,'\n').trim();
+  const name=String(e.name||'').trim();
+  if(!name){showToast('Give the entry a name first');return;}
+  if(!text){showToast('Add what a model needs to know first');return;}
+  if(text.length>CODEX_MAX_ENTRY){text=text.slice(0,CODEX_MAX_ENTRY);showToast(`Kept the first ${styleN(CODEX_MAX_ENTRY)} characters`,5000);}
+  const aliases=(e.aliases||[]).map(a=>String(a).trim()).filter(a=>a&&a.toLowerCase()!==name.toLowerCase());
+  // Find it by id, in case the list changed while she was editing
+  const at=e.id?codexLib.entries.findIndex(x=>x.id===e.id):-1;
+  if(at>=0)Object.assign(codexLib.entries[at],codexClean({...codexLib.entries[at],name,aliases,kind:e.kind,text,pinned:e.pinned,editedAt:Date.now()}));
+  else codexLib.entries.push(codexClean({name,aliases,kind:e.kind,text,pinned:e.pinned,on:true,source:e.source||'typed',addedAt:Date.now()}));
+  if(!(await codexSave()))return;
+  codexEditing=null;renderStyle();styleUI();showToast('Saved to your story bible');
+}
+// A file becomes one entry, or one entry per heading when the file has headings and she says so.
+function codexSplit(html){
+  const d=new DOMParser().parseFromString(html,'text/html');const parts=[];let cur=null;const pre=[];
+  const blocks=d.body.querySelectorAll('h1,h2,h3,h4,p,li,blockquote,pre,tr');
+  for(const b of blocks){
+    if(b.closest('li,blockquote,tr')&&b.closest('li,blockquote,tr')!==b)continue;
+    const t=(b.textContent||'').replace(/\s+/g,' ').trim();if(!t)continue;
+    if(/^H[1-4]$/.test(b.tagName)){cur={name:t.slice(0,80),lines:[]};parts.push(cur);}
+    else (cur?cur.lines:pre).push(b.tagName==='LI'?'- '+t:t);
+  }
+  return {parts:parts.filter(p=>p.lines.length).map(p=>({name:p.name,text:p.lines.join('\n\n')})),pre:pre.join('\n\n'),plain:[...pre,...parts.flatMap(p=>[p.name,...p.lines])].join('\n\n')};
+}
+function codexMdHtml(text){
+  // Markdown-ish text: lines starting with # become headings
+  return text.split('\n').map(l=>{const m=l.match(/^\s{0,3}(#{1,4})\s+(.+)$/);return m?`<h${m[1].length}>${esc(m[2])}</h${m[1].length}>`:(l.trim()?`<p>${esc(l)}</p>`:'');}).join('');
+}
+async function codexUpload(ev){
+  const files=[...ev.target.files];ev.target.value='';let added=0;
+  for(const f of files){
+    const ext=(f.name.split('.').pop()||'').toLowerCase();const base=f.name.replace(/\.[^.]+$/,'');
+    codexStatus(`Reading ${f.name}…`);
+    try{
+      let html='',text='';
+      if(ext==='doc'){showToast('Old .doc files can\'t be read here. Save it as .docx or PDF and add that.',6000);continue;}
+      if(ext==='docx'){const m=await loadMammoth();const r=await m.convertToHtml({arrayBuffer:await readAsBuffer(f)});html=r.value||'';}
+      else if(ext==='html'||ext==='htm')html=await readAsText(f);
+      else if(ext==='pdf')text=await extractPdf(f);
+      else {text=await readAsText(f);if(/^\s{0,3}#{1,4}\s+\S/m.test(text))html=codexMdHtml(text);}
+      let parts=[];
+      if(html){const s=codexSplit(html);text=s.plain;parts=s.parts;
+        if(parts.length>=2){codexStatus('');
+          if(confirm(`${f.name} has ${parts.length} headings (${parts.slice(0,4).map(p=>p.name).join(', ')}${parts.length>4?'…':''}).\n\nOK: make one entry per heading, named after it.\nCancel: keep the whole file as one entry.`)){
+            if(s.pre.trim())parts.unshift({name:base,text:s.pre});
+            for(const p of parts){codexLib.entries.push(codexClean({name:p.name,text:p.text.replace(/\n{3,}/g,'\n\n').trim(),kind:'other',on:true,source:ext.toUpperCase()+' · '+base}));added++;}
+            continue;
+          }
+        }
+      }
+      text=String(text||'').replace(/\r\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+      if(!text){showToast(`No text found in ${f.name}${ext==='pdf'?'. If it\'s a scanned PDF, type or paste the entry instead.':''}`,6000);continue;}
+      if(files.length===1){codexStatus('');codexEditing={idx:null,id:null,name:base,aliases:[],kind:'character',text:text.slice(0,CODEX_MAX_ENTRY),pinned:false,source:ext.toUpperCase(),dirty:true};renderStyle();showToast('Check the name, add the other names it goes by, then save',5000);return;}
+      codexLib.entries.push(codexClean({name:base,text,kind:'other',on:true,source:ext.toUpperCase()}));added++;
+    }catch(err){console.error('story bible upload:',err);showToast(`Couldn't read ${f.name}: ${err.message||err}`,6000);}
+  }
+  codexStatus('');
+  if(added){if(await codexSave())showToast(added===1?'Added to your story bible':`Added ${added} entries. Tap each to add the other names it goes by.`,6000);}
+  renderStyle();styleUI();
+}
+async function codexToggle(i,on){const e=codexLib.entries[i];if(!e)return;e.on=!!on;await codexSave();renderStyle();styleUI();}
+async function codexPin(i){const e=codexLib.entries[i];if(!e)return;e.pinned=!e.pinned;await codexSave();renderStyle();}
+async function codexDelete(i){const e=codexLib.entries[i];if(!e)return;if(!confirm(`Delete "${e.name||'this entry'}" from your story bible? This can't be undone.`))return;codexLib.entries.splice(i,1);await codexSave();renderStyle();styleUI();}
+async function codexBudget(v){codexLib.budget=parseInt(v)||16000;await codexSave();renderStyle();}
+async function codexScan(v){codexLib.scan=parseInt(v)||6;await codexSave();renderStyle();}
+async function codexSetChat(on){const chat=getChat();if(!chat)return;codexLib.chatOn[chat.id]=!!on;await codexSave();renderStyle();styleUI();}
+function codexExport(){
+  const blob=new Blob([JSON.stringify({bloodinkStoryBible:1,savedAt:new Date().toISOString(),entries:codexLib.entries,budget:codexLib.budget,scan:codexLib.scan},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`bloodink-story-bible-${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);
+}
+async function codexImport(ev){
+  const f=ev.target.files[0];ev.target.value='';if(!f)return;
+  try{const d=JSON.parse(await readAsText(f));if(!d||!d.bloodinkStoryBible||!Array.isArray(d.entries))throw new Error('this isn\'t a Bloodink story bible copy');
+    const have=new Set(codexLib.entries.map(e=>e.id));const same=new Set(codexLib.entries.map(e=>e.name+'\u0000'+e.text));let n=0,newer=0;
+    for(const raw of d.entries){if(!raw||!String(raw.text||'').trim())continue;const e=codexClean(raw);
+      if(same.has(e.name+'\u0000'+e.text))continue;
+      if(have.has(e.id)){const k=codexLib.entries.findIndex(x=>x.id===e.id);const mine=codexLib.entries[k];
+        // Same entry edited on both devices: keep the newer edit here, never lose words silently
+        if((e.editedAt||e.addedAt||0)>(mine.editedAt||mine.addedAt||0)){codexLib.entries[k]=e;newer++;}
+        continue;}
+      codexLib.entries.push(e);n++;}
+    if(!n&&!newer){showToast('Those entries are already here');return;}
+    if(await codexSave()){renderStyle();styleUI();showToast([n?`Brought in ${n} entr${n===1?'y':'ies'}`:'',newer?`updated ${newer} with newer edits`:''].filter(Boolean).join(', '));}
+  }catch(e){showToast('Couldn\'t bring that in: '+(e.message||e),6000);}
+}
+function styleTabTo(t){
+  if(t===styleTab)return;
+  if(styleTab==='style'&&styleEditing&&styleEditing.dirty&&!confirm('Leave without saving this sample?'))return;
+  if(styleTab==='codex'&&codexEditing&&codexEditing.dirty&&!confirm('Leave without saving this entry?'))return;
+  styleEditing=null;codexEditing=null;styleTab=t;renderStyle();
+}
+function openCodex(){openStyle('codex');}
+Object.assign(window,{openCodex,styleTabTo,codexEdit,codexEditCancel,codexEditSave,codexUpload,codexToggle,codexPin,codexDelete,codexBudget,codexScan,codexSetChat,codexExport,codexImport,codexFind,showCodexInfo});
+codexLoad();
+
 // Notes for one model: her own words, sent only when that model is the one writing.
 function modelNoteText(id){const n=state.modelNotes&&state.modelNotes[String(id||'')];return String(n||'').trim();}
 function modelNoteMsg(id){const t=modelNoteText(id);return t?{role:'system',content:'[Her own instructions for you]\n'+t}:null;}
@@ -4661,12 +4921,13 @@ async function reactFollowUp(chat,msg){
   const mn=modelNoteMsg(chat.model);if(mn)msgs.push(mn);
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
   {const sm=styleMsg(chat,chat.model);if(sm)msgs.push(sm);}
+  const cx=codexFor(chat,chat.model,list,probe);if(cx.msg)msgs.push(cx.msg);
   msgs.push({role:'system',content:REACT_NOTE});
   msgs.push(...withReactNotes(smartCtx(journalCarry(chat,list),probe,mems)).map(m=>toApiMessage(m,vision)));
   msgs.push({role:'user',content:`[A note from the app, not words she typed: Lexi just reacted ${key} to your last message. That emoji is how your words landed in her, the way a look or a touch would tell you. Write to her again now, answering that feeling: let it move you, say what it stirs in you, and take it further, closer, the way a man who loves her would when he sees how she took what he said. Let it be a natural continuation of the two of you, not a new speech: don't repeat what you just said, don't describe the emoji or quote this note, and never write such notes yourself.]`});
   msg.rrFor=key;
   currentAbort=new AbortController();const signal=currentAbort.signal;
-  const am={role:'assistant',content:'',reactReply:key,model:chat.model,activeMemories:mems.map(m=>m.name)};
+  const am=cxTag({role:'assistant',content:'',reactReply:key,model:chat.model,activeMemories:mems.map(m=>m.name)},cx);
   setGenerating(true);
   try{
     const tp=await thinkParams(chat.model);
