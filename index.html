@@ -3668,7 +3668,7 @@ const REACH_DEFAULT_TOPICS=[
 const REACH_FREQ={rarely:{chance:0.25,gapH:30},sometimes:{chance:0.5,gapH:10},often:{chance:0.8,gapH:4}};
 const REACH_DEFAULTS={reachOn:true,reachFreq:'sometimes',reachCap:2,reachAway:3,reachQuietFrom:'23:00',reachQuietTo:'09:00',reachShowWords:false,reachModel:'',reachPersona:'',reachCharName:'Sephy',reachMode:'sephy',reachKey:'',reachAt:0,reachHiddenAt:0,reachLastAt:0,reachMerged:[],reachLocalLog:[],reachDeviceId:'',reachSeenAt:0,reachTopicsV:0,journalMems:[],journalMemsAt:0};
 Object.entries(REACH_DEFAULTS).forEach(([k,v])=>{if(!(k in state))state[k]=Array.isArray(v)?[]:v;});
-['reachOn','reachFreq','reachCap','reachAway','reachQuietFrom','reachQuietTo','reachShowWords','reachModel','reachPersona','reachCharName','reachMode','reachKey','reachTopics','reachAt','reachHiddenAt','reachLastAt','reachMerged','reachLocalLog','reachDeviceId','reachSeenAt','reachTopicsV','journalMems','journalMemsAt','chatBackupOn','lastExportAt'].forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
+['reachOn','reachFreq','reachCap','reachAway','reachQuietFrom','reachQuietTo','reachShowWords','reachModel','reachPersona','reachCharName','reachMode','reachKey','reachTopics','reachAt','reachHiddenAt','reachLastAt','reachMerged','reachLocalLog','reachDeviceId','reachSeenAt','reachTopicsV','journalMems','journalMemsAt','chatBackupOn','lastExportAt','reachBuzzHere'].forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
 
 let reachDraft=[],reachBusy=false,reachCfg=null,reachOutboxUnsub=null,reachCfgUnsub=null,reachOutboxItems=[];
 const reachTopicsNow=()=>Array.isArray(state.reachTopics)&&state.reachTopics.length?state.reachTopics:REACH_DEFAULT_TOPICS.map(x=>({...x}));
@@ -4122,6 +4122,7 @@ async function reachTogglePush(){
     if(old&&Notification.permission==='granted'){
       await old.unsubscribe().catch(()=>{});
       await setDoc(doc(db,'bloodink_sync',reachCfgId()),{subs:{[reachDeviceId()]:deleteField()}},{merge:true});
+      state.reachBuzzHere=false;writeSettings();
       showToast('Buzz is off on this device');reachShowPushStatus();return;
     }
     const perm=await Notification.requestPermission();
@@ -4133,6 +4134,7 @@ async function reachTogglePush(){
     if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uBytes(vapid.pub)});
     const j=sub.toJSON();
     await setDoc(doc(db,'bloodink_sync',reachCfgId()),{subs:{[reachDeviceId()]:{endpoint:j.endpoint,keys:j.keys,at:Date.now(),device:(navigator.userAgentData?.platform||navigator.platform||'').slice(0,40)}}},{merge:true});
+    state.reachBuzzHere=true;writeSettings();
     await pushReachConfig(true);
     showToast('Buzz is on for this device ✓');reachShowPushStatus();
   }catch(e){console.error('reach push:',e);showToast('Couldn\'t turn on buzz: '+e.message,6000);}
@@ -4155,12 +4157,48 @@ function copyReachCode(){
 }
 window.reachTogglePush=reachTogglePush;window.reachTestNote=reachTestNote;window.copyReachCode=copyReachCode;
 
+
+// Keeps this device's buzz working by itself. The hourly job drops a phone whose notification address has gone dead
+// (an app uninstalled, Chrome renewing it), and before this the phone stayed silent until buzz was turned on again by hand.
+// Here, each time the app opens: if notifications are allowed and buzz is wanted on this device, its live address is put back.
+let reachHealAt=0;
+async function reachHealPush(force){
+  try{
+    if(!force&&Date.now()-reachHealAt<30*60000)return;
+    if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return;
+    if(Notification.permission!=='granted'||state.reachOn===false)return;
+    for(let i=0;i<20&&!(db&&state.fbSyncKey);i++)await new Promise(r=>setTimeout(r,1000));
+    if(!db||!state.fbSyncKey)return;
+    reachHealAt=Date.now();
+    let reg=await reachRegistration();let sub=reg?await reg.pushManager.getSubscription().catch(()=>null):null;
+    // Wanted here: buzz was turned on here, or (from before this was remembered) this is a phone that still holds a buzz or allowed notifications.
+    const phone=/Android|iPhone|iPad/i.test(navigator.userAgent||'');
+    const wanted=state.reachBuzzHere===true||(state.reachBuzzHere===undefined&&(!!sub||phone));
+    if(!wanted)return;
+    const cs=await getDoc(doc(db,'bloodink_sync',reachCfgId()));const cfg=cs.exists()?cs.data():{};
+    const vapid=cfg.vapid&&cfg.vapid.pub?cfg.vapid:null;if(!vapid)return;
+    const mine=(cfg.subs||{})[reachDeviceId()];
+    const keyOk=sub&&sub.options?.applicationServerKey&&b64u(new Uint8Array(sub.options.applicationServerKey))===vapid.pub;
+    // Already on file and the same address: nothing to do.
+    if(sub&&keyOk&&mine&&mine.endpoint===sub.endpoint){if(state.reachBuzzHere!==true){state.reachBuzzHere=true;writeSettings();}return;}
+    // The job removed this device (dead address) or the key changed: start a fresh address. Otherwise reuse the live one.
+    if(sub&&(!keyOk||!mine)){await sub.unsubscribe().catch(()=>{});sub=null;}
+    if(!reg){reg=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;}
+    if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64uBytes(vapid.pub)});
+    const j=sub.toJSON();
+    await setDoc(doc(db,'bloodink_sync',reachCfgId()),{subs:{[reachDeviceId()]:{endpoint:j.endpoint,keys:j.keys,at:Date.now(),device:(navigator.userAgentData?.platform||navigator.platform||'').slice(0,40)}}},{merge:true});
+    state.reachBuzzHere=true;writeSettings();
+    console.log('Buzz: this device is ready again');
+    if(document.getElementById('reachPushStatus'))reachShowPushStatus();
+  }catch(e){console.warn('buzz heal:',e);}
+}
+
 // ── Keeping track of when she's here ──
 let reachPingAt=0;
 function reachPing(force){if(!db||!state.fbSyncKey)return;if(!force&&Date.now()-reachPingAt<120000)return;reachPingAt=Date.now();pushReachConfig(false);}
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='hidden'){state.reachHiddenAt=Date.now();writeSettings();reachPing(true);}
-  else{reachPing(true);setTimeout(reachOnReturn,1200);}
+  else{reachPing(true);setTimeout(reachOnReturn,1200);setTimeout(()=>reachHealPush(false),4000);}
 });
 setInterval(()=>{if(document.visibilityState==='visible')reachPing(false);},10*60*1000);
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='reach-open')reachOpenNewest();});
@@ -4179,6 +4217,7 @@ async function reachAfterInit(){
     const q=new URLSearchParams(location.search);
     if(q.has('reach')){history.replaceState(null,'',location.pathname);setTimeout(reachOpenNewest,2500);}
     else setTimeout(reachOnReturn,2500);
+    setTimeout(()=>reachHealPush(true),3000);
   }catch(e){console.warn('reach init:',e);}
 }
 // ── How she's feeling, the days that matter, and his voice notes ──
