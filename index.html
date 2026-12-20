@@ -402,6 +402,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
   <div class="sidebar-footer">
     <button class="sidebar-btn" onclick="openSettings()">Settings</button>
     <button class="sidebar-btn" onclick="exportData()">Export All</button>
+    <button class="sidebar-btn" onclick="exportMemories()">Back up memories</button>
   </div>
 </div>
 
@@ -2987,6 +2988,33 @@ function populateModelSelect(){const g={};MODELS.forEach(m=>{if(!g[m.provider])g
 
 function exportData(){const data={version:4,exported:new Date().toISOString(),chats:state.chats,memories:state.memories,projects:state.projects};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=`bloodink-export-${Date.now()}.json`;a.click();state.lastExportAt=Date.now();writeSettings();bkRenderSwitch();showToast('Exported');}
 window.exportData=exportData;
+// A backup of his memories alone, as a file on this device.
+function exportMemories(){const data={version:4,kind:'bloodink-memories',exported:new Date().toISOString(),memories:state.memories,journalMems:state.journalMems||[]};const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=`bloodink-memories-${new Date().toISOString().slice(0,10)}.json`;a.click();showToast(`Backed up ${state.memories.length} memories`);}
+window.exportMemories=exportMemories;
+// ── MEMORIES FROM CORPUS MUNDI ───────────────────────────────────────────────
+// Corpus Mundi (same site, same phone) leaves memories T said yes to in localStorage 'bloodink_inbox'.
+// They are only ever added: nothing here changes or removes a memory or a chat. A memory whose words he
+// already holds is skipped. Before the first one ever comes in, a copy of his memories is kept on this device.
+const CM_INBOX='bloodink_inbox';let cmDraining=false;
+async function drainCorpusInbox(){
+  if(!storageReady||cmDraining)return;let box=[];try{box=JSON.parse(localStorage.getItem(CM_INBOX)||'[]');}catch(e){return;}
+  if(!Array.isArray(box)||!box.length)return;cmDraining=true;
+  try{
+    if(!(await idbGet('memBackupBeforeCorpus')))await idbSet('memBackupBeforeCorpus',{at:Date.now(),memories:JSON.parse(JSON.stringify(state.memories||[]))});
+    const norm=t=>String(t||'').toLowerCase().replace(/\s+/g,' ').trim();const done=[];let added=0;
+    for(const it of box){if(!it||!it.id||!norm(it.content)){if(it&&it.id)done.push(it.id);continue;}
+      const dup=state.memories.some(x=>x&&(x.fromCorpus===it.id||norm(x.content)===norm(it.content)));
+      if(!dup){state.memories.push({id:newId(),name:String(it.name||it.content).slice(0,80),content:String(it.content),keywords:Array.isArray(it.keywords)?it.keywords.slice(0,8):[],priority:'medium',pinned:false,createdAt:it.at||Date.now(),source:'Corpus Mundi',fromCorpus:it.id});added++;}
+      done.push(it.id);}
+    if(added)await flushSave();
+    let now=[];try{now=JSON.parse(localStorage.getItem(CM_INBOX)||'[]');}catch(e){}
+    const left=(Array.isArray(now)?now:[]).filter(x=>x&&!done.includes(x.id));
+    if(left.length)localStorage.setItem(CM_INBOX,JSON.stringify(left));else localStorage.removeItem(CM_INBOX);
+    if(added){try{updateMemoryCount();}catch(_){}showToast(added===1?'1 memory from Corpus Mundi':added+' memories from Corpus Mundi');}
+  }catch(e){console.warn('Corpus Mundi memories:',e);}
+  cmDraining=false;
+}
+window.addEventListener('storage',e=>{if(e.key===CM_INBOX)drainCorpusInbox();});
 // ── IMPORT ───────────────────────────────────────────────────────────────────
 function newId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
 
@@ -3404,6 +3432,8 @@ function storeListen(){
   try{storeBC=new BroadcastChannel('bloodink-store');storeBC.onmessage=e=>{const d=e.data||{};if(d.t==='saved'&&d.from!==copyId){clearTimeout(storeNudge);storeNudge=setTimeout(()=>{writeSettings();storeSync();},300);}};}catch(_){}
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&storageReady){writeSettings();storeSync();}});
   window.addEventListener('focus',()=>{if(storageReady){writeSettings();storeSync();}});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(drainCorpusInbox,800);});
+  window.addEventListener('focus',()=>setTimeout(drainCorpusInbox,800));
 }
 
 // ── CHAT BACKUP ──────────────────────────────────────────────────────────────
@@ -3548,6 +3578,7 @@ async function loadState(){
   storageReady=true;
   writeSettings();
   storeListen();
+  setTimeout(drainCorpusInbox,1500);
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 }
 window.addEventListener('beforeunload',()=>{if(storageReady)writeSettings();});
