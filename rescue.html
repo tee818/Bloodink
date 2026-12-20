@@ -52,8 +52,8 @@ function srcName(s){return s==='idb:data'?'Bloodink\'s saved chats on this devic
 let groups=[];
 function render(){
   const by={};
-  found.forEach(f=>{(by[f.day]=by[f.day]||[]).push(f);});
-  groups=Object.keys(by).sort().reverse().map(d=>({day:d,copies:by[d].sort((a,b)=>b.chat.messages.length-a.chat.messages.length)}));
+  found.filter(f=>f.chat.messages.some(m=>m&&text(m).trim())).forEach(f=>{(by[f.day]=by[f.day]||[]).push(f);});
+  groups=Object.keys(by).sort((a,b)=>(b==='before'?'0':b).localeCompare(a==='before'?'0':a)).map(d=>({day:d,copies:by[d].sort((a,b)=>b.chat.messages.length-a.chat.messages.length)}));
   if(!groups.length){out.innerHTML='<div class="card"><h2>No journal found on this device</h2><p class="soft">Bloodink has nothing saved for Our journal in this browser. If you use Bloodink in another browser, open this page there.</p></div>';return;}
   let h='<div class="card"><button onclick="saveAll()">Save every copy to my phone</button><p class="soft">Downloads one file with every journal copy found here, so nothing can be lost while it gets fixed.</p></div>';
   groups.forEach((g,gi)=>{
