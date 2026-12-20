@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Find lost journal days</title>
+<meta name="robots" content="noindex">
+<style>
+:root{color-scheme:dark;--bg:#0d0709;--panel:#1a0f12;--line:#3a2228;--ink:#f3e6e3;--soft:#c6aeb0;--blood:#b3122e;--blood2:#e0314f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(120% 60% at 50% 0,#2a0d14 0,var(--bg) 60%);color:var(--ink);font:16px/1.55 system-ui,sans-serif;min-height:100vh}
+main{max-width:720px;margin:0 auto;padding:24px 16px 60px}
+h1{font:600 30px/1.1 Georgia,serif;margin:0 0 8px}
+h2{font:600 21px/1.2 Georgia,serif;margin:0 0 6px}
+.soft{color:var(--soft);font-size:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+.best{border-color:var(--blood2)}
+button{font:500 15px system-ui,sans-serif;background:var(--blood);color:#fff;border:0;border-radius:999px;padding:10px 16px;margin:6px 6px 0 0}
+button.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.msg{border-top:1px solid var(--line);padding:10px 0;white-space:pre-wrap;word-wrap:break-word}
+.who{font-size:12px;color:var(--soft);text-transform:uppercase;letter-spacing:.06em}
+</style>
+</head>
+<body>
+<main>
+<h1>Find lost journal days</h1>
+<p class="soft">This page only looks. It reads what Bloodink has kept on this device and shows every copy of Our journal it finds, longest first. It doesn't change or save anything unless you tap the one button that says it does.</p>
+<div id="out"><p class="soft">Looking…</p></div>
+</main>
+<script>
+const out=document.getElementById('out');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const found=[];        // {day,id,source,chat}
+function dayOf(id){const m=/^bloodink-journal-(\d{8})/.exec(String(id||''));return m?m[1]:'before';}
+function scan(v,source,depth=0){
+  if(!v||typeof v!=='object'||depth>6)return;
+  if(Array.isArray(v)){v.forEach(x=>scan(x,source,depth+1));return;}
+  if(typeof v.id==='string'&&v.id.startsWith('bloodink-journal')&&Array.isArray(v.messages)){found.push({day:dayOf(v.id),id:v.id,source,chat:v});return;}
+  for(const k of Object.keys(v))scan(v[k],source,depth+1);
+}
+function idbAll(){return new Promise(res=>{let r;try{r=indexedDB.open('bloodink');}catch(_){res({});return;}
+  r.onupgradeneeded=()=>{try{r.transaction.abort();}catch(_){} res({});};
+  r.onerror=()=>res({});
+  r.onsuccess=()=>{const d=r.result;if(!d.objectStoreNames.contains('kv')){d.close();res({});return;}
+    const st=d.transaction('kv','readonly').objectStore('kv'),o={};const c=st.openCursor();
+    c.onsuccess=()=>{const cur=c.result;if(cur){o[String(cur.key)]=cur.value;cur.continue();}else{d.close();res(o);}};
+    c.onerror=()=>{d.close();res(o);};};
+});}
+function niceDay(d){if(d==='before')return 'Before daily entries';const dt=new Date(+d.slice(0,4),+d.slice(4,6)-1,+d.slice(6,8));return dt.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});}
+function text(m){const c=m&&m.content;if(typeof c==='string')return c;if(Array.isArray(c))return c.map(x=>x&&x.text||'').join(' ');return '';}
+function srcName(s){return s==='idb:data'?'Bloodink\'s saved chats on this device':s.startsWith('idb:')?'Bloodink storage ('+s.slice(4)+')':s.startsWith('ls:')?'Older backup on this device ('+s.slice(3)+')':s;}
+let groups=[];
+function render(){
+  const by={};
+  found.forEach(f=>{(by[f.day]=by[f.day]||[]).push(f);});
+  groups=Object.keys(by).sort().reverse().map(d=>({day:d,copies:by[d].sort((a,b)=>b.chat.messages.length-a.chat.messages.length)}));
+  if(!groups.length){out.innerHTML='<div class="card"><h2>No journal found on this device</h2><p class="soft">Bloodink has nothing saved for Our journal in this browser. If you use Bloodink in another browser, open this page there.</p></div>';return;}
+  let h='<div class="card"><button onclick="saveAll()">Save every copy to my phone</button><p class="soft">Downloads one file with every journal copy found here, so nothing can be lost while it gets fixed.</p></div>';
+  groups.forEach((g,gi)=>{
+    h+=`<div class="card ${gi===0?'best':''}"><h2>${esc(niceDay(g.day))}</h2>`;
+    g.copies.forEach((f,ci)=>{const ms=f.chat.messages.filter(m=>m&&text(m).trim());const her=ms.filter(m=>m.role==='user').length;
+      h+=`<p class="soft">${ci===0?'<b>Longest copy</b>: ':''}${ms.length} messages (yours ${her}, his ${ms.length-her}) · ${esc(srcName(f.source))}${/-e\d+$/.test(f.id)?' · kept as an earlier version':''}</p>`+
+         `<button class="ghost" onclick="show(${gi},${ci})">Read this copy</button><div id="r${gi}_${ci}"></div>`;});
+    h+='</div>';
+  });
+  if(found.some(f=>f.source==='idb:data'&&f.day==='20261219'))h+=`<div class="card"><h2>Is Bloodink still open in another tab?</h2><p class="soft">If Chrome still has another Bloodink tab or window open from yesterday, it may hold the whole day. Tap this first, then switch to that tab. It marks the short copy saved here as older, so that tab keeps its own longer copy instead of taking the short one. This is the only button here that changes anything.</p><button onclick="protect()">Get other tabs ready</button><span id="pr" class="soft"></span></div>`;
+  out.innerHTML=h;
+}
+function protect(){const r=indexedDB.open('bloodink');r.onsuccess=()=>{const d=r.result,tx=d.transaction('kv','readwrite'),st=tx.objectStore('kv'),q=st.get('data');
+  q.onsuccess=()=>{const v=q.result;if(!v||!Array.isArray(v.chats))return;let n=0;v.chats.forEach(c=>{if(c&&c.id==='bloodink-journal-20261219'){c.updatedAt=1;n++;}});if(n)st.put(v,'data');};
+  tx.oncomplete=()=>{d.close();document.getElementById('pr').textContent=' Done. Now switch to the other Bloodink tab.';};};}
+function show(gi,ci){const f=groups[gi].copies[ci],el=document.getElementById('r'+gi+'_'+ci);
+  if(el.innerHTML){el.innerHTML='';return;}
+  el.innerHTML=f.chat.messages.filter(m=>m&&text(m).trim()).map(m=>`<div class="msg"><div class="who">${m.role==='user'?'You':'Him'}</div>${esc(text(m))}</div>`).join('');}
+function saveAll(){
+  const payload={kind:'bloodink-journal-rescue',savedAt:Date.now(),copies:found.map(f=>({source:f.source,chat:f.chat}))};
+  const b=new Blob([JSON.stringify(payload)],{type:'application/json'});const a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download='bloodink-journal-rescue-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);
+}
+(async()=>{
+  try{const all=await idbAll();for(const k of Object.keys(all))scan(all[k],'idb:'+k);}catch(e){console.warn(e);}
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!/bloodink/i.test(k))continue;const v=localStorage.getItem(k);if(!v||v.indexOf('bloodink-journal')<0)continue;try{scan(JSON.parse(v),'ls:'+k);}catch(_){}}}catch(e){console.warn(e);}
+  render();
+})();
+</script>
+</body>
+</html>
