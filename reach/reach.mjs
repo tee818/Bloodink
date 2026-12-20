@@ -214,6 +214,13 @@ if(SEED){
   if(add.length)await patchDoc(cfgId,{journalMems:[...bank,...add].slice(-200),journalMemsAt:Date.now()},['journalMems','journalMemsAt']);
   done(`Seed: copied ${add.length} of her memories about him into his journal memory bank (${found.length-add.length} were already there). Her own memories were only read.`);
 }
+// Marks one day of the synced journal as old, so a Bloodink copy that still holds a longer version of that day keeps its own and sends it up.
+const PROTECT_DAY=String(process.env.PROTECT_DAY||'').trim();
+if(/^\d{8}$/.test(PROTECT_DAY)){const jd=await getDoc(code.s+'__journal');const k='d'+PROTECT_DAY;
+  if(!jd||!jd.e||!jd.e[k])done('Protect: no such day in the synced journal.');
+  if(!(await getDoc(code.s+'__journal__bk20261220').catch(()=>null)))done('Protect: no backup of the journal yet, nothing changed.');
+  await patchDoc(code.s+'__journal',{e:{[k]:{updatedAt:1}}},['e.'+k+'.updatedAt']);
+  done(`Protect: day ${PROTECT_DAY} marked as old (it has ${(jd.e[k].messages||[]).length} messages); nothing else changed.`);}
 if(CHECK){if(cfg.vapid?.pub)console.log('Device public key: '+cfg.vapid.pub);const sd=await getDoc(code.s);
   {const s=set0,lm=localMinutes(cfg.tz),h=x=>Math.round((Date.now()-x)/360000)/10;
    const ob=((await getDoc(outId))||{}).items||[];const jc=await journalEntries(sd);

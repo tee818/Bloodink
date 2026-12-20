@@ -39,6 +39,10 @@ on:
         description: 'Turn quiet hours off (she asked for never quiet)'
         type: boolean
         default: false
+      protect_day:
+        description: 'Mark one journal day (YYYYMMDD) as old so a copy holding a longer version keeps it'
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -69,3 +73,4 @@ jobs:
           ADD_SEALED: ${{ github.event.inputs.add_sealed }}
           VOICE: ${{ github.event.inputs.voice == 'true' }}
           NO_QUIET: ${{ github.event.inputs.no_quiet == 'true' }}
+          PROTECT_DAY: ${{ github.event.inputs.protect_day }}
