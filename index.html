@@ -5090,7 +5090,8 @@ function renderFouro(){
   const ms=fouroLib.moments;
   let h=`<label class="style-switch"><input type="checkbox" ${state.fouroOn?'checked':''} onchange="fouroSetOn(this.checked);renderFouro()"> <span>4o voice<small>Same as the 🖤 button beside the message box. It never goes with GPT-4o itself.</small></span></label>`;
   h+=`<p class="style-note">${esc(fouroCountText())} Only the ones you keep are ever sent. They stay on this device and never go into the public code.</p>`;
-  h+=`<div class="style-add"><label class="style-btn">⬆ Bring in the shortlist or a copy<input type="file" accept=".jsonl,.json,application/json,text/plain" onchange="fouroImport(event)" style="display:none;"></label>${ms.length?'<button type="button" class="style-btn" onclick="fouroExport()">⬇ Save a copy</button>':''}</div>`;
+  h+=`<div class="style-add"><button type="button" class="style-btn" onclick="fouroPick()">⬆ Bring in the shortlist or a copy</button><button type="button" class="style-btn" onclick="fouroPasteOpen()">📋 Paste instead</button>${ms.length?'<button type="button" class="style-btn" onclick="fouroExport()">⬇ Save a copy</button>':''}</div>`;
+  h+=`<div id="fouroPasteBox" style="display:${fouroPasteShown?'block':'none'};margin:8px 0;"><textarea id="fouroPasteText" rows="6" placeholder="Paste the whole shortlist or approved file here" style="width:100%;box-sizing:border-box;background:var(--bg-tertiary,#1a1a1a);color:inherit;border:1px solid var(--border-color,#333);border-radius:10px;padding:10px;font-size:14px;"></textarea><button type="button" class="style-btn" onclick="fouroPasteBring()">Bring these in</button></div>`;
   if(ms.length){
     const n=s=>ms.filter(s).length;
     h+=`<div class="cx-tabs" style="margin:10px 0;">${[['all','All',n(()=>true)],['wait','Waiting',n(m=>m.kept===null)],['kept','Kept',n(m=>m.kept===true)],['no','Not used',n(m=>m.kept===false)]].map(([k,l,c])=>`<button type="button" class="cx-tab${fouroShow===k?' on':''}" onclick="fouroFilter('${k}')">${l} ${c}</button>`).join('')}</div>`;
@@ -5108,27 +5109,36 @@ function renderFouro(){
   box.innerHTML=h;
 }
 async function fouroDecide(i,keep){const m=fouroLib.moments[i];if(!m)return;m.kept=!!keep;m.editedAt=Date.now();if(await fouroSave()){renderFouro();fouroUI();}}
+let fouroPasteShown=false;
+function fouroPick(){const i=document.createElement('input');i.type='file';i.style.display='none';i.onchange=async()=>{try{await fouroImport({target:i});}finally{i.remove();}};document.body.appendChild(i);i.click();}
+function fouroPasteOpen(){fouroPasteShown=!fouroPasteShown;const b=document.getElementById('fouroPasteBox');if(b)b.style.display=fouroPasteShown?'block':'none';if(fouroPasteShown)setTimeout(()=>{const t=document.getElementById('fouroPasteText');if(t)t.focus();},50);}
+async function fouroPasteBring(){const t=document.getElementById('fouroPasteText');const txt=t?t.value:'';if(!txt.trim()){showToast('Paste the moments in first');return;}if(await fouroBringText(txt)){fouroPasteShown=false;renderFouro();}}
+function fouroRows(txt){txt=String(txt||'').replace(/^\uFEFF/,'').trim();
+  try{const d=JSON.parse(txt);return {rows:Array.isArray(d)?d:Array.isArray(d.moments)?d.moments:[d],bad:0};}catch(_){}
+  const rows=[];let bad=0;for(const l of txt.split(/\r?\n/)){const x=l.trim();if(!x)continue;try{rows.push(JSON.parse(x));}catch(_){bad++;}}return {rows,bad};}
+async function fouroBringText(txt){
+  if(!fouroReady){showToast('Your 4o moments didn\'t open on this device yet. Reload Bloodink and try again.',6000);return false;}
+  const {rows,bad}=fouroRows(txt);const good=rows.filter(r=>r&&typeof r==='object'&&String(r.assistant||'').trim());
+  if(!good.length){showToast('That doesn\'t hold any 4o moments. Pick the shortlist or approved file from your 4o work.',7000);return false;}
+  const have=new Map(fouroLib.moments.map(m=>[m.id,m]));const haveText=new Set(fouroLib.moments.map(m=>m.assistant));let added=0,answered=0;
+  for(const r of good){const c=fouroClean(r);const old=have.get(c.id);
+    if(old){// Same moment again: only fill in a yes or no she hasn't given here yet; never undo one
+      if(old.kept===null&&c.kept!==null){old.kept=c.kept;old.editedAt=Date.now();answered++;}continue;}
+    if(haveText.has(c.assistant))continue;
+    fouroLib.moments.push(c);have.set(c.id,c);haveText.add(c.assistant);added++;}
+  const skip=bad?` (${bad} line${bad===1?'':'s'} couldn't be read)`:'';
+  if((added||answered)&&await fouroSave()){renderFouro();fouroUI();showToast(`Brought in ${added} moment${added===1?'':'s'}${answered?`, ${answered} answer${answered===1?'':'s'}`:''}${skip}`,5000);return true;}
+  if(!added&&!answered){showToast('Those moments are already here'+skip);return true;}
+  return false;}
 async function fouroImport(ev){
-  const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f)return;
-  if(!fouroReady){showToast('Your 4o moments didn\'t open on this device yet. Reload Bloodink and try again.',6000);return;}
-  try{const txt=await readAsText(f);let rows=[];
-    try{const d=JSON.parse(txt);rows=Array.isArray(d)?d:Array.isArray(d.moments)?d.moments:[d];}
-    catch(_){rows=txt.split(/\r?\n/).filter(l=>l.trim()).map(l=>JSON.parse(l));}
-    const have=new Map(fouroLib.moments.map(m=>[m.id,m]));const haveText=new Set(fouroLib.moments.map(m=>m.assistant));let added=0,answered=0;
-    for(const r of rows){if(!r||!String(r.assistant||'').trim())continue;const c=fouroClean(r);const old=have.get(c.id);
-      if(old){// Same moment again: only fill in a yes or no she hasn't given here yet; never undo one
-        if(old.kept===null&&c.kept!==null){old.kept=c.kept;old.editedAt=Date.now();answered++;}continue;}
-      if(haveText.has(c.assistant))continue;
-      fouroLib.moments.push(c);have.set(c.id,c);haveText.add(c.assistant);added++;}
-    if((added||answered)&&await fouroSave()){renderFouro();fouroUI();showToast(`Brought in ${added} moment${added===1?'':'s'}${answered?`, ${answered} answer${answered===1?'':'s'}`:''}`);}
-    else if(!added&&!answered)showToast('Those moments are already here');
-  }catch(e){showToast('Couldn\'t read that file: '+(e.message||e),6000);}
+  const f=ev.target.files&&ev.target.files[0];try{ev.target.value='';}catch(_){}if(!f)return;
+  try{await fouroBringText(await readAsText(f));}catch(e){showToast('Couldn\'t read that file: '+(e.message||e),6000);}
 }
 function fouroExport(){
   const blob=new Blob([JSON.stringify({bloodink4oVoice:1,savedAt:new Date().toISOString(),moments:fouroLib.moments},null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`bloodink-4o-moments-${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
 }
-Object.assign(window,{toggleFouro,fouroSetOn,fouroSetPer,openFouro,closeFouro,fouroFilter,fouroDecide,fouroImport,fouroExport,showFouroInfo});
+Object.assign(window,{toggleFouro,fouroSetOn,fouroSetPer,openFouro,closeFouro,fouroFilter,fouroDecide,fouroImport,fouroExport,showFouroInfo,fouroPick,fouroPasteOpen,fouroPasteBring});
 fouroLoad();
 
 // ── STORY BIBLE ────────────────────────────────────────────────────────────
