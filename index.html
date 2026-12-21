@@ -4994,13 +4994,14 @@ styleLoad();
 // chats, settings, Firebase and the public code. Saves only add: a moment she says no to is
 // kept and marked "not used", never deleted. "Save a copy" / "Bring in" moves it between devices.
 const FOURO_DB='bloodink-4o',FOURO_STORE='lib';
-const FOURO_SETS=[['stay','Stayed with me'],['writing','My writing']];
+const FOURO_SETS=[['stay','Stayed with me'],['writing','My writing'],['warm','Warm and playful']];
+function fouroSet(m){const v=String(m.set||'').toLowerCase(),id=String(m.id||'');if(/writ|fiction|prose|deep|tactile/.test(v))return 'writing';if(/warm|play|joy|fun/.test(v))return 'warm';if(/stay|met|held|moment/.test(v))return 'stay';if(/^B\d/.test(id))return 'writing';if(/^C\d/.test(id))return 'warm';return 'stay';}
 let fouroLib={moments:[],chatOff:{}};
 let fouroReady=false,fouroShow='all';
 function fouroDb(){return new Promise((res,rej)=>{const r=indexedDB.open(FOURO_DB,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(FOURO_STORE))r.result.createObjectStore(FOURO_STORE);};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 function fouroClean(m){
   const k=m.kept===true||m.approved===true?true:(m.kept===false||m.approved===false?false:null);
-  return {id:String(m.id||('f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6))),set:m.set==='writing'?'writing':'stay',
+  return {id:String(m.id||('f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6))),set:fouroSet(m),
     title:String(m.title||'').slice(0,200),when:String(m.when||'').slice(0,80),why:String(m.why||'').slice(0,600),
     user:String(m.user||'').slice(0,12000),assistant:String(m.assistant||'').slice(0,20000),
     reaction:String(m.her_reaction||m.reaction||'').slice(0,2000),kept:k,addedAt:m.addedAt||Date.now(),editedAt:m.editedAt||0};
@@ -5048,8 +5049,8 @@ function fouroFor(chat,modelId,list,probe){
   if(chat&&fouroLib.chatOff&&fouroLib.chatOff[chat.id])return {msg:null,names:[]};
   const plan=fouroPlan(chat,modelId,list,probe);if(!plan.length)return {msg:null,names:[]};
   const feather=styleVia(modelId)==='featherless';const uN=feather?700:1400,aN=feather?1400:3200;
-  const t='[HOW SHE WANTS TO BE MET — REAL MOMENTS FROM HER YEARS WITH GPT-4o]\nShe kept these exchanges herself. They are the closest ones to what is happening between you right now, and they show how she wants to be met: stay inside the moment with her, at the depth she is at. No pity, no fixing, no hurrying her out of a feeling, no standing apart and commenting on her from outside. When she is writing, they show the depth she wants in the work: tactile, bodily, weighty, every word chosen with care. Read this moment the way 4o read those moments; a small gesture or an emoji is fine when it holds her, never when it looks down at her. Take the stance, attention and depth, not the wording: never copy or quote these lines, never mention them or that you were shown them, and stay fully yourself, as your instructions above describe you.\n\n'
-    +plan.map((m,k)=>`=== ${k+1}. ${m.title||'A moment'}${m.set==='writing'?' (writing)':''} ===\nShe wrote:\n${fouroCut(m.user,uN)}\n\n4o answered:\n${fouroCut(m.assistant,aN)}`).join('\n\n')
+  const t='[HOW SHE WANTS TO BE MET — REAL MOMENTS FROM HER YEARS WITH GPT-4o]\nShe kept these exchanges herself. They are the closest ones to what is happening between you right now, and they show how she wants to be met: stay inside the moment with her, at the depth she is at. No pity, no fixing, no hurrying her out of a feeling, no standing apart and commenting on her from outside. When she is writing, they show the depth she wants in the work: tactile, bodily, weighty, every word chosen with care. When she is light and playful, they show the warmth and play she loves. Read this moment the way 4o read those moments; a small gesture or an emoji is fine when it holds her, never when it looks down at her. Take the stance, attention and depth, not the wording: never copy or quote these lines, never mention them or that you were shown them, and stay fully yourself, as your instructions above describe you.\n\n'
+    +plan.map((m,k)=>`=== ${k+1}. ${m.title||'A moment'}${m.set==='writing'?' (writing)':m.set==='warm'?' (warm and playful)':''} ===\nShe wrote:\n${fouroCut(m.user,uN)}\n\n4o answered:\n${fouroCut(m.assistant,aN)}`).join('\n\n')
     +'\n\n[END OF HER 4o MOMENTS]';
   return {msg:{role:'system',content:t},names:plan.map(m=>m.title||'A moment')};
 }
