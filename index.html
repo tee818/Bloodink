@@ -207,7 +207,7 @@ html,body{height:100%;background:var(--bg-primary);color:var(--text-primary);fon
 .style-busy{color:var(--accent);font-size:13px;margin:0 0 10px}
 .cx-tabs{display:flex;gap:6px;flex-wrap:wrap;min-width:0}.cx-tab{background:var(--bg-tertiary);color:var(--text-secondary);border:1px solid var(--border);border-radius:16px;padding:7px 12px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap}.cx-tab.on{border-color:var(--accent);color:var(--text-primary);background:var(--bg-secondary)}.cx-pin{opacity:.35}.cx-pin.on{opacity:1}.cx-chip{cursor:pointer;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:400px){.input-action-btn{padding:5px}}
-@media(max-width:560px){.header{padding:12px 10px}.header-left{gap:8px}.header-right{gap:6px}.jr-lbl{display:none}.logo{font-size:20px}}
+@media(max-width:560px){.header{padding:10px 8px;gap:6px}.header-left{gap:6px;min-width:0;flex:1 1 auto}.header-right{gap:2px;flex:0 0 auto}.jr-lbl{display:none}.logo{font-size:18px!important}.header .menu-btn{font-size:14px;padding:6px}.header-left .menu-btn{font-size:20px}.header .theme-toggle{white-space:nowrap}.hdr-cmp,.hdr-srch{display:none}#quickModelSwitch{max-width:96px!important;min-width:0}.th-lbl{display:none}}
 .jd-page{max-width:760px;display:flex;flex-direction:column;overflow:hidden;padding:18px;width:100%;height:90vh}
 @media(max-width:768px){.jd-page{height:96vh;max-height:96vh;padding:14px}}
 .jd-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.jd-tools .form-input{flex:1;min-width:130px;margin:0}
@@ -330,12 +330,12 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       <div class="logo" onclick="showHomepage()">Bloodink</div>
       <button class="theme-toggle jr-top" onclick="openJournalDays()" title="Our journal" style="font-size:12px;padding:4px 10px;">🖤<span class="jr-lbl"> Journal</span></button>
       <select class="theme-toggle" id="quickModelSwitch" onchange="switchModel(this.value)" style="max-width:150px;font-size:11px;padding:4px 8px;"></select>
-      <button class="theme-toggle" onclick="openCompare()" title="Send one message to several models" style="font-size:11px;padding:4px 10px;">Compare</button>
+      <button class="theme-toggle hdr-cmp" onclick="openCompare()" title="Send one message to several models" style="font-size:11px;padding:4px 10px;">Compare</button>
     </div>
     <div class="header-right">
       <div class="sync-status" id="syncStatus">Not connected</div>
       <button class="theme-toggle" onclick="cycleTheme()" id="themeBtn">◐ Dark</button>
-      <button class="menu-btn" onclick="openSearch()">Search</button>
+      <button class="menu-btn hdr-srch" onclick="openSearch()">Search</button>
       <button class="menu-btn" onclick="openSettings()">Settings</button>
       <button class="new-chat-btn" onclick="createNewChat()">New chat</button>
     </div>
@@ -405,6 +405,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     <button class="sidebar-btn" onclick="openMemories()">Memories (<span id="memoryCount">0</span>)</button>
     <button class="sidebar-btn" onclick="openReader()">📖 Read to me</button>
     <button class="sidebar-btn" onclick="openMemPage('main',true)">💭 Create Memory</button>
+    <button class="sidebar-btn" onclick="openCompare()">⚖ Compare models</button>
     <button class="sidebar-btn" onclick="openConvoIndex()">🗂 Conversation Index</button>
     <button class="sidebar-btn" onclick="runMergePreview()">🔗 Merge Memories</button>
     <button class="sidebar-btn" onclick="openImport()">Import JSON</button>
@@ -1384,7 +1385,7 @@ window.startApp=startApp;
 
 function cycleTheme(){const t=['dark','twilight','light'];state.theme=t[(t.indexOf(state.theme)+1)%t.length];applyTheme();saveLocal();}
 window.cycleTheme=cycleTheme;
-function applyTheme(){document.documentElement.setAttribute('data-theme',state.theme);document.getElementById('themeBtn').textContent={dark:'◐ Dark',twilight:'◑ Twilight',light:'◯ Light'}[state.theme];}
+function applyTheme(){document.documentElement.setAttribute('data-theme',state.theme);{const t={dark:['◐','Dark'],twilight:['◑','Twilight'],light:['◯','Light']}[state.theme]||['◐','Dark'];const b=document.getElementById('themeBtn');b.innerHTML=t[0]+'<span class="th-lbl"> '+t[1]+'</span>';b.title=t[1]+' theme';}}
 
 function renderProjects(){document.getElementById('projectBar').innerHTML=state.projects.map(p=>`<button class="project-tab ${p.id===state.activeProjectId?'active':''}" onclick="switchProject('${p.id}')" style="${p.id===state.activeProjectId?`background:${p.color}`:''};">${p.name}</button>`).join('');}
 function switchProject(id){state.activeProjectId=id;renderProjects();try{styleUI();}catch(_){}renderChatList();showHomepage();saveLocal();}
