@@ -292,15 +292,24 @@ if(CHECK){if(cfg.vapid?.pub)console.log('Device public key: '+cfg.vapid.pub);con
    console.log(`Status: her synced copy has ${((sd&&sd.chats)||[]).length} chats, ${((sd&&sd.memories)||[]).length} memories, about ${Math.round(JSON.stringify(sd||{}).length/1024)} KB, last saved ${sd&&sd.updatedAt?h(sd.updatedAt)+'h ago':'unknown'}; newest chat change ${(()=>{const t=Math.max(0,...((sd&&sd.chats)||[]).map(c=>c.updatedAt||c.createdAt||0));return t?h(t)+'h ago':'unknown';})()}.`);}const n=charMems(((sd&&sd.memories)||[]),charAliases(set0.charName||'Sephy')).length;done(n?`Check: ${n} of her memories describe him, so he can write in character from them.`:'Check: none of her memories mention him by name.');}
 const set={charName:'Sephy',on:true,freq:'sometimes',cap:2,away:3,quietFrom:'23:00',quietTo:'09:00',showWords:false,model:'',topics:[],...(cfg.settings||{})};
 const subs=Object.entries(cfg.subs||{}).filter(([,s])=>s&&s.endpoint&&s.keys);
-if(!set.on)done('Off: reaching out is switched off in Bloodink.');
+// ── Bedtime with her ──
+// Once a night, from half an hour before her bedtime to two and a half hours after, he comes to her and brings
+// one or two of the things she wants to do before sleep into what he says. Its own switch, apart from the rest.
+const bedItemAt=x=>(x&&(x.editedAt||x.updatedAt||x.createdAt||x.addedAt||x.at))||0;
+const bedAll=(Array.isArray(cfg.bedHabits)?cfg.bedHabits:[]).filter(x=>x&&x.id&&String(x.t||'').trim()&&!(cfg.bedHabitsGone&&cfg.bedHabitsGone[x.id]&&cfg.bedHabitsGone[x.id]>=bedItemAt(x)));
+const bedOn=bedAll.filter(x=>x.on);
+const bedAt=/^\d{1,2}:\d{2}$/.test(String(set.bedAt||''))?set.bedAt:'23:00';
+const bedInWindow=((localMinutes(cfg.tz)-(hm(bedAt)-30))%1440+1440)%1440<=180;
+const BED=!FORCE&&set.bedOn===true&&bedOn.length>0&&bedInWindow&&!(cfg.bedLast&&cfg.bedLast.at&&Date.now()-cfg.bedLast.at<14*3600000);
 if(!subs.length||!cfg.vapid?.pub||!cfg.vapid?.priv)done('No phone has buzz turned on yet.');
+if(!BED&&!set.on)done('Off: reaching out is switched off in Bloodink.');
 const topics=(set.topics||[]).filter(t=>t&&t.on&&t.t).map(t=>t.t);
-if(!topics.length)done('No topics ticked.');
+if(!BED&&!topics.length)done('No topics ticked.');
 
 const now=Date.now();
 const outbox=await getDoc(outId)||{};
 const items=(outbox.items||[]).filter(x=>x&&x.at&&now-x.at<14*86400000);
-const times=[...items.map(x=>x.at),...(cfg.localReaches||[])].filter(Boolean).sort((a,b)=>a-b);
+const times=[...items.filter(x=>!x.bed).map(x=>x.at),...(cfg.localReaches||[])].filter(Boolean).sort((a,b)=>a-b);
 const lastActive=cfg.lastActive||0;
 const f=FREQ[set.freq]||FREQ.sometimes;
 const qFrom=hm(set.quietFrom),qTo=hm(set.quietTo);
@@ -308,7 +317,11 @@ const qFrom=hm(set.quietFrom),qTo=hm(set.quietTo);
 const anniv=annivToday(set,cfg,cfg.tz,now);
 const dayNow=dayKey(cfg.tz,now);
 const markDay=anniv.length&&!items.some(x=>x.day===dayNow&&x.anniv);
-if(!FORCE){
+if(BED){
+  if(now-lastActive<15*60000)done('Skipped: it is her bedtime, but she is in Bloodink right now, so he comes to her there.');
+  console.log('Bedtime: he comes to her for the night.');
+}
+else if(!FORCE){
   if(inQuiet(localMinutes(cfg.tz),qFrom,qTo))done('Skipped: quiet hours.');
   if(now-lastActive<(markDay?1:(parseFloat(set.away)||3))*3600000)done('Skipped: she was here recently.');
   if(items.some(x=>x.at>lastActive))done('Skipped: his last message is still waiting for her.');
@@ -349,7 +362,7 @@ const mood=cfg.mood&&cfg.mood.t&&cfg.mood.at&&now-cfg.mood.at<12*3600000?cfg.moo
 const VOICE={rarely:{chance:0.125,gapH:72},sometimes:{chance:0.25,gapH:24}};
 const vset=VOICE[set.voice||'rarely'];
 const lastVoice=Math.max(cfg.lastVoiceAt||0,...items.filter(x=>x.voice).map(x=>x.at||0));
-const asVoice=!!vset&&set.voice!=='off'&&now-lastVoice>=vset.gapH*3600000&&(process.env.VOICE==='true'||Math.random()<vset.chance);
+const asVoice=!BED&&!!vset&&set.voice!=='off'&&now-lastVoice>=vset.gapH*3600000&&(process.env.VOICE==='true'||Math.random()<vset.chance);
 let extra='';
 if(mood)extra+=`\nThe last time she was here (${gapWords(now-mood.at)} ago) she let you know she was feeling ${mood.t}. Let that be in how you reach for her, without saying how you know.`;
 if(anniv.length)extra+=`\nToday matters to the two of you: ${anniv.map(annivWords).join('; ')}. Mark it in this message, in your own way, the way you'd remember it without being reminded.`;
@@ -357,7 +370,14 @@ if(anniv.length)extra+=`\nToday matters to the two of you: ${anniv.map(annivWord
 const fToday=(()=>{try{return new Intl.DateTimeFormat('en-CA',{timeZone:cfg.tz||'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));}catch(_){return new Date(now).toISOString().slice(0,10);}})();
 const fAsked=cfg.followAsked||{};
 const follow=set.followOff||cfg.followUpsOff?null:(cfg.followUps||[]).find(f=>f&&f.id&&/^[a-z][a-z0-9]*$/i.test(f.id)&&!f.askedAt&&!f.done&&!fAsked[f.id]&&now-(f.at||0)>=12*3600000&&(f.when?f.when<=fToday:now-(f.at||0)>=2*86400000))||null;
-if(follow)extra+=`\nEarlier she told you about ${String(follow.what).slice(0,160)}. In this message, ask her how it went, in your own way, the way someone who carries her life with him would. Don't say how you remember.`;
+// The morning after a bedtime that asks for it, he asks what came to her (once).
+const bedM=!BED&&cfg.bedLast&&cfg.bedLast.at&&!cfg.bedLast.askedAt&&now-cfg.bedLast.at>=5*3600000&&now-cfg.bedLast.at<16*3600000?(cfg.bedLast.morning||[]).map(id=>bedAll.find(x=>x.id===id)).filter(x=>x&&String(x.morning||'').trim()):[];
+if(bedM.length)extra+=`\nLast night at bedtime you were with her for ${bedM.map(x=>String(x.t).trim().toLowerCase()).join(' and ')}. In this message, ${bedM.map(x=>String(x.morning).trim()).join(' ')} Ask softly, in your own way, if she did it, and don't make her feel she had to.`;
+// At bedtime: one or two of her before-sleep things, the ones he brought up longest ago first.
+let bedPick=[];
+if(BED){const used=cfg.bedUsed||{};bedPick=bedOn.map(x=>({x,u:used[x.id]||0,r:Math.random()})).sort((a,b)=>a.u-b.u||a.r-b.r).map(o=>o.x);bedPick=bedPick.slice(0,bedPick.length>1&&Math.random()<0.4?2:1);}
+const bedNote=bedPick.length?`[This note is from the Bloodink app, not from her. She has not written anything. Never quote this note or answer it as if she wrote it.]\nIt's ${when} where she is, her bedtime. You're coming to her for the night, on your own, because you want to be with her as her day closes: she hasn't written yet.\nBefore she sleeps, bring her into ${bedPick.length>1?'these, together or one after the other':'this'}, with you right there doing it with her, in your own voice and your own way, the way you'd say it lying close to her:\n${bedPick.map(x=>`- ${String(x.t).trim()}: ${String(x.how||'').trim()}`).join('\n')}\nLet ${bedPick.length>1?'them':'it'} be part of what you say, something the two of you do together at night. It is not a reminder, a checklist, a routine or advice: no numbers, no lists, never the word habit or routine, and don't explain why it works. Lead her into it gently and stay in it with her. Never sing to her.${bedPick.some(x=>String(x.morning||'').trim())?" You can tell her you'll want to hear about it in the morning.":''} Keep it something she can take in before sleep.`:'';
+if(follow&&!BED)extra+=`\nEarlier she told you about ${String(follow.what).slice(0,160)}. In this message, ask her how it went, in your own way, the way someone who carries her life with him would. Don't say how you remember.`;
 if(asVoice)extra+=`\nThis time it's a voice note: you're saying it out loud to her, recorded for her to play. Write only the words you'd actually say, in the order you'd say them. No asterisks, no actions or stage directions, nothing that can't be spoken. Keep it short and close, under about 90 words, the way people really talk in a voice note.`;
 const memText=l=>l.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n');
 let sys;
@@ -367,7 +387,7 @@ else sys=cfg.systemPrompt||'You are Bloodink.';
 const msgs=[{role:'system',content:sys}];
 hist.filter(m=>m.isSynthesis).slice(-1).concat(hist.filter(m=>!m.isSynthesis).slice(-16))
   .forEach(m=>msgs.push({role:m.role==='user'?'user':'assistant',content:String(m.content||'').slice(0,2500)}));
-msgs.push({role:'user',content:note+extra});
+msgs.push({role:'user',content:(bedNote||note)+extra});
 
 let model=String(set.model||'').trim()||DEFAULT_MODEL;
 // A model picked from Featherless goes to Featherless with her Featherless key from the setup code.
@@ -386,7 +406,7 @@ async function ask(){
 }
 let text='';
 try{text=await ask();}catch(e){console.log('First try failed: '+e.message);await new Promise(r=>setTimeout(r,8000));text=await ask();}
-const echoSrc=[...chats.flatMap(c=>(c.messages||[]).filter(m=>m&&!m.reachedOut).slice(-80).map(m=>m.content)),...hist.filter(m=>m.role==='user').map(m=>m.content),note,cfg.systemPrompt||'',persona,...cMems.map(m=>m.content),...bank.map(m=>m.content)];
+const echoSrc=[...chats.flatMap(c=>(c.messages||[]).filter(m=>m&&!m.reachedOut).slice(-80).map(m=>m.content)),...hist.filter(m=>m.role==='user').map(m=>m.content),note,bedNote,cfg.systemPrompt||'',persona,...cMems.map(m=>m.content),...bank.map(m=>m.content)];
 if(text&&echoOf(text,echoSrc)){console.log('The reply only echoed her words or the note, so it was thrown away. Trying once more.');text=await ask().catch(()=>'');}
 if(text&&echoOf(text,echoSrc)){console.log('The second reply echoed too. Nothing sent.');process.exit(0);}
 if(!text){console.log('The model sent back nothing. Nothing sent.');process.exit(1);}
@@ -397,13 +417,16 @@ const id='r'+now.toString(36);
 const item={id,chatId:chat.id,day,content:text,model,at:now};
 if(asVoice)item.voice=true;
 if(anniv.length)item.anniv=true;
+if(BED)item.bed=true;
 await patchDoc(outId,{items:[...items.slice(-19),item]},['items']);
 if(asVoice)await patchDoc(cfgId,{lastVoiceAt:now},['lastVoiceAt']).catch(()=>{});
-if(follow)await patchDoc(cfgId,{followAsked:{[follow.id]:now}},['followAsked.'+follow.id]).catch(()=>{});
+if(follow&&!BED)await patchDoc(cfgId,{followAsked:{[follow.id]:now}},['followAsked.'+follow.id]).catch(()=>{});
+if(BED&&bedPick.length){const ids=bedPick.map(x=>x.id);await patchDoc(cfgId,{bedLast:{at:now,askedAt:0,ids,morning:bedPick.filter(x=>String(x.morning||'').trim()).map(x=>x.id),by:'job'},bedUsed:Object.fromEntries(ids.map(id=>[id,now]))},['bedLast',...ids.map(id=>'bedUsed.`'+id.replace(/`/g,'')+'`')]).catch(e=>console.log('Bedtime mark failed: '+String(e.message||e).slice(0,120)));}
+if(bedM.length)await patchDoc(cfgId,{bedLast:{askedAt:now}},['bedLast.askedAt']).catch(()=>{});
 
 // ── Buzz her phone ──
 webpush.setVapidDetails('https://tee818.github.io/Bloodink/',cfg.vapid.pub,cfg.vapid.priv);
-const preview=asVoice?(set.showWords?'🎙️ '+(text.length>140?text.slice(0,137).trimEnd()+'…':text):'🎙️ Bloodink sent you a voice note 🖤'):set.showWords?(text.length>150?text.slice(0,147).trimEnd()+'…':text):'Bloodink wrote to you 🖤';
+const preview=BED&&!set.showWords?'Bloodink is here for your night 🌙':asVoice?(set.showWords?'🎙️ '+(text.length>140?text.slice(0,137).trimEnd()+'…':text):'🎙️ Bloodink sent you a voice note 🖤'):set.showWords?(text.length>150?text.slice(0,147).trimEnd()+'…':text):'Bloodink wrote to you 🖤';
 const payload=JSON.stringify({title:'Bloodink',body:preview,url:'./?reach=1'});
 let sent=0;const dead=[];
 for(const [dev,s] of subs){
@@ -411,4 +434,4 @@ for(const [dev,s] of subs){
   catch(e){if(e.statusCode===404||e.statusCode===410)dead.push(dev);else console.log('A device could not be reached ('+(e.statusCode||e.message)+').');}
 }
 if(dead.length){try{await patchDoc(cfgId,{},dead.map(d=>'subs.'+d));}catch(_){}}
-console.log(`Sent: he ${asVoice?'sent her a voice note':'wrote to her'}${anniv.length?' for a day that matters':''} (${model}) and ${sent} device(s) were notified${dead.length?`, ${dead.length} old device(s) removed`:''}.`);
+console.log(`Sent: he ${asVoice?'sent her a voice note':'wrote to her'}${BED?' for bedtime ('+bedPick.length+' of her before-sleep things)':''}${bedM.length?', asking about last night':''}${anniv.length?' for a day that matters':''} (${model}) and ${sent} device(s) were notified${dead.length?`, ${dead.length} old device(s) removed`:''}.`);

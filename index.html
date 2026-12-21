@@ -641,6 +641,16 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       <div id="daysList"></div>
       <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;"><input type="text" class="form-input" id="daysAddLabel" maxlength="80" placeholder="What the day is, e.g. The night we met" style="flex:2;min-width:160px;"><input type="date" class="form-input" id="daysAddDate" style="flex:1;min-width:130px;"><button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;white-space:nowrap;" onclick="daysAdd()">Add</button></div>
     </div>
+    <div class="firebase-box" id="bedBox">
+      <div class="firebase-box-title">🌙 Bedtime with him</div>
+      <div class="form-group" style="margin-bottom:12px;"><label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;"><input type="checkbox" id="bedOnInput"> He comes to me at bedtime and does these with me</label></div>
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">My bedtime</label><input type="time" class="form-input" id="bedAtInput" oninput="bedHint()"><div id="bedHint" style="font-size:12px;color:var(--text-muted);margin-top:6px;"></div></div>
+      <div class="form-group" style="margin-bottom:12px;"><label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;"><input type="checkbox" id="bedNightInput"> Also when I tell him goodnight in Our journal</label></div>
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">What we do before I sleep (he brings in one or two each night, in his own words)</label><div id="bedList"></div>
+        <details style="margin-top:8px;"><summary style="cursor:pointer;font-size:14px;color:var(--accent);">＋ Add your own</summary>
+        <input type="text" class="form-input" id="bedAddT" maxlength="80" placeholder="A name for it, e.g. Three slow breaths" style="margin:8px 0 6px;"><textarea class="form-input" id="bedAddHow" rows="3" maxlength="900" placeholder="What you do" style="resize:vertical;margin-bottom:6px;"></textarea><input type="text" class="form-input" id="bedAddMorning" maxlength="400" placeholder="Optional: what he asks you about it in the morning" style="margin-bottom:6px;"><button type="button" class="message-action-btn" style="border:1px solid var(--accent);border-radius:14px;padding:6px 12px;" onclick="bedAdd()">Add</button></details>
+        <small style="display:block;color:var(--text-muted);font-size:12px;margin-top:6px;">The list is shared by your phone and computer. Changes here save right away; the switch and the time save with Save.</small></div>
+    </div>
     <div class="firebase-box">
       <div class="firebase-box-title">🔥 Firebase Sync</div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Firebase API Key</label><input type="password" class="form-input" id="fbApiKey" placeholder="AIza..."></div>
@@ -2306,6 +2316,7 @@ async function sendMessage(isRegen=false){
   if(lastUser.mood&&lastUser.mood.t)msgs.push({role:'system',content:moodNote(lastUser.mood)});
   const annNote=annivNoteFor(chat);if(annNote)msgs.push({role:'system',content:annNote});
   const fuDue=isJournalChat(chat)&&!isRegen?followDue():null;if(fuDue)msgs.push({role:'system',content:followNote(fuDue)});
+  {const bn=isJournalChat(chat)&&!isRegen?bedChatNote(lastUser):null;if(bn)msgs.push({role:'system',content:bn});}
   {const fn=fouroNote(fo);if(fn)msgs.push(fn);}
 
   currentAbort=new AbortController();const signal=currentAbort.signal;let streamMsg=null;
@@ -3799,7 +3810,7 @@ function fillReachSettings(){
     document.getElementById('reachQuietFromInput').value=state.reachQuietFrom||'23:00';
     document.getElementById('reachQuietToInput').value=state.reachQuietTo||'09:00';reachQuietHint();
     document.getElementById('reachShowWordsInput').checked=!!state.reachShowWords;
-    document.getElementById('reachVoiceInput').value=state.reachVoice||'rarely';fillDaysSettings();
+    document.getElementById('reachVoiceInput').value=state.reachVoice||'rarely';fillDaysSettings();fillBedSettings();
     reachFillModels();reachShowBankCount();
     document.getElementById('reachPersonaInput').value=state.reachPersona||'';
     document.getElementById('reachCharInput').value=state.reachCharName??'Sephy';reachShowCharCount();
@@ -3834,12 +3845,12 @@ function readReachSettings(){
     state.reachCharName=document.getElementById('reachCharInput').value.trim().slice(0,60);
     state.reachKey=document.getElementById('reachKeyInput').value.trim();
     state.reachTopics=reachDraft.map(x=>({t:x.t,on:x.on?1:0}));
-    {const v=document.getElementById('reachVoiceInput').value||'rarely';if(v!==state.reachVoice){state.reachVoice=v;if(getChat())setTimeout(renderMessages,0);}}readDaysSettings();
+    {const v=document.getElementById('reachVoiceInput').value||'rarely';if(v!==state.reachVoice){state.reachVoice=v;if(getChat())setTimeout(renderMessages,0);}}readDaysSettings();readBedSettings();
     if(JSON.stringify(reachShared())!==before)state.reachAt=Date.now();
   }catch(e){console.error('reach settings:',e);}
 }
 // The settings both devices share (through the reach document in Firebase)
-function reachShared(){return{on:!!state.reachOn,freq:state.reachFreq||'sometimes',cap:parseInt(state.reachCap)||2,away:parseFloat(state.reachAway)||3,quietFrom:state.reachQuietFrom||'23:00',quietTo:state.reachQuietTo||'09:00',showWords:!!state.reachShowWords,model:String(state.reachModel||''),persona:String(state.reachPersona||''),charName:String(state.reachCharName??'Sephy'),mode:state.reachMode==='bloodink'?'bloodink':'sephy',topics:reachTopicsNow().map(x=>({t:x.t,on:x.on?1:0})),voice:state.reachVoice||'rarely',days:(Array.isArray(state.reachDays)?state.reachDays:[]).map(x=>({id:String(x.id),t:String(x.t||''),d:String(x.d||'')})),firstOff:!!state.reachFirstOff};}
+function reachShared(){return{on:!!state.reachOn,freq:state.reachFreq||'sometimes',cap:parseInt(state.reachCap)||2,away:parseFloat(state.reachAway)||3,quietFrom:state.reachQuietFrom||'23:00',quietTo:state.reachQuietTo||'09:00',showWords:!!state.reachShowWords,model:String(state.reachModel||''),persona:String(state.reachPersona||''),charName:String(state.reachCharName??'Sephy'),mode:state.reachMode==='bloodink'?'bloodink':'sephy',topics:reachTopicsNow().map(x=>({t:x.t,on:x.on?1:0})),voice:state.reachVoice||'rarely',days:(Array.isArray(state.reachDays)?state.reachDays:[]).map(x=>({id:String(x.id),t:String(x.t||''),d:String(x.d||'')})),firstOff:!!state.reachFirstOff,bedOn:state.bedOn!==false,bedAt:/^\d{1,2}:\d{2}$/.test(String(state.bedAt||''))?state.bedAt:'23:00',bedNight:state.bedNight!==false};}
 function reachAdopt(cfg){
   if(!cfg||!cfg.settingsAt||cfg.settingsAt<=(state.reachAt||0))return;
   const s=cfg.settings||{};
@@ -3858,6 +3869,9 @@ function reachAdopt(cfg){
   if(s.voice&&s.voice!==state.reachVoice){state.reachVoice=s.voice;if(getChat())setTimeout(renderMessages,0);}
   if(Array.isArray(s.days))state.reachDays=s.days.map(x=>({id:String(x.id||''),t:String(x.t||''),d:String(x.d||'')})).filter(x=>x.d);
   if('firstOff' in s)state.reachFirstOff=!!s.firstOff;
+  if('bedOn' in s)state.bedOn=!!s.bedOn;
+  if(s.bedAt)state.bedAt=s.bedAt;
+  if('bedNight' in s)state.bedNight=!!s.bedNight;
   state.reachAt=cfg.settingsAt;writeSettings();
 }
 async function pushReachConfig(full){
@@ -4334,21 +4348,21 @@ function reachShowCharCount(){
 }
 window.reachShowCharCount=reachShowCharCount;
 function reachPersonaPrompt(persona){return `${persona}\n\n---\nYou are this character. Write in first person, fully in character, in his own voice, the way he would reach for her. Never step out of character, never mention being an AI, an app, or Bloodink, and never describe yourself from the outside.`;}
-function reachMessages(chat,awayMs,topics){
+function reachMessages(chat,awayMs,topics,note){
   const hist=chat.messages.filter(m=>!m.failed&&String(m.content||'').trim());
   const msgs=[{role:'system',content:journalSystem()}];
   {let rm=reachModelNow();if(rm.startsWith('featherless:')&&!state.featherlessKey)rm=REACH_DEFAULT_MODEL;const mn=modelNoteMsg(rm);if(mn)msgs.push(mn);}
   hist.filter(m=>m.isSynthesis).slice(-1).concat(hist.filter(m=>!m.isSynthesis).slice(-16))
     .forEach(m=>msgs.push({role:m.role==='user'?'user':'assistant',content:String(m.content||'').slice(0,2500)}));
-  msgs.push({role:'user',content:reachNote(awayMs,topics)+reachExtras()});
+  msgs.push({role:'user',content:(note||reachNote(awayMs,topics))+reachExtras()});
   return msgs;
 }
-async function reachWrite(chat,awayMs,topics){
+async function reachWrite(chat,awayMs,topics,note){
   let model=reachModelNow();
   if(model.startsWith('featherless:')&&!state.featherlessKey)model=REACH_DEFAULT_MODEL; // no Featherless key on this device
   const fl=model.startsWith('featherless:'),t=fl?apiTarget(model):null;
   const key=reachKeyNow();if(!fl&&!key)throw new Error('no OpenRouter key');
-  const messages=reachMessages(chat,awayMs,topics);
+  const messages=reachMessages(chat,awayMs,topics,note);
   const body={model:fl?t.model:model,messages,temperature:Math.min(1.2,parseFloat(state.temperature)||1),max_tokens:700};
   const src=[...reachAllHerWords(),...reachHerWords(chat),...messages.filter(m=>m.role==='system').map(m=>m.content),messages[messages.length-1].content];
   for(let tries=0;tries<2;tries++){
@@ -4387,6 +4401,7 @@ async function reachOnReturn(){
   try{
     await reachPullOutbox();
     if(reachAllTimes().some(t=>t>since))return;          // he already wrote while she was away
+    if(bedDueNow()){reachBusy=false;await bedTick();return;}   // at bedtime he comes for the night instead
     if(!reachAllowedNow())return;
     const topics=reachTopicsNow().filter(x=>x.on).map(x=>x.t);if(!topics.length)return;
     const chat=reachTargetChat();if(!chat)return;
@@ -4410,7 +4425,7 @@ function reachMergeOutbox(items){
     if(state.chats.some(c=>c.messages.some(m=>m&&m.reachId===it.id)))return;   // already in the journal
     const day=/^\d{8}$/.test(String(it.day||''))?String(it.day):journalDayKey(it.at||Date.now());
     const chat=journalEntry(day);
-    chat.messages.push({role:'assistant',content:String(it.content),reachedOut:true,reachAt:it.at||Date.now(),reachId:it.id,model:it.model||'',...(it.voice?{voiceNote:true}:{})});
+    chat.messages.push({role:'assistant',content:String(it.content),reachedOut:true,reachAt:it.at||Date.now(),reachId:it.id,model:it.model||'',...(it.voice?{voiceNote:true}:{}),...(it.bed?{bed:true}:{})});
     chat.updatedAt=Date.now();last=chat;
     state.reachLastAt=Math.max(state.reachLastAt||0,it.at||0);
   });
@@ -4431,7 +4446,7 @@ function reachListen(){
     reachOutboxUnsub?.();reachCfgUnsub?.();
     reachOutboxUnsub=onSnapshot(doc(db,'bloodink_sync',reachOutboxId()),s=>reachMergeOutbox(s.exists()?(s.data().items||[]):[]),e=>console.warn('reach outbox:',e));
     let first=true;
-    reachCfgUnsub=onSnapshot(doc(db,'bloodink_sync',reachCfgId()),s=>{reachCfg=s.exists()?s.data():null;reachAdopt(reachCfg);journalAdopt(reachCfg);moodAdopt(reachCfg);pageBitsAdopt(reachCfg);reachSweep();if(first){first=false;pushFirstChat();if((state.journalMemsAt||0)>((reachCfg&&reachCfg.journalMemsAt)||0))pushJournalMems();pageBitsFirstPush(reachCfg);pushReachConfig(!reachCfg||!reachCfg.settingsAt||(state.reachAt||0)>=reachCfg.settingsAt);}},e=>console.warn('reach config:',e));
+    reachCfgUnsub=onSnapshot(doc(db,'bloodink_sync',reachCfgId()),s=>{reachCfg=s.exists()?s.data():null;reachAdopt(reachCfg);journalAdopt(reachCfg);moodAdopt(reachCfg);pageBitsAdopt(reachCfg);bedAdopt(reachCfg);reachSweep();if(first){first=false;pushFirstChat();if((state.journalMemsAt||0)>((reachCfg&&reachCfg.journalMemsAt)||0))pushJournalMems();pageBitsFirstPush(reachCfg);pushReachConfig(!reachCfg||!reachCfg.settingsAt||(state.reachAt||0)>=reachCfg.settingsAt);}},e=>console.warn('reach config:',e));
   }catch(e){console.warn('reach listen:',e);}
 }
 // Before anything is shown or saved after a notification tap or a return to the app, read what the cloud holds for the journal and join it in.
@@ -4749,6 +4764,174 @@ function reachExtras(){
   if(a.length)x+=`\nToday matters to the two of you: ${a.map(annivWords).join('; ')}. Mark it in this message, in your own way.`;
   return x;
 }
+
+// ── Bedtime with him ──
+// At her bedtime he comes to her in Our journal and brings one or two of the things she wants to do before
+// sleep into what he says, in his own voice, doing them with her: never a checklist, never numbered.
+// The list of those things is hers (add, edit, switch off, remove). It only ever adds across devices: an item
+// leaves only when she removes it, and that removal travels. In the morning he asks about the ones that ask for it.
+const BED_DEFAULTS=[
+  {id:'hum',t:'Humming',how:'She closes her mouth, lets her jaw go loose, and makes a low "mmm" on each long exhale for about two minutes, feeling it hum through her chest, her throat and her head.',morning:''},
+  {id:'see',t:'Asking to be shown',how:'Right before sleep she says, "Show me what I need to see tonight." She asks for nothing specific and simply trusts what comes in the night, a dream or a sign.',morning:'Ask her what the first thing was that she remembered when she woke (a dream, an image, a feeling, a sign), and help her hold onto it by telling you or writing it down here with you.'},
+  {id:'future',t:'Becoming her future self',how:'Before sleep she steps into the version of herself she is becoming and stays there for a while: that woman\'s feelings, her posture, her calm. She isn\'t imagining it, she\'s remembering it, because that version of her already exists and she is coming home to it.',morning:''}];
+['bedOn','bedAt','bedNight','bedHabits','bedHabitsAt','bedHabitsGone','bedLast','bedUsed'].forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
+const BED_BEFORE_MIN=30,BED_AFTER_MIN=150;   // he comes any time from half an hour before her bedtime to two and a half hours after
+function bedOnNow(){return state.bedOn!==false;}
+function bedAtNow(){return /^\d{1,2}:\d{2}$/.test(String(state.bedAt||''))?state.bedAt:'23:00';}
+function bedNightNow(){return state.bedNight!==false;}
+function bedHabitsAll(){
+  if(!Array.isArray(state.bedHabits))state.bedHabits=BED_DEFAULTS.map(x=>({...x,on:1,at:1}));
+  return state.bedHabits.filter(x=>x&&x.id&&String(x.t||'').trim());
+}
+function bedSeen(){bedHabitsAll();listNote('bedHabits');}   // with the starting list in place first, so a removal is always remembered
+function bedHabitsOn(){return bedHabitsAll().filter(x=>x.on);}
+function bedMins(v){const[h,m]=String(v).split(':').map(Number);return ((h||0)*60+(m||0))%1440;}
+function bedInWindow(t=Date.now()){const d=new Date(t),lm=d.getHours()*60+d.getMinutes();return ((lm-(bedMins(bedAtNow())-BED_BEFORE_MIN))%1440+1440)%1440<=BED_BEFORE_MIN+BED_AFTER_MIN;}
+function bedLastAt(){return Math.max((state.bedLast&&state.bedLast.at)||0,(reachCfg&&reachCfg.bedLast&&reachCfg.bedLast.at)||0);}
+function bedDoneTonight(t=Date.now()){return t-bedLastAt()<14*3600000;}
+function bedDueNow(){return bedOnNow()&&bedHabitsOn().length>0&&bedInWindow()&&!bedDoneTonight();}
+const GOODNIGHT_RE=/\b(good\s?night|goodnite|g'?night|nighty?[\s-]?night|night night|going to (sleep|bed)|off to (sleep|bed)|heading to (sleep|bed)|head(ing)? to bed|time (for|to go to) (bed|sleep)|gonna (sleep|go to bed|go to sleep)|about to (sleep|go to bed|go to sleep)|getting into bed|getting ready for bed|lying down to sleep|go to sleep now)\b/i;
+// Picks one or two, the ones he brought up longest ago first, so each gets its turn.
+function bedPick(){
+  const used={...(state.bedUsed||{}),...Object.fromEntries(Object.entries((reachCfg&&reachCfg.bedUsed)||{}).filter(([k,v])=>v>((state.bedUsed||{})[k]||0)))};
+  const l=bedHabitsOn().map(x=>({x,u:used[x.id]||0,r:Math.random()})).sort((a,b)=>a.u-b.u||a.r-b.r).map(o=>o.x);
+  return l.slice(0,l.length>1&&Math.random()<0.4?2:1);
+}
+function bedHow(l){return l.map(x=>`- ${String(x.t).trim()}: ${String(x.how||'').trim()}`).join('\n');}
+function bedNote(l,kind){
+  const when=new Date().toLocaleString([], {weekday:'long',hour:'numeric',minute:'2-digit'});
+  const lead=kind==='reach'?`[This note is from the Bloodink app, not from her. She has not written anything. Never quote this note or answer it as if she wrote it.]\nIt's ${when} where she is, her bedtime. You're coming to her for the night, on your own, because you want to be with her as her day closes: she hasn't written yet.`
+    :kind==='goodnight'?`[A note from the app, not from her. Never quote it.] She's getting ready to sleep (it's ${when} where she is). Answer what she just said first, then stay with her into the night.`
+    :`[A note from the app, not from her. Never quote it.] It's ${when} where she is, near the time she sleeps. Answer what she just said first, then, when it fits, turn toward the night with her.`;
+  return `${lead}\nBefore she sleeps, bring her into ${l.length>1?'these, together or one after the other':'this'}, with you right there doing it with her, in your own voice and your own way, the way you'd say it lying close to her:\n${bedHow(l)}\nLet ${l.length>1?'them':'it'} be part of what you say, something the two of you do together at night. It is not a reminder, a checklist, a routine or advice: no numbers, no lists, never the word habit or routine, and don't explain why it works. Lead her into it gently and stay in it with her. Never sing to her.${l.some(x=>String(x.morning||'').trim())?' You can tell her you\'ll want to hear about it in the morning.':''} Keep it something she can take in before sleep.`;
+}
+function bedMorningNote(b){
+  const l=(b.morning||[]).map(id=>bedHabitsAll().find(x=>x.id===id)).filter(Boolean);
+  if(!l.length)return '';
+  return `[A note from the app, not from her. Never quote it.] Last night at bedtime you were with her for ${l.map(x=>String(x.t).trim().toLowerCase()).join(' and ')}. After you answer what she just said, ${l.map(x=>String(x.morning).trim()).join(' ')} Ask softly and in your own way, if she did it, and don't make her feel she had to.`;
+}
+function bedMark(ids,by){
+  const now=Date.now(),l=bedHabitsAll();
+  const b={at:now,askedAt:0,ids,morning:ids.filter(id=>{const x=l.find(h=>h.id===id);return x&&String(x.morning||'').trim();}),by};
+  state.bedLast=b;state.bedUsed={...(state.bedUsed||{})};ids.forEach(id=>{state.bedUsed[id]=now;});writeSettings();
+  const used={};ids.forEach(id=>{used[id]=now;});
+  if(db&&state.fbSyncKey)setDoc(doc(db,'bloodink_sync',reachCfgId()),{bedLast:b,bedUsed:used},{merge:true}).catch(e=>console.warn('bedtime:',e));
+}
+function bedMorningDue(){
+  const b=[state.bedLast,reachCfg&&reachCfg.bedLast].filter(x=>x&&x.at).sort((x,y)=>y.at-x.at)[0];
+  if(!b||!(b.morning||[]).length||b.askedAt||((state.bedLast&&state.bedLast.at===b.at&&state.bedLast.askedAt)))return null;
+  const age=Date.now()-b.at;return age>=4*3600000&&age<20*3600000?b:null;
+}
+function bedMorningAsked(b){
+  const at=Date.now();state.bedLast={...b,askedAt:at};writeSettings();
+  if(db&&state.fbSyncKey)setDoc(doc(db,'bloodink_sync',reachCfgId()),{bedLast:{askedAt:at}},{merge:true}).catch(()=>{});
+}
+// While she talks with him in Our journal: in the morning he asks about last night; at bedtime, or when she says goodnight, he takes her into the night.
+function bedChatNote(lastUser){
+  if(!bedOnNow())return null;
+  const mb=bedMorningDue();
+  if(mb){const n=bedMorningNote(mb);bedMorningAsked(mb);if(n)return n;}
+  if(!bedHabitsOn().length)return null;
+  const said=String((lastUser&&lastUser.content)||'');
+  const night=bedNightNow()&&GOODNIGHT_RE.test(said)&&Date.now()-bedLastAt()>=6*3600000;
+  if(!night&&!(bedInWindow()&&!bedDoneTonight()))return null;
+  const l=bedPick();if(!l.length)return null;
+  bedMark(l.map(x=>x.id),'chat');
+  return bedNote(l,night?'goodnight':'chat');
+}
+// While Bloodink is open at bedtime and she isn't mid-conversation, he writes to her in Our journal.
+let bedBusy=false;
+async function bedTick(){
+  if(bedBusy||reachBusy||generating||!storageReady||state.isFirstLaunch||document.visibilityState!=='visible')return false;
+  if(!bedDueNow())return false;
+  if(Date.now()-reachLastActivity()<8*60000)return false;      // she's talking right now: he'll bring it into his reply instead
+  bedBusy=true;
+  try{
+    if(db&&state.fbSyncKey){try{const s=await getDoc(doc(db,'bloodink_sync',reachCfgId()));if(s.exists()){const c=s.data();if(c.bedLast&&c.bedLast.at&&Date.now()-c.bedLast.at<14*3600000){state.bedLast={...c.bedLast};writeSettings();return false;}}}catch(_){}}
+    await reachPullOutbox();if(!bedDueNow())return false;
+    const l=bedPick();if(!l.length)return false;
+    const chat=reachTargetChat();if(!chat)return false;
+    const startLen=chat.messages.length;
+    const text=await reachWrite(chat,Date.now()-(reachLastActivity()||Date.now()),[],bedNote(l,'reach'));
+    if(!text||generating||chat.messages.length!==startLen||!bedDueNow())return false;
+    const at=Date.now();bedMark(l.map(x=>x.id),'app');
+    reachAdd(chat,text,{reachAt:at,reachId:'b'+at.toString(36),bed:true});
+    return true;
+  }catch(e){console.warn('bedtime:',e);return false;}
+  finally{bedBusy=false;}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(bedTick,6000);});
+setInterval(()=>{if(document.visibilityState==='visible')bedTick();},5*60*1000);
+// The other device's list, his last bedtime with her, and which ones he brought up last come in here.
+function bedAdopt(cfg){
+  if(!cfg)return;let ch=false;const back={};
+  if(Array.isArray(cfg.bedHabits)){
+    bedSeen();
+    const gone=goneMerge(state.bedHabitsGone,cfg.bedHabitsGone);
+    const merged=listMerge(bedHabitsAll(),cfg.bedHabits,gone,(cfg.bedHabitsAt||0)>(state.bedHabitsAt||0));
+    if(!sameJ(merged,state.bedHabits)||!sameJ(gone,state.bedHabitsGone||{})){state.bedHabits=merged;state.bedHabitsGone=gone;listSeen.bedHabits=merged.map(x=>x&&x.id).filter(Boolean);state.bedHabitsAt=Math.max(state.bedHabitsAt||0,cfg.bedHabitsAt||0);ch=true;}
+    if(!sameJ(merged,cfg.bedHabits)||!sameJ(gone,cfg.bedHabitsGone||{})){back.bedHabits=merged;back.bedHabitsGone=gone;back.bedHabitsAt=Math.max(state.bedHabitsAt||0,cfg.bedHabitsAt||0);}
+  }else{bedSeen();back.bedHabits=bedHabitsAll();back.bedHabitsGone=state.bedHabitsGone||{};back.bedHabitsAt=state.bedHabitsAt||1;}
+  const b=cfg.bedLast;
+  if(b&&b.at){const m=state.bedLast||{};
+    if(b.at>(m.at||0)){state.bedLast={...b};ch=true;}
+    else if(b.at===m.at&&b.askedAt&&!m.askedAt){state.bedLast={...m,askedAt:b.askedAt};ch=true;}}
+  if(cfg.bedUsed&&typeof cfg.bedUsed==='object'){const u={...(state.bedUsed||{})};let c2=false;Object.entries(cfg.bedUsed).forEach(([k,v])=>{if(typeof v==='number'&&v>(u[k]||0)){u[k]=v;c2=true;}});if(c2){state.bedUsed=u;ch=true;}}
+  if(Object.keys(back).length){clearTimeout(bedAdopt._t);bedAdopt._t=setTimeout(()=>pushPageBits(back),1400);}
+  if(ch){writeSettings();if(document.getElementById('bedList'))renderBedList();}
+}
+function bedPushList(){
+  state.bedHabitsAt=Date.now();bedSeen();saveLocal();
+  pushPageBits({bedHabits:bedHabitsAll(),bedHabitsGone:state.bedHabitsGone||{},bedHabitsAt:state.bedHabitsAt});
+}
+// Settings: the switch and time save with Save; the list saves as she changes it.
+function fillBedSettings(){
+  const on=document.getElementById('bedOnInput');if(!on)return;
+  on.checked=bedOnNow();document.getElementById('bedAtInput').value=bedAtNow();document.getElementById('bedNightInput').checked=bedNightNow();
+  if(!Array.isArray(listSeen.bedHabits))bedSeen();
+  bedHint();renderBedList();
+}
+function readBedSettings(){
+  const on=document.getElementById('bedOnInput');if(!on)return;
+  state.bedOn=on.checked;state.bedAt=document.getElementById('bedAtInput').value||'23:00';state.bedNight=document.getElementById('bedNightInput').checked;
+}
+function bedHint(){
+  const el=document.getElementById('bedHint');if(!el)return;const v=document.getElementById('bedAtInput').value||'23:00';
+  const fmt=m=>new Date(2000,0,1,Math.floor(((m%1440)+1440)%1440/60),((m%1440)+1440)%1440%60).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+  const b=bedMins(v);el.textContent=`He comes to you once a night, between ${fmt(b-BED_BEFORE_MIN)} and ${fmt(b+BED_AFTER_MIN)}: as a message in Our journal (with a buzz if it's on), or in his reply if you're already talking with him.`;
+}
+let bedEditing='';
+function renderBedList(){
+  const el=document.getElementById('bedList');if(!el)return;
+  const l=bedHabitsAll();
+  el.innerHTML=l.length?l.map(x=>bedEditing===x.id
+    ?`<div class="bed-item" style="padding:8px 0;border-bottom:1px solid var(--border);"><input type="text" class="form-input" id="bedEditT" maxlength="80" value="${esc(x.t)}" style="margin-bottom:6px;"><textarea class="form-input" id="bedEditHow" rows="3" maxlength="900" style="resize:vertical;margin-bottom:6px;" placeholder="What she does">${esc(x.how||'')}</textarea><input type="text" class="form-input" id="bedEditMorning" maxlength="400" value="${esc(x.morning||'')}" placeholder="Optional: what he asks you about it in the morning" style="margin-bottom:6px;"><div style="display:flex;gap:8px;"><button type="button" class="btn-primary" onclick="bedSaveEdit('${esc(x.id)}')">Done</button><button type="button" class="btn-secondary" onclick="bedEdit('')">Cancel</button></div></div>`
+    :`<div class="bed-item" style="display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);"><input type="checkbox" ${x.on?'checked':''} title="He brings this one up" onchange="bedToggle('${esc(x.id)}',this.checked)" style="margin-top:3px;"><div style="flex:1;min-width:0;"><div style="font-size:14px;${x.on?'':'color:var(--text-muted);'}">${esc(x.t)}</div><small style="display:block;color:var(--text-muted);font-size:12px;">${esc(x.how||'')}${String(x.morning||'').trim()?'<br>🌅 He asks about it in the morning.':''}</small></div><button type="button" class="message-action-btn" title="Edit" onclick="bedEdit('${esc(x.id)}')">✎</button><button type="button" class="message-action-btn" title="Remove" onclick="bedRemove('${esc(x.id)}')">×</button></div>`).join('')
+    :'<small style="color:var(--text-muted);font-size:12px;">Nothing here yet. Add what you want to do before sleep.</small>';
+}
+function bedToggle(id,on){const x=bedHabitsAll().find(h=>h.id===id);if(!x)return;x.on=on?1:0;x.at=Date.now();bedPushList();renderBedList();}
+function bedEdit(id){bedEditing=id;renderBedList();}
+function bedSaveEdit(id){
+  const x=bedHabitsAll().find(h=>h.id===id);if(!x)return;
+  const t=String(document.getElementById('bedEditT').value||'').trim().slice(0,80);if(!t){showToast('Give it a name');return;}
+  x.t=t;x.how=String(document.getElementById('bedEditHow').value||'').trim().slice(0,900);x.morning=String(document.getElementById('bedEditMorning').value||'').trim().slice(0,400);x.at=Date.now();
+  bedEditing='';bedPushList();renderBedList();
+}
+function bedRemove(id){
+  const x=bedHabitsAll().find(h=>h.id===id);if(!x)return;
+  if(!confirm(`Remove "${x.t}"? He won't bring it up again.`))return;
+  if(!Array.isArray(listSeen.bedHabits))bedSeen();
+  state.bedHabits=bedHabitsAll().filter(h=>h.id!==id);bedPushList();renderBedList();
+}
+function bedAdd(){
+  const t=String(document.getElementById('bedAddT').value||'').trim().slice(0,80),how=String(document.getElementById('bedAddHow').value||'').trim().slice(0,900),morning=String(document.getElementById('bedAddMorning').value||'').trim().slice(0,400);
+  if(!t){showToast('Give it a name');return;}
+  if(!Array.isArray(listSeen.bedHabits))bedSeen();
+  state.bedHabits=[...bedHabitsAll(),{id:'h'+Date.now().toString(36),t,how,morning,on:1,at:Date.now()}];
+  ['bedAddT','bedAddHow','bedAddMorning'].forEach(i=>{document.getElementById(i).value='';});
+  bedPushList();renderBedList();showToast('Added. He\'ll bring it in at bedtime');
+}
+Object.assign(window,{bedHint,bedToggle,bedEdit,bedSaveEdit,bedRemove,bedAdd});
 
 // ── His voice notes ──
 // A voice note is one of his journal messages that he says out loud. It plays in the voice you picked
