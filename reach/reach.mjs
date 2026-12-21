@@ -71,7 +71,18 @@ function dayKey(tz,t=Date.now()){try{return new Intl.DateTimeFormat('en-CA',{tim
 async function journalEntries(sd){
   const jd=await getDoc(code.s+'__journal').catch(()=>null);
   const fromDoc=Object.entries((jd&&jd.e)||{}).filter(([,c])=>c&&Array.isArray(c.messages)).sort((a,b)=>(a[0]==='first'?'0':a[0]).localeCompare(b[0]==='first'?'0':b[0])).map(([,c])=>c);
-  if(fromDoc.length)return fromDoc;
+  // Newer Bloodink keeps each day in a document of its own, one field per message. Join those in (read only).
+  const byKey=new Map(Object.entries((jd&&jd.e)||{}).filter(([,c])=>c&&Array.isArray(c.messages)));
+  const idx=await getDoc(code.s+'__jdays').catch(()=>null);
+  const keys=Object.keys((idx&&idx.days)||{}).filter(k=>/^(d\d{8}|first)$/.test(k)).sort((a,b)=>(a==='first'?'0':a).localeCompare(b==='first'?'0':b)).slice(-3);
+  for(const k of keys){const d=await getDoc(code.s+'__jday__'+k).catch(()=>null);if(!d||!d.m)continue;
+    const gone=new Set(Object.values(d.g||{}).map(String));
+    const msgs=Object.values(d.m).filter(m=>m&&m.mid&&!gone.has(m.mid)).sort((x,y)=>(x._t||0)-(y._t||0)||(x._i||0)-(y._i||0));
+    const old=byKey.get(k),seen=new Set(msgs.map(m=>(m.role||'')+'|'+String(m.content||'')));
+    const extra=old?old.messages.filter(m=>m&&!seen.has((m.role||'')+'|'+String(m.content||''))&&!(m.mid&&gone.has(m.mid))):[];
+    byKey.set(k,{...(d.meta||{}),...(old||{}),messages:[...msgs,...extra],updatedAt:Math.max(d.at||0,(old&&old.updatedAt)||0)});}
+  const merged=[...byKey.entries()].sort((a,b)=>(a[0]==='first'?'0':a[0]).localeCompare(b[0]==='first'?'0':b[0])).map(([,c])=>c);
+  if(merged.length)return merged;
   return (((sd&&sd.chats)||[]).filter(c=>String(c.id||'').startsWith('bloodink-journal')));
 }
 // The days that matter to her (from Bloodink's settings): each comes back every year, and her first chat
@@ -183,7 +194,7 @@ if(ADD_SEALED){
   const bank=(cfg.journalMems||[]).filter(Boolean),had=new Set(bank.map(m=>String(m.content||'')));
   const now=Date.now();
   const add=(Array.isArray(list)?list:[]).filter(m=>m&&m.content&&!had.has(String(m.content).slice(0,4000))).map((m,i)=>({id:'j'+(now+i).toString(36),name:String(m.name||'Journal'),content:String(m.content).slice(0,4000),keywords:(m.keywords||[]).map(String),priority:m.priority||'high',pinned:m.pinned!==false,createdAt:now}));
-  if(add.length)await patchDoc(cfgId,{journalMems:[...bank,...add].slice(-200),journalMemsAt:now},['journalMems','journalMemsAt']);
+  if(add.length)await patchDoc(cfgId,{journalMems:[...bank,...add].slice(-2000),journalMemsAt:now},['journalMems','journalMemsAt']);
   done(`Add: ${add.length} memor${add.length===1?'y':'ies'} added to his journal memory bank. Her own memories were not touched.`);
 }
 if(SEED_LOOKS){
@@ -204,16 +215,52 @@ if(SEED_LOOKS){
   const add=pick.filter(m=>!had.has(String(m.id||''))&&!had.has(String(m.content||'').slice(0,4000))).map((m,i)=>({id:'j'+(now+i).toString(36),name:String(m.name||''),content:String(m.content||'').slice(0,4000),keywords:(m.keywords||[]).map(String),priority:m.priority||'medium',pinned:!!m.pinned,createdAt:now,from:String(m.id||'')}));
   const note=String(process.env.ADD_MEM||'').trim();
   if(note&&!had.has(note))add.push({id:'j'+(now+99).toString(36),name:'How to be with her',content:note.slice(0,4000),keywords:[],priority:'high',pinned:true,createdAt:now});
-  if(add.length)await patchDoc(cfgId,{journalMems:[...bank,...add].slice(-200),journalMemsAt:now},['journalMems','journalMemsAt']);
+  if(add.length)await patchDoc(cfgId,{journalMems:[...bank,...add].slice(-2000),journalMemsAt:now},['journalMems','journalMemsAt']);
   done(`Seed: of ${found.length} memories about him, ${kinds.LOOKS} are about his looks, ${kinds.SPEECH} his speech, ${kinds.BOTH} both, ${kinds.OTHER} other${kinds.UNSURE?`, ${kinds.UNSURE} unsure (left out)`:''}. Copied ${add.length-(note&&!had.has(note)?1:0)} into his journal memory bank${note&&!had.has(note)?' and added her note':''}. Her own memories were only read.`);
 }
 if(SEED){
   const sd=await getDoc(code.s);const found=charMems(((sd&&sd.memories)||[]),charAliases(set0.charName||'Sephy'));
   const bank=(cfg.journalMems||[]).filter(Boolean),had=new Set([...bank.map(m=>m.from).filter(Boolean),...bank.map(m=>String(m.content||''))]);
   const add=found.filter(m=>!had.has(String(m.id||''))&&!had.has(String(m.content||'').slice(0,4000))).map((m,i)=>({id:'j'+(Date.now()+i).toString(36),name:String(m.name||''),content:String(m.content||'').slice(0,4000),keywords:(m.keywords||[]).map(String),priority:m.priority||'medium',pinned:!!m.pinned,createdAt:Date.now(),from:String(m.id||'')}));
-  if(add.length)await patchDoc(cfgId,{journalMems:[...bank,...add].slice(-200),journalMemsAt:Date.now()},['journalMems','journalMemsAt']);
+  if(add.length)await patchDoc(cfgId,{journalMems:[...bank,...add].slice(-2000),journalMemsAt:Date.now()},['journalMems','journalMemsAt']);
   done(`Seed: copied ${add.length} of her memories about him into his journal memory bank (${found.length-add.length} were already there). Her own memories were only read.`);
 }
+// ── Daily snapshot of Our journal ──
+// Once a day, each journal day that changed since the last snapshot is copied to a document of its own
+// (…__jsnap__<snapshot date>__<day>), and kept for 45 days, so any day can be brought back from an earlier copy.
+// It only reads the journal and writes new snapshot documents. The log shows counts only.
+async function delDoc(id){const r=await fetch(base+encodeURIComponent(id)+'?key='+encodeURIComponent(code.fk),{method:'DELETE'});if(!r.ok&&r.status!==404)throw new Error('Firebase delete '+r.status);}
+const fnv=t=>{let h=2166136261>>>0;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h.toString(36);};
+async function journalSnapshot(){
+  const today=new Date().toISOString().slice(0,10).replace(/-/g,'');
+  const idxId=code.s+'__jsnaps',idx=(await getDoc(idxId))||{};
+  if(idx.last===today&&!process.env.SNAP_NOW)return;
+  const days={};   // key -> {id, messages}
+  const jd=await getDoc(code.s+'__journal').catch(()=>null);
+  Object.entries((jd&&jd.e)||{}).forEach(([k,c])=>{if(c&&Array.isArray(c.messages))days[k]={id:c.id||'',messages:c.messages.filter(Boolean)};});
+  const ix=await getDoc(code.s+'__jdays').catch(()=>null);
+  for(const k of Object.keys((ix&&ix.days)||{})){if(!/^(d\d{8}|first)$/.test(k))continue;const d=await getDoc(code.s+'__jday__'+k).catch(()=>null);if(!d||!d.m)continue;
+    const gone=new Set(Object.values(d.g||{}).map(String));
+    const msgs=Object.values(d.m).filter(m=>m&&m.mid&&!gone.has(m.mid)).sort((x,y)=>(x._t||0)-(y._t||0)||(x._i||0)-(y._i||0));
+    const old=days[k],seen=new Set(msgs.map(m=>(m.role||'')+'|'+String(m.content||'')));
+    const extra=old?old.messages.filter(m=>!seen.has((m.role||'')+'|'+String(m.content||''))):[];
+    days[k]={id:(d.meta&&d.meta.id)||(old&&old.id)||'',messages:[...msgs,...extra]};}
+  const h={...(idx.h||{})},list={...(idx.list||{})},took={};let n=0;
+  for(const [k,c] of Object.entries(days)){
+    if(!c.messages.length)continue;
+    const sig=fnv(JSON.stringify(c.messages.map(m=>[m.role,m.content,m.mid||''])));
+    if(h[k]===sig)continue;
+    await patchDoc(code.s+'__jsnap__'+today+'__'+k,{day:k,takenAt:Date.now(),chat:{id:c.id,messages:c.messages}},['day','takenAt','chat']);
+    h[k]=sig;took[k]=c.messages.length;n++;}
+  if(n)list[today]={...(list[today]||{}),...took};
+  // keep 45 days of snapshots
+  const cutoff=new Date(Date.now()-45*86400000).toISOString().slice(0,10).replace(/-/g,'');let pruned=0;
+  for(const d of Object.keys(list)){if(d<cutoff){for(const k of Object.keys(list[d]||{})){try{await delDoc(code.s+'__jsnap__'+d+'__'+k);pruned++;}catch(_){}}delete list[d];}}
+  await patchDoc(idxId,{last:today,h,list},['last','h','list']);
+  console.log(`Journal snapshot: ${n} day(s) copied today, ${Object.keys(list).length} snapshot date(s) kept${pruned?`, ${pruned} old copies removed`:''}.`);
+}
+if(!CHECK)try{await journalSnapshot();}catch(e){console.log('Journal snapshot skipped: '+String(e.message||e).slice(0,120));}
+
 // Marks one day of the synced journal as old, so a Bloodink copy that still holds a longer version of that day keeps its own and sends it up.
 const PROTECT_DAY=String(process.env.PROTECT_DAY||'').trim();
 if(/^\d{8}$/.test(PROTECT_DAY)){const jd=await getDoc(code.s+'__journal');const k='d'+PROTECT_DAY;
@@ -231,6 +278,13 @@ if(CHECK){if(cfg.vapid?.pub)console.log('Device public key: '+cfg.vapid.pub);con
     Object.entries(e).sort((a,b)=>a[0].localeCompare(b[0])).slice(-8).forEach(([k,c])=>{const ms=(c&&c.messages)||[];const her=ms.filter(m=>m&&m.role==='user').length,his=ms.length-her;const ts=ms.map(m=>m&&(m.reachAt||m.at||m.ts||m.time||m.createdAt)).filter(x=>typeof x==='number');
       console.log(`  ${k}: id ${String((c&&c.id)||'').replace(/^bloodink-journal/,'J')}, ${ms.length} messages (hers ${her}, his ${his}), updated ${tm(c&&c.updatedAt)}, newest message time ${ts.length?tm(Math.max(...ts)):'none'}`);});
     if(jd&&!(await getDoc(code.s+'__journal__bk20261220').catch(()=>null))){await patchDoc(code.s+'__journal__bk20261220',{...jd,copiedAt:Date.now()},[...Object.keys(jd),'copiedAt']);console.log('Journal doc copied to a backup document before any repair.');}
+    // Before the add-only update goes live: one copy of every document it touches, kept beside the originals.
+    for(const [id,d] of [[code.s,sd],[cfgId,cfg],[outId,await getDoc(outId).catch(()=>null)],[code.s+'__journal',jd]]){
+      if(!d||(await getDoc(id+'__bk20261220b').catch(()=>null)))continue;
+      try{await patchDoc(id+'__bk20261220b',{...d,copiedAt:Date.now()},[...Object.keys(d),'copiedAt']);console.log(`Backup: copied ${id===code.s?'main':id.slice(code.s.length+2)} document (${Math.round(JSON.stringify(d).length/1024)} KB).`);}
+      catch(e){console.log('Backup failed for one document: '+String(e.message||e).slice(0,120));}}
+    {const ix=await getDoc(code.s+'__jdays').catch(()=>null);const ks=Object.keys((ix&&ix.days)||{}).sort();let n=0;for(const k of ks.slice(-8)){const d=await getDoc(code.s+'__jday__'+k).catch(()=>null);const c=d&&d.m?Object.keys(d.m).length:0,g=d&&d.g?Object.keys(d.g).length:0;n+=c;console.log(`  day doc ${k}: ${c} messages, ${g} removed`);}
+     const si=await getDoc(code.s+'__jsnaps').catch(()=>null);console.log(`Journal day docs: ${ks.length} days. Snapshots: ${Object.keys((si&&si.list)||{}).length} dates kept, last taken ${(si&&si.last)||'never'}.`);}
     const day=ob.filter(x=>x&&x.at&&Date.now()-x.at<36*3600000);console.log(`Outbox last 36h: ${day.map(x=>tm(x.at)+' day '+(x.day||'?')+(inJ.has(x.id)?' (in journal)':' (missing)')).join('; ')||'none'}.`);}
    console.log(`Status: time zone ${cfg.tz||'(none, Toronto used)'}, her local time ${String(Math.floor(lm/60)).padStart(2,'0')}:${String(lm%60).padStart(2,'0')}, quiet ${s.quietFrom||'23:00'} to ${s.quietTo||'09:00'}, on ${s.on!==false}, how often ${s.freq||'sometimes'}, daily limit ${s.cap||2}, away ${s.away||3}h, topics ticked ${(s.topics||[]).filter(t=>t&&t.on).length}, phones ${Object.keys(cfg.subs||{}).length}.`);
    console.log(`Status: she was last active ${cfg.lastActive?h(cfg.lastActive)+'h ago':'never'}; outbox has ${ob.length} messages, newest ${ob.length?h(Math.max(...ob.map(x=>x.at||0)))+'h ago':'none'}; app-written ${(cfg.localReaches||[]).length}; journal entries ${jc.length} with ${jc.reduce((n,c)=>n+(c.messages||[]).length,0)} messages; outbox messages missing from the journal: ${ob.filter(x=>!inJ.has(x.id)).map(x=>h(x.at)+'h ago').join(', ')||'none'}; revoked ${(cfg.revoked||[]).length}.`);
