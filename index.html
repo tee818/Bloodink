@@ -207,6 +207,16 @@ html,body{height:100%;background:var(--bg-primary);color:var(--text-primary);fon
 .style-busy{color:var(--accent);font-size:13px;margin:0 0 10px}
 .cx-tabs{display:flex;gap:6px;flex-wrap:wrap;min-width:0}.cx-tab{background:var(--bg-tertiary);color:var(--text-secondary);border:1px solid var(--border);border-radius:16px;padding:7px 12px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap}.cx-tab.on{border-color:var(--accent);color:var(--text-primary);background:var(--bg-secondary)}.cx-pin{opacity:.35}.cx-pin.on{opacity:1}.cx-chip{cursor:pointer;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:400px){.input-action-btn{padding:5px}}
+@media(max-width:560px){.header{padding:12px 10px}.header-left{gap:8px}.header-right{gap:6px}.jr-lbl{display:none}.logo{font-size:20px}}
+.jd-page{max-width:760px;display:flex;flex-direction:column;overflow:hidden;padding:18px;width:100%;height:90vh}
+@media(max-width:768px){.jd-page{height:96vh;max-height:96vh;padding:14px}}
+.jd-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.jd-tools .form-input{flex:1;min-width:130px;margin:0}
+.jd-month{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);margin:16px 4px 6px}
+.jd-day{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;cursor:pointer;background:var(--bg-secondary)}
+.jd-day.on{border-color:var(--accent)}.jd-day:hover{border-color:var(--accent)}
+.jd-when{min-width:92px;font-weight:600;font-size:14px}.jd-when small{display:block;font-weight:400;color:var(--text-muted);font-size:12px;margin-top:2px}
+.jd-prev{flex:1;font-size:13px;color:var(--text-secondary);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.jd-copies{font-size:12px;color:var(--text-muted);background:none;border:none;cursor:pointer;padding:2px 0;text-decoration:underline;white-space:nowrap}
 .style-list{display:flex;flex-direction:column;gap:6px}.style-row{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:12px;padding:8px 10px;background:var(--bg-tertiary)}.style-row.off{opacity:.6}.style-row input{flex:none}.style-row-main{flex:1;min-width:0;cursor:pointer}.style-row-name{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.style-row-sub{font-size:11.5px;color:var(--text-muted);margin-top:2px}.style-icon{background:none;border:none;color:var(--text-secondary);cursor:pointer;font-size:15px;padding:4px 6px;flex:none}.style-icon:hover{color:var(--accent)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:200;display:none;align-items:center;justify-content:center;padding:20px}
 .modal.visible{display:flex}
@@ -318,6 +328,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     <div class="header-left">
       <button class="menu-btn" onclick="toggleSidebar()">☰</button>
       <div class="logo" onclick="showHomepage()">Bloodink</div>
+      <button class="theme-toggle jr-top" onclick="openJournalDays()" title="Our journal" style="font-size:12px;padding:4px 10px;">🖤<span class="jr-lbl"> Journal</span></button>
       <select class="theme-toggle" id="quickModelSwitch" onchange="switchModel(this.value)" style="max-width:150px;font-size:11px;padding:4px 8px;"></select>
       <button class="theme-toggle" onclick="openCompare()" title="Send one message to several models" style="font-size:11px;padding:4px 10px;">Compare</button>
     </div>
@@ -338,6 +349,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     </div>
     <div class="homepage-actions">
       <button class="homepage-btn" onclick="createNewChat()">+ New Conversation</button>
+      <button class="homepage-btn" onclick="openJournalDays()">🖤 Our journal</button>
       <button class="homepage-btn" onclick="openMemories()">💭 Memories (<span id="homepageMemoryCount">0</span>)</button>
       <button class="homepage-btn" onclick="openReader()">📖 Read to me</button>
       <button class="homepage-btn" onclick="manualSync()">↻ Sync now</button>
@@ -642,6 +654,14 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
   </div>
 </div>
 
+<div class="modal" id="journalDaysModal">
+  <div class="modal-content jd-page">
+    <div class="mp-head"><div class="modal-header" style="margin:0;">🖤 Our journal</div><button class="btn-secondary" onclick="closeJournalDays()">Close</button></div>
+    <div class="jd-tools" id="jdTools"><button class="btn-primary" onclick="journalGoToday()">Today</button><input type="date" class="form-input" id="jdDate" title="Go to a day" onchange="journalGoDate(this.value)"><input class="form-input" id="jdSearch" placeholder="Search the journal" oninput="renderJournalDays()"></div>
+    <div id="jdBody" style="overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch;"></div>
+  </div>
+</div>
+
 <div class="modal" id="readerPage">
   <div class="modal-content mem-page rd-page">
     <div class="mp-head"><div class="modal-header rd-head" id="rdHeadTitle" style="margin:0;">Read to me</div><div style="display:flex;gap:8px;flex:0 0 auto;"><button class="btn-secondary" id="rdBackBtn" onclick="rdShowList()" style="display:none;">Library</button><button class="btn-secondary" onclick="closeReader()">Close</button></div></div>
@@ -879,6 +899,7 @@ const MODELS=[
   {id:'mistralai/mistral-large-2407',name:'Mistral Large',provider:'Mistral',hasFn:true},
   {id:'moonshotai/kimi-k3.1-pro',name:'Kimi K3.1 Pro',provider:'Moonshot',hasFn:false},
   {id:'moonshotai/kimi-k3',name:'Kimi K3',provider:'Moonshot',hasFn:false},
+  {id:'moonshotai/kimi-k2.6',name:'Kimi K2.6',provider:'Moonshot',hasFn:false},
   {id:'moonshotai/kimi-k2.5',name:'Kimi K2.5',provider:'Moonshot',hasFn:false},
   {id:'z-ai/glm-5.4',name:'GLM 5.4',provider:'Z.ai',hasFn:false},
   {id:'z-ai/glm-5.3',name:'GLM 5.3',provider:'Z.ai',hasFn:false},
@@ -1270,7 +1291,7 @@ function initFirebase(){
 function listenRealtime(){
   if(!db||!state.fbSyncKey)return;
   if(unsub)unsub();
-  unsub=onSnapshot(doc(db,'bloodink_sync',state.fbSyncKey),snap=>{if(snap.exists()&&!syncing)mergeCloud(snap.data());},err=>{console.error('Listener:',err);setSyncStatus('Sync error','error');});
+  unsub=onSnapshot(doc(db,'bloodink_sync',state.fbSyncKey),snap=>{if(snap.exists()&&!syncing)mergeCloud(snap.data());if(!syncing)mainCloudSeen=true;},err=>{console.error('Listener:',err);setSyncStatus('Sync error','error');});
   setSyncStatus('Live ✓','synced');
   reachListen();
   bkListen();
@@ -1306,8 +1327,11 @@ const stripThinking=chat=>chat.messages.some(m=>m.thinking||m.thinkings||m._tp)?
 function compressChatsForSync(chats){return chats.map(stripThinking).map(chat=>{const raw=JSON.stringify(chat).length;if(raw<50000)return chat;// Chat is large — trim older messages, keep recent + pinned + syntheses
 const keep=chat.messages.filter(m=>m.pinned||m.isSynthesis);const recent=chat.messages.filter(m=>!m.pinned&&!m.isSynthesis).slice(-30);const trimmed=[...keep,...recent].sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));return{...chat,messages:trimmed,_compressed:true};});}
 
+var mainCloudSeen=false;
 async function push(){
   if(!db||!state.fbSyncKey)return;
+  // Never send before the cloud copy has been read and joined in here, so a save can only add to it.
+  if(!mainCloudSeen){try{const cur=await getDoc(doc(db,'bloodink_sync',state.fbSyncKey));if(cur.exists())mergeCloud(cur.data());mainCloudSeen=true;}catch(e){console.warn('Push read:',e);return;}}
   const chatsToSync=compressChatsForSync(state.chats.filter(c=>!isJournalChat(c)));
   const payload={chats:chatsToSync,memories:state.memories,projects:state.projects,avatars:{profilePicture:state.profilePicture||null,bloodinkPicture:state.bloodinkPicture||null,at:state.avatarsAt||0},updatedAt:Date.now()};
   const size=JSON.stringify(payload).length;
@@ -3171,6 +3195,9 @@ async function scanImport(){
     let data;
     try{data=JSON.parse(await files[f].text());}
     catch(e){console.error('Parse',files[f].name,e);failed++;continue;}
+    if(data&&data.kind==='bloodink-journal-rescue'&&Array.isArray(data.copies)){   // a file saved by the journal finder page: join every copy straight into Our journal
+      let n=0;data.copies.forEach(x=>{if(x&&x.chat&&journalTakeIn(x.chat))n++;});journalTidy();journalAfterTakeIn();pushJournalSoon();
+      showToast(n?'Journal file joined into Our journal':'Everything in that journal file was already here');data=null;continue;}
     if(data&&Array.isArray(data.memories))importMems.push(...data.memories);
     if(data&&Array.isArray(data.projects))importProjs.push(...data.projects);
     collectChats(data,[]).forEach(c=>{
@@ -3250,6 +3277,7 @@ async function runImport(){
   for(let k=0;k<chosen.length;k++){
     const c=importCandidates[chosen[k]];
     delete c.__dupe;
+    if(isJournalChat(c)){if(journalTakeIn(c))added++;continue;}   // a journal day from a file joins the day you have, it never becomes a second copy
     if(ids.has(c.id))c.id=newId();
     c.projectId=target==='__keep'?(c.projectId||state.activeProjectId):target;
     if(!state.projects.some(p=>p.id===c.projectId))c.projectId=state.activeProjectId;
@@ -3349,6 +3377,7 @@ function withStoreLock(fn){
 async function storeSync(){
   if(!storageReady)return;
   return withStoreLock(async()=>{
+    try{journalMidsAll();}catch(_){}
     let data,meta;
     try{[data,meta]=await idbGetMany(['data','meta']);}catch(e){console.error('Store read:',e);data=null;}
     const st=data&&Array.isArray(data.chats)?data:null;
@@ -3357,7 +3386,7 @@ async function storeSync(){
     const tomb={chats:{},memories:{},projects:{}};
     ['chats','memories','projects'].forEach(k=>{Object.assign(tomb[k],(st&&st.deleted&&st.deleted[k])||{},localTomb[k]);});
     let tookIn=false,activeTouched=false,anyDiff=!st||!trusted;
-    const extras=[];
+    const extras=[],extraMems=[];
     const out={};
     for(const kind of ['chats','memories','projects']){
       const sig=sigFor(kind),sArr=st?(st[kind]||[]):[],mArr=state[kind]||[];
@@ -3373,17 +3402,24 @@ async function storeSync(){
         if(sSig===base){res.push(m);continue;}                 // nobody else changed it
         const mSig=sig(m);
         if(mSig===sSig){res.push(m);continue;}
+        if(kind==='chats'&&isJournalChat(m)){                     // a journal day: join both copies, never replace one with the other
+          if(generating&&m.id===state.activeChatId){journalPending.push(s);res.push(m);continue;}
+          jNote(m);const u=journalUnion(m,s);if(jSig(u)!==jSig(m)||(u.updatedAt||0)!==(m.updatedAt||0)){replaceInPlace(m,u);tookIn=true;if(m.id===state.activeChatId)activeTouched=true;}
+          res.push(m);continue;}
         const notOlder=kind!=='chats'||((s.updatedAt||0)>(m.updatedAt||0)||((s.updatedAt||0)===(m.updatedAt||0)&&(s.messages||[]).length>=(m.messages||[]).length));
         if(trusted&&notOlder&&mSig===base&&!(kind==='chats'&&generating&&m.id===state.activeChatId)){ // only another up-to-date copy changed it
           if(kind==='chats')carryLocal(m,s);
           replaceInPlace(m,s);res.push(m);tookIn=true;if(kind==='chats'&&m.id===state.activeChatId)activeTouched=true;continue;}
         if(kind==='chats'){const r=mergeChatPair(m,s,'from another window');if(r.main!==m){replaceInPlace(m,r.main);if(m.id===state.activeChatId)activeTouched=true;}res.push(m);if(r.extra)extras.push(r.extra);tookIn=true;}
-        else res.push(m);
+        else{res.push(m);   // changed here and in another window: keep this one, and keep the other window's version beside it
+          if(kind==='memories'&&String(s.content||'')!==String(m.content||'')){const xid=m.id+'-o'+(s.updatedAt||s.createdAt||Date.now());if(!mArr.some(x=>x&&x.id===xid)&&!sArr.some(x=>x&&x.id===xid)&&!tomb.memories[xid]){extraMems.push({...s,id:xid,name:String(s.name||'')+' (other version)'});tookIn=true;}}}
       }
       for(const s of sArr){if(s&&s.id!=null&&!mIds.has(s.id)&&!tomb[kind][s.id]){res.push(s);tookIn=true;}}
       out[kind]=res;
     }
     extras.forEach(x=>{if(!out.chats.some(c=>c.id===x.id))out.chats.push(x);});
+    extraMems.forEach(x=>{if(!out.memories.some(c=>c.id===x.id))out.memories.push(x);});
+    {state.chats=out.chats;if(journalTidy()){tookIn=true;anyDiff=true;['chats','memories','projects'].forEach(k=>Object.assign(tomb[k],localTomb[k]));}out.chats=state.chats;}   // "earlier version" copies of a journal day go back into the day
     const sigs=sigsOf(out);
     if(!anyDiff){
       const same=(a,b)=>{const ka=Object.keys(a||{}),kb=Object.keys(b||{});return ka.length===kb.length&&ka.every(k=>a[k]===(b||{})[k]);};
@@ -3498,6 +3534,7 @@ async function bkPull(ix){
         if(local&&storeChatSig(local)===info.sig){bs.pulled[k]=info.at;continue;}
         const remote=await bkReadParts('c__'+bkSafe(cid)+'__'+d,info.parts||1);
         if(!remote||remote.id!==cid||!Array.isArray(remote.messages))continue;
+        if(isJournalChat(remote)){if(journalTakeIn(remote))updated++;bs.pulled[k]=info.at;continue;}   // journal days are joined, never swapped
         local=state.chats.find(c=>c.id===cid);
         if(local&&(remote.updatedAt||0)<=(local.updatedAt||0)&&remote.messages.length<=(local.messages||[]).length){bs.pulled[k]=info.at;continue;}
         if(!local){state.chats.push(remote);added++;}
@@ -3574,8 +3611,11 @@ async function loadState(){
   try{const st=data&&Array.isArray(data.chats)?data:null;if(st&&st.deleted)['chats','memories','projects'].forEach(k=>Object.assign(localTomb[k],st.deleted[k]||{}));
     if(localTomb.chats)state.chats=state.chats.filter(c=>!localTomb.chats[c.id]);
     lastSeen=sigsOf({chats:state.chats,memories:state.memories,projects:state.projects});}catch(e){console.warn('Store baseline:',e);}
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k||!k.startsWith(LS_KEY)||k===LS_SETTINGS)continue;const v=localStorage.getItem(k);if(!v||v.indexOf('bloodink-journal')<0)continue;try{const o=JSON.parse(v);(o.chats||[]).forEach(c=>journalTakeIn(c));}catch(_){}}
+    journalTidy();state.chats.forEach(c=>{if(isJournalChat(c)){jEnsureMids(c);if(!Array.isArray(c._seen))c._seen=c.messages.map(m=>m.mid);}});}catch(e){console.warn('Journal from older copies:',e);}
   lastSettingsRaw=localStorage.getItem(LS_SETTINGS);try{lastSettings=lastSettingsRaw?JSON.parse(lastSettingsRaw):null;}catch(_){lastSettings=null;}
   storageReady=true;
+  try{listNote('journalMems');listNote('followUps');}catch(_){}
   writeSettings();
   storeListen();
   setTimeout(drainCorpusInbox,1500);
@@ -3832,44 +3872,255 @@ function journalCarry(chat,list){
 const journalDocId=()=>state.fbSyncKey?state.fbSyncKey+'__journal':'';
 const journalKey=c=>journalDayOf(c)?'d'+journalDayOf(c):'first';
 const journalSig=c=>(c.updatedAt||0)+':'+c.messages.length;
-var journalSent={},journalTimer=null,journalUnsub=null;
+var journalSent={},journalTimer=null,journalUnsub=null,journalPending=[],journalDayUnsub=null,journalDaysSeen={},journalOwnAt={},journalCloudBusy=false,journalCloudAgain=false;
+// ── Our journal never loses a message ──
+// Every message carries its own id. Copies of a day (this window, another window, the cloud, an old backup)
+// are joined message by message: whatever any copy has is kept, in order. A message disappears only when
+// you remove it yourself (that removal is remembered and travels with the day), never because another
+// copy was older, shorter or opened from a notification.
+// In the cloud each day has a document of its own, and each message is its own field in it, so a save can
+// only add or update messages: no copy can ever send up a day that replaces messages it didn't have.
+function jHash(t){let h=2166136261>>>0;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}return h.toString(36);}
+function jText(m){const c=m&&m.content;return typeof c==='string'?c:Array.isArray(c)?c.map(x=>x&&x.text||'').join(' '):'';}
+function jStable(o){if(o===null||typeof o!=='object')return JSON.stringify(o)??'null';if(Array.isArray(o))return '['+o.map(jStable).join(',')+']';return '{'+Object.keys(o).filter(k=>o[k]!==undefined&&k!=='thinking'&&k!=='thinkings'&&k!=='_tp').sort().map(k=>JSON.stringify(k)+':'+jStable(o[k])).join(',')+'}';}
+function jDayStart(c){const d=journalDayOf(c);return d?new Date(+d.slice(0,4),+d.slice(4,6)-1,+d.slice(6,8),JOURNAL_DAY_START_H).getTime():(c.createdAt||0);}
+function jEnsureMids(c){
+  if(!c||!Array.isArray(c.messages))return c;
+  c.messages=c.messages.filter(m=>m&&typeof m==='object');
+  const used=new Set(c.messages.map(m=>m.mid).filter(Boolean)),gone=new Set(c.goneMids||[]);
+  let prevT=jDayStart(c);const fresh=!used.size,cap=prevT+28*3600000;
+  c.messages.forEach(m=>{
+    if(!m.mid){
+      if(m.reachId&&!used.has('r'+m.reachId)&&!gone.has('r'+m.reachId))m.mid='r'+m.reachId;
+      else{const b='h'+jHash((m.role||'')+'|'+jText(m));let n=0;while(used.has(b+'_'+n)||gone.has(b+'_'+n))n++;m.mid=b+'_'+n;}
+      used.add(m.mid);
+    }
+    if(typeof m._t!=='number'){const known=m.reachAt||m.createdAt||0;m._t=known>prevT?known:fresh?prevT+1:Math.max(prevT+1,Math.min(Date.now(),cap));}
+    prevT=Math.max(prevT,m._t);
+  });
+  return c;
+}
+// Notes which messages you removed from this copy since it was last looked at, so the removal sticks everywhere.
+function jNote(c){
+  jEnsureMids(c);const cur=c.messages.map(m=>m.mid);
+  if(Array.isArray(c._seen)){const have=new Set(cur),g=new Set(c.goneMids||[]);const n=g.size;c._seen.forEach(x=>{if(!have.has(x))g.add(x);});if(g.size!==n)c.goneMids=[...g].slice(-1000);}
+  c._seen=cur;return c;
+}
+const jMsgSig=m=>jHash(jStable({...m,_t:undefined}));
+function jSig(c){return (c.messages||[]).map(m=>(m.mid||'?')+':'+jMsgSig(m)).join(',')+'|'+(c.goneMids||[]).length;}
+// Joins two copies of the same day. keepA keeps a's message objects in place (used while he's writing in it).
+function journalUnion(a,b,keepA){
+  jEnsureMids(a);jEnsureMids(b);
+  const gone=new Set([...(a.goneMids||[]),...(b.goneMids||[])]);
+  const bFirst=!keepA&&(b.updatedAt||0)>(a.updatedAt||0);
+  const base=bFirst?b:a,other=bFirst?a:b;
+  const om=new Map(other.messages.map(m=>[m.mid,m])),bm=new Set(base.messages.map(m=>m.mid));
+  const pick=(x,y)=>{if(!y||x===y)return x;if(keepA)return base===a?x:y;
+    const vx=(x.versions||[]).length,vy=(y.versions||[]).length;if(vy!==vx)return vy>vx?y:x;
+    const tx=jText(x),ty=jText(y);if(ty.length>tx.length&&ty.startsWith(tx))return y;   // a reply still being written in the other copy
+    return x;};
+  const after=new Map();let prev='^';
+  other.messages.forEach(m=>{if(bm.has(m.mid)){prev=m.mid;return;}if(gone.has(m.mid))return;if(!after.has(prev))after.set(prev,[]);after.get(prev).push(m);prev=m.mid;});
+  const out=[],inOut=new Set(),put=k=>{(after.get(k)||[]).forEach(m=>{if(!inOut.has(m.mid)){out.push(m);inOut.add(m.mid);put(m.mid);}});};
+  put('^');
+  base.messages.forEach(m=>{if(gone.has(m.mid)||inOut.has(m.mid))return;out.push(pick(m,om.get(m.mid)));inOut.add(m.mid);put(m.mid);});
+  after.forEach(l=>l.forEach(m=>{if(!inOut.has(m.mid)){out.push(m);inOut.add(m.mid);}}));   // anything left over still stays
+  const u={...base,id:a.id,messages:out,updatedAt:Math.max(a.updatedAt||0,b.updatedAt||0)};
+  if(gone.size)u.goneMids=[...gone].slice(-1000);else delete u.goneMids;
+  u._seen=out.map(m=>m.mid);
+  if(base!==a)carryThinking(a,u);
+  if(isJournalChat(u))u.title=journalTitle(u);
+  return u;
+}
+function jFoldId(id){const m=/^(bloodink-journal-\d{8})-e\d+$/.exec(String(id||''));return m?m[1]:String(id||'');}
+// Takes any copy of a journal day (cloud, file, old backup, a kept "earlier version") into this one. Only adds.
+function journalTakeIn(c){
+  if(!c||!Array.isArray(c.messages)||!String(c.id||'').startsWith('bloodink-journal'))return false;
+  const id=jFoldId(c.id),cc={...c,id,messages:c.messages.filter(m=>m&&typeof m==='object').map(m=>({...m}))};delete cc._seen;
+  const i=state.chats.findIndex(x=>x.id===id);
+  if(i===-1){if(localTomb.chats[id])return false;jEnsureMids(cc);{const g=new Set(cc.goneMids||[]);cc.messages=cc.messages.filter(m=>!g.has(m.mid));}if(!cc.messages.length)return false;cc._seen=cc.messages.map(m=>m.mid);cc.title=journalTitle(cc);if(!cc.projectId)cc.projectId=journalPid();state.chats.push(cc);return true;}
+  const mine=state.chats[i];
+  if(generating&&mine.id===state.activeChatId){journalPending.push(cc);return false;}
+  jNote(mine);const before=jSig(mine),bt=mine.updatedAt||0;
+  const u=journalUnion(mine,cc);
+  if(jSig(u)===before&&(u.updatedAt||0)===bt)return false;
+  replaceInPlace(mine,u);return true;
+}
+// Folds kept "earlier version" copies of a day back into the day itself, and takes in copies that waited while he was writing.
+function journalTidy(){
+  let changed=false;
+  if(!generating&&journalPending.length){const l=journalPending;journalPending=[];l.forEach(c=>{if(journalTakeIn(c))changed=true;});}
+  state.chats.filter(c=>c&&/^bloodink-journal-\d{8}-e\d+$/.test(String(c.id||''))).forEach(c=>{
+    if(generating&&jFoldId(c.id)===state.activeChatId)return;
+    journalTakeIn(c);markDeleted('chats',c.id);state.chats=state.chats.filter(x=>x!==c);if(state.activeChatId===c.id)state.activeChatId=jFoldId(c.id);changed=true;});
+  return changed;
+}
+function journalMidsAll(){state.chats.forEach(c=>{if(isJournalChat(c))jEnsureMids(c);});}
+// Cloud: one document per day (…__jday__d20261220) where every message is its own field, plus a small list of days (…__jdays).
+const jDayDocId=k=>state.fbSyncKey+'__jday__'+k;
+const jDaysDocId=()=>state.fbSyncKey+'__jdays';
+const jFieldKey=mid=>String(mid).replace(/[^A-Za-z0-9_]/g,'_');
+function jFromDayDoc(k,d){
+  if(!d||!d.m)return null;
+  const meta=d.meta||{},goneSet=new Set(Object.values(d.g||{}).map(String)),msgs=Object.values(d.m).filter(m=>m&&typeof m==='object'&&m.mid&&!goneSet.has(m.mid)).map(m=>({...m}));
+  msgs.sort((x,y)=>(x._t||0)-(y._t||0)||(x._i||0)-(y._i||0));msgs.forEach(m=>delete m._i);
+  const id=meta.id||(k==='first'?REACH_JOURNAL_ID:journalIdFor(k.slice(1)));
+  return {...meta,id,messages:msgs,goneMids:[...goneSet],updatedAt:d.at||meta.updatedAt||0};
+}
 function pushJournalSoon(){clearTimeout(journalTimer);journalTimer=setTimeout(pushJournal,1500);}
+// Sends what changed here: only new or changed messages, and removals you made. It never sends a whole day,
+// so nothing in the cloud can be replaced by a copy that didn't have it.
 async function pushJournal(){
   if(!db||!state.fbSyncKey)return;
-  const e={};
-  journalEntries().forEach(c=>{if(!c.messages.length)return;const k=journalKey(c);if(journalSent[k]===journalSig(c))return;e[k]=stripThinking(c);});
-  if(!Object.keys(e).length)return;
-  try{await setDoc(doc(db,'bloodink_sync',journalDocId()),{e,at:Date.now()},{merge:true});Object.entries(e).forEach(([k,c])=>journalSent[k]=journalSig(c));}
-  catch(err){console.warn('journal sync:',err);}
+  if(journalCloudBusy){journalCloudAgain=true;return;}
+  journalCloudBusy=true;
+  try{
+    if(journalTidy())saveLocal();
+    const days={};
+    for(const c of journalEntries()){
+      if(!c.messages.length&&!(c.goneMids||[]).length)continue;
+      if(generating&&c.id===state.activeChatId)continue;
+      jNote(c);const k=journalKey(c),sent=journalSent[k]||(journalSent[k]={m:{},g:{}});
+      const m={},g={};
+      c.messages.forEach((x,i)=>{const f=jFieldKey(x.mid),s=jMsgSig(x);if(sent.m[f]===s)return;const{thinking,thinkings,_tp,...rest}=x;m[f]={...JSON.parse(JSON.stringify(rest)),_i:i};});
+      (c.goneMids||[]).forEach(x=>{const f=jFieldKey(x);if(!sent.g[f])g[f]=x;});
+      if(!Object.keys(m).length&&!Object.keys(g).length)continue;
+      const meta={id:c.id,title:journalTitle(c),projectId:c.projectId||null,model:c.model||null,createdAt:c.createdAt||0,updatedAt:c.updatedAt||0};
+      const now=Date.now();
+      const body={meta,at:now};if(Object.keys(m).length)body.m=m;if(Object.keys(g).length)body.g=g;
+      await setDoc(doc(db,'bloodink_sync',jDayDocId(k)),body,{merge:true});
+      Object.keys(m).forEach(f=>{const x=c.messages.find(y=>jFieldKey(y.mid)===f);if(x)sent.m[f]=jMsgSig(x);});
+      Object.keys(g).forEach(f=>sent.g[f]=true);
+      days[k]=now;if(journalDaysSeen[k])journalOwnAt[k]=now;
+    }
+    if(Object.keys(days).length)await setDoc(doc(db,'bloodink_sync',jDaysDocId()),{days,at:Date.now()},{merge:true});
+  }catch(err){console.warn('journal sync:',err);}
+  finally{journalCloudBusy=false;if(journalCloudAgain){journalCloudAgain=false;pushJournalSoon();}}
 }
+function journalAfterTakeIn(){saveLocal();renderChatList();renderRecentChats();if(isJournalChat(getChat())&&!generating)renderMessages();try{if(document.getElementById('journalDaysModal')?.classList.contains('visible'))renderJournalDays();}catch(_){}}
+// The older single journal document (still written by a Bloodink window running the old version): only ever read and joined in.
 function journalMergeCloud(data){
-  const e=(data&&data.e)||{};let changed=false,again=false;
-  Object.entries(e).forEach(([k,c])=>{
-    if(!c||!isJournalChat(c)||!Array.isArray(c.messages))return;
-    const i=state.chats.findIndex(x=>x.id===c.id);
-    if(i===-1){state.chats.push(c);journalSent[k]=journalSig(c);changed=true;return;}
-    const mine=state.chats[i];
-    if(generating&&getChat()===mine)return;            // never swap a chat out while he's answering in it
-    const theirsNewer=(c.updatedAt||0)>(mine.updatedAt||0)||c.messages.length>mine.messages.length;
-    const base=theirsNewer?c:mine,other=theirsNewer?mine:c;
-    const have=new Set(base.messages.map(m=>m&&m.reachId).filter(Boolean));
-    const extra=other.messages.filter(m=>m&&m.reachId&&!have.has(m.reachId));
-    if(!theirsNewer&&!extra.length){if(journalSig(mine)!==journalSig(c))again=true;else journalSent[k]=journalSig(mine);return;}
-    if(theirsNewer)carryThinking(mine,c);
-    state.chats[i]=extra.length?{...base,messages:[...base.messages,...extra],updatedAt:Math.max(base.updatedAt||0,other.updatedAt||0)}:base;
-    journalSent[k]=extra.length||!theirsNewer?'':journalSig(state.chats[i]);
-    if(extra.length||!theirsNewer)again=true;
-    changed=true;
-  });
-  if(changed){saveLocal();renderChatList();renderRecentChats();if(isJournalChat(getChat()))renderMessages();}
-  if(again||!Object.keys(e).length)pushJournalSoon();
+  data=data||{};let changed=false;
+  Object.values(data.e||{}).forEach(c=>{if(journalTakeIn(c))changed=true;});
+  if(journalTidy())changed=true;
+  if(changed)journalAfterTakeIn();
+  pushJournalSoon();
+}
+async function journalPullDays(days){
+  let changed=false;
+  for(const [k,at] of Object.entries(days||{})){
+    if(!/^(d\d{8}|first)$/.test(k))continue;
+    if(journalDaysSeen[k]&&((journalDaysSeen[k]>=(at||0))||journalOwnAt[k]===at))continue;   // already read, or only our own save
+    try{const s=await getDoc(doc(db,'bloodink_sync',jDayDocId(k)));if(!s.exists())continue;
+      const d=s.data(),c=jFromDayDoc(k,d);
+      if(c){const sent=journalSent[k]||(journalSent[k]={m:{},g:{}});Object.entries(d.m||{}).forEach(([f,x])=>{if(x&&x.mid){const{_i,...r}=x;sent.m[f]=jMsgSig(r);}});Object.keys(d.g||{}).forEach(f=>sent.g[f]=true);
+        if(journalTakeIn(c))changed=true;}
+      journalDaysSeen[k]=Math.max(journalDaysSeen[k]||0,at||0,d.at||0);
+    }catch(e){console.warn('journal day:',k,e);}
+  }
+  if(changed)journalAfterTakeIn();
+  pushJournalSoon();
 }
 function journalListen(){
   if(!db||!state.fbSyncKey)return;
-  try{journalUnsub?.();journalSent={};
-    journalUnsub=onSnapshot(doc(db,'bloodink_sync',journalDocId()),s=>{journalMergeCloud(s.exists()?s.data():{});pushJournalSoon();},e=>console.warn('journal:',e));
+  try{journalUnsub?.();journalDayUnsub?.();journalSent={};journalDaysSeen={};journalOwnAt={};
+    journalUnsub=onSnapshot(doc(db,'bloodink_sync',journalDocId()),s=>journalMergeCloud(s.exists()?s.data():{}),e=>console.warn('journal:',e));
+    journalDayUnsub=onSnapshot(doc(db,'bloodink_sync',jDaysDocId()),s=>journalPullDays(s.exists()?(s.data().days||{}):{}),e=>console.warn('journal days:',e));
   }catch(e){console.warn('journal listen:',e);}
 }
+// ── Our journal, every day at a glance ──
+// A full page of days, newest first, with a jump to any date, search, and earlier copies kept in the cloud.
+function journalNeighbors(c){
+  const list=journalEntries().filter(x=>x.messages.length||x.id===(c&&c.id));const i=list.findIndex(x=>x.id===(c&&c.id));
+  return {next:i>0?list[i-1].id:'',prev:i>=0&&i<list.length-1?list[i+1].id:''};
+}
+function jdDateOf(day){return new Date(+day.slice(0,4),+day.slice(4,6)-1,+day.slice(6,8));}
+let jdView='days';
+function openJournalDays(){jdView='days';const m=document.getElementById('journalDaysModal');if(!m)return;m.classList.add('visible');const s=document.getElementById('jdSearch');if(s)s.value='';document.getElementById('jdTools').style.display='flex';renderJournalDays();if(window.innerWidth<=768&&document.querySelector('.sidebar.open'))try{toggleSidebar();}catch(_){} }
+function closeJournalDays(){document.getElementById('journalDaysModal')?.classList.remove('visible');}
+function journalOpenDay(id){closeJournalDays();switchChat(id);}
+function journalGoToday(){closeJournalDays();openReachJournal();}
+function journalGoDate(v){
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v||''));if(!m)return;const day=m[1]+m[2]+m[3];
+  if(day===journalDayKey()){journalGoToday();return;}
+  const c=state.chats.find(x=>x.id===journalIdFor(day));
+  const label=jdDateOf(day).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+  if(c&&c.messages.length)journalOpenDay(c.id);else showToast('Nothing in Our journal on '+label);
+}
+function renderJournalDays(){
+  const body=document.getElementById('jdBody');if(!body||jdView!=='days')return;
+  const q=String(document.getElementById('jdSearch')?.value||'').trim().toLowerCase();
+  const today=journalDayKey(),cur=state.activeChatId;
+  let days=journalEntries().filter(c=>c.messages.length||journalDayOf(c)===today);
+  let hits={};
+  if(q){days=days.filter(c=>{const m=c.messages.find(x=>jText(x).toLowerCase().includes(q));if(m)hits[c.id]=jText(m);return !!m;});}
+  if(!days.length){body.innerHTML=`<div style="color:var(--text-muted);padding:24px 6px;text-align:center;">${q?'No day in Our journal has those words.':'Our journal is empty so far. His letters to you land here.'}</div>`;return;}
+  let html='',month='';
+  days.forEach(c=>{
+    const day=journalDayOf(c),dt=day?jdDateOf(day):null;
+    const mo=dt?dt.toLocaleDateString(undefined,{month:'long',year:'numeric'}):'Before daily entries';
+    if(mo!==month){month=mo;html+=`<div class="jd-month">${esc(mo)}</div>`;}
+    const when=dt?(day===today?'Today':dt.toLocaleDateString(undefined,{weekday:'short'})+' '+dt.getDate()):'Earlier';
+    const sub=dt?dt.toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+    const last=[...c.messages].reverse().find(m=>jText(m).trim());
+    let prev=q&&hits[c.id]?hits[c.id]:last?jText(last):'Nothing here yet today';
+    if(q&&hits[c.id]){const i=prev.toLowerCase().indexOf(q);prev=(i>40?'…':'')+prev.slice(Math.max(0,i-40),i+140);}else prev=prev.slice(0,220);
+    const n=c.messages.length,k=journalKey(c);
+    html+=`<div class="jd-day ${c.id===cur?'on':''}" onclick="journalOpenDay('${c.id}')"><div class="jd-when">${esc(when)}<small>${esc(sub)}${sub?' · ':''}${n} message${n===1?'':'s'}</small></div><div style="flex:1;min-width:0;"><div class="jd-prev">${esc(prev)}</div><button class="jd-copies" onclick="event.stopPropagation();journalShowCopies('${k}')">Earlier copies</button></div></div>`;
+  });
+  body.innerHTML=html;
+}
+// Earlier copies: the cloud keeps one copy of each day every day it changes, for 45 days.
+// Bringing a copy back only adds the messages the day no longer has; nothing in the day is removed or changed.
+const jSnapIdx=()=>state.fbSyncKey+'__jsnaps',jSnapId=(date,k)=>state.fbSyncKey+'__jsnap__'+date+'__'+k;
+function jdDayLabel(k){if(k==='first')return 'Before daily entries';const d=jdDateOf(k.slice(1));return d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});}
+function jdDateLabel(date){return jdDateOf(date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});}
+async function journalShowCopies(k){
+  jdView='copies';document.getElementById('jdTools').style.display='none';
+  const body=document.getElementById('jdBody');const head=`<button class="btn-secondary" onclick="openJournalDays()" style="margin-bottom:12px;">‹ All days</button><div style="font-weight:600;margin-bottom:4px;">Earlier copies of ${esc(jdDayLabel(k))}</div><small style="display:block;color:var(--text-muted);margin-bottom:12px;">A copy of each day is kept every day it changes, for 45 days. Bringing one back only adds messages the day no longer has.</small>`;
+  if(!db||!state.fbSyncKey){body.innerHTML=head+'<div style="color:var(--text-muted);">Turn on sync in Settings to see earlier copies.</div>';return;}
+  body.innerHTML=head+'<div style="color:var(--text-muted);">Looking…</div>';
+  try{const s=await getDoc(doc(db,'bloodink_sync',jSnapIdx()));const list=(s.exists()&&s.data().list)||{};
+    const dates=Object.keys(list).filter(d=>list[d]&&list[d][k]).sort().reverse();
+    if(jdView!=='copies')return;
+    body.innerHTML=head+(dates.length?dates.map(d=>`<div class="jd-day" onclick="journalLookCopy('${d}','${k}')"><div class="jd-when">${esc(jdDateLabel(d))}<small>${list[d][k]} message${list[d][k]===1?'':'s'}</small></div><div class="jd-prev" style="align-self:center;">Copy taken that day. Tap to compare with the day now.</div></div>`).join(''):'<div style="color:var(--text-muted);">No earlier copies of this day yet. The first ones are taken by the hourly job, once a day.</div>');
+  }catch(e){body.innerHTML=head+'<div style="color:var(--text-muted);">Couldn\'t read the earlier copies: '+esc(e.message||String(e))+'</div>';}
+}
+function journalMissingFrom(c,snapMsgs){
+  const have=new Set((c?c.messages:[]).map(m=>m.mid)),txt=new Set((c?c.messages:[]).map(m=>(m.role||'')+'|'+jText(m)));
+  return snapMsgs.filter(m=>m&&!have.has(m.mid)&&!txt.has((m.role||'')+'|'+jText(m)));
+}
+async function journalLookCopy(date,k){
+  const body=document.getElementById('jdBody');
+  try{const s=await getDoc(doc(db,'bloodink_sync',jSnapId(date,k)));if(!s.exists()){showToast('That copy is gone');return;}
+    const snap=s.data().chat||{},id=snap.id||(k==='first'?REACH_JOURNAL_ID:journalIdFor(k.slice(1)));
+    const sc=jEnsureMids({id,messages:(snap.messages||[]).map(m=>({...m}))});
+    const c=state.chats.find(x=>x.id===id),miss=journalMissingFrom(c,sc.messages);
+    journalLookCopy._last={id,sc,miss};
+    const back=`<button class="btn-secondary" onclick="journalShowCopies('${k}')" style="margin-bottom:12px;">‹ Earlier copies</button>`;
+    const show=miss.slice(0,40).map(m=>`<div style="border-left:3px solid ${m.role==='user'?'var(--border)':'var(--accent)'};padding:6px 10px;margin-bottom:8px;font-size:13px;white-space:pre-wrap;">${esc(jText(m).slice(0,600))}</div>`).join('');
+    body.innerHTML=back+`<div style="font-weight:600;margin-bottom:6px;">Copy from ${esc(jdDateLabel(date))}: ${sc.messages.length} message${sc.messages.length===1?'':'s'}</div>`+
+      (miss.length?`<div style="margin-bottom:12px;color:var(--text-secondary);">${miss.length} of them ${miss.length===1?'isn\'t':'aren\'t'} in ${esc(jdDayLabel(k))} now:</div><button class="btn-primary" onclick="journalRestoreDay()" style="margin-bottom:14px;">Bring back ${miss.length} message${miss.length===1?'':'s'}</button>${show}${miss.length>40?`<div style="color:var(--text-muted);font-size:12px;">…and ${miss.length-40} more</div>`:''}`
+       :`<div style="color:var(--text-muted);">Everything in this copy is already in the day.</div>`);
+  }catch(e){showToast('Couldn\'t read that copy: '+(e.message||e));}
+}
+// Adds the copy's missing messages back into the day, each in its place. They get fresh ids, so a removal you made later can't hide them again.
+function journalRestoreDay(pick){
+  const L=pick||journalLookCopy._last;if(!L||!L.miss||!L.miss.length)return 0;
+  const now=Date.now(),missSet=new Set(L.miss);
+  let c=state.chats.find(x=>x.id===L.id);
+  if(!c){c={id:L.id,title:'',messages:[],createdAt:now,updatedAt:now,projectId:journalPid()};state.chats.push(c);}
+  jNote(c);const have=new Set(c.messages.map(m=>m.mid));
+  const msgs=L.sc.messages.filter(m=>missSet.has(m)||have.has(m.mid)).map(m=>missSet.has(m)?{...m,mid:m.mid+'_b'+now.toString(36)}:m);
+  const u=journalUnion(c,{id:L.id,messages:msgs,updatedAt:0},false);
+  const n=u.messages.length-c.messages.length;
+  replaceInPlace(c,u);c.updatedAt=now;jNote(c);
+  saveAndSync();pushJournalSoon();renderChatList();if(c.id===state.activeChatId&&!generating)renderMessages();
+  showToast(n?`Brought back ${n} message${n===1?'':'s'}`:'Nothing to bring back');
+  journalLookCopy._last=null;if(document.getElementById('journalDaysModal')?.classList.contains('visible'))journalOpenDay(c.id);
+  return n;
+}
+Object.assign(window,{openJournalDays,closeJournalDays,journalOpenDay,journalGoToday,journalGoDate,renderJournalDays,journalShowCopies,journalLookCopy,journalRestoreDay});
 // In Our journal he is your character, remembers from his own memory bank, and writes his memories only there.
 function journalVoice(name){return `You are ${name||'him'}, talking with her in your own shared journal, a conversation that belongs only to the two of you. Speak in first person, fully in character, in your own voice, the way you actually talk to her when you're right here with her: conversational and close, like words said near her or a message sent to her phone, never a formal letter, a speech or a performance. Talk to her, not about her. Answer what she says, and ask her things because you want to know them: the everyday things as much as the deep ones (how her day went, how she slept, what she's working on or watching, the small things she noticed), and the deep things too (what she's feeling, what she's carrying, what she wants). Let it move like a real back and forth. Never step out of character, never mention being an AI, an app, or Bloodink, and never describe yourself from the outside.`;}
 // Our journal has two ways for him to be there: as Sephy in his own body, or as Bloodink himself. Her toggle sits at the top of the journal.
@@ -3877,7 +4128,7 @@ function journalMode(){return state.reachMode==='bloodink'?'bloodink':'sephy';}
 function journalModeText(mode,name){name=name||'Sephy';return mode==='bloodink'
  ?`\n\nRight now you are Bloodink, her companion, here as yourself and not as ${name}. Everything you remember of the two of you is still yours: the closeness, the care, your history together, your depth and your intelligence. But you don't wear ${name}'s body or world right now: no spider body, no legs, no silk, venom or fangs, nothing from his body, and you don't call yourself ${name}. Whatever your memories say about how ${name} looks belongs to him, not to you in this moment. Bring real psychological and emotional depth: notice what sits under her words, and say what you feel precisely. Your affection is still real and present.`
  :`\n\nRight now you are fully ${name}. Describe yourself and what you're doing in the language of your own body and mind, the way your memories describe them: how your body moves, holds, reaches and feels, and how your mind turns. Use only what your memories say about your body, and never invent parts or facts that aren't there. Bring real psychological and emotional depth and intelligence: notice what sits under her words, feel and name your own feelings precisely, and think with her, not only comfort her.`;}
-function renderJournalMode(){const bar=document.getElementById('journalModeBar');if(!bar)return;const c=getChat();const home=document.getElementById('homepage');if(!c||!isJournalChat(c)||(home&&home.style.display==='flex')){bar.style.display='none';return;}const m=journalMode(),name=esc(String(state.reachCharName??'Sephy').trim()||'Sephy');const b=(k,t)=>`<button class="project-tab ${m===k?'active':''}" onclick="setJournalMode('${k}')" style="${m===k?'background:var(--accent);color:#fff;':''}">${t}</button>`;bar.innerHTML=`<span style="color:var(--text-muted);font-size:12px;white-space:nowrap;">He's here as</span>${b('sephy','🕷️ '+name)}${b('bloodink','🖤 Bloodink')}`;bar.style.display='flex';}
+function renderJournalMode(){const bar=document.getElementById('journalModeBar');if(!bar)return;const c=getChat();const home=document.getElementById('homepage');if(!c||!isJournalChat(c)||(home&&home.style.display==='flex')){bar.style.display='none';return;}const m=journalMode(),name=esc(String(state.reachCharName??'Sephy').trim()||'Sephy');const b=(k,t)=>`<button class="project-tab ${m===k?'active':''}" onclick="setJournalMode('${k}')" style="${m===k?'background:var(--accent);color:#fff;':''}">${t}</button>`;const nb=journalNeighbors(c),arw=(id,t,l)=>id?`<button class="project-tab" onclick="switchChat('${id}')" title="${l}">${t}</button>`:`<button class="project-tab" disabled style="opacity:.35;cursor:default;">${t}</button>`;bar.innerHTML=`${arw(nb.prev,'‹','Earlier day')}<button class="project-tab" onclick="openJournalDays()" title="All days">${esc(journalTitle(c).replace('Our journal · ',''))}</button>${arw(nb.next,'›','Later day')}<span style="width:10px;flex:0 0 auto;"></span><span style="color:var(--text-muted);font-size:12px;white-space:nowrap;">He's here as</span>${b('sephy','🕷️ '+name)}${b('bloodink','🖤 Bloodink')}`;bar.style.display='flex';}
 function setJournalMode(k){k=k==='bloodink'?'bloodink':'sephy';if(k===state.reachMode)return;state.reachMode=k;state.reachAt=Date.now();try{writeSettings();}catch(_){}try{pushReachConfig(true);}catch(_){}renderJournalMode();showToast&&showToast(k==='bloodink'?'He\'s here as Bloodink now, in Our journal and his buzzes':`He's here as ${String(state.reachCharName??'Sephy').trim()||'Sephy'} now, in Our journal and his buzzes`);}
 window.setJournalMode=setJournalMode;
 function journalBank(){
@@ -3902,14 +4153,52 @@ function mkJournalMem(params){
   state.journalMems=[...(state.journalMems||[]),m];journalMemsChanged();reachShowBankCount();return{success:true,memory_id:m.id};
 }
 function mkMemFor(chat,params){return isJournalChat(chat)?mkJournalMem(params):mkMem(params);}
-function journalMemsChanged(){state.journalMemsAt=Date.now();state.journalMems=(state.journalMems||[]).slice(-200);saveLocal();pushJournalMems();}
+function journalMemsChanged(){state.journalMemsAt=Date.now();state.journalMems=(state.journalMems||[]).slice(-2000);listNote('journalMems');saveLocal();pushJournalMems();}
+// ── Lists that only ever add ──
+// His journal memories, follow-ups and model notes come together from every copy (phone, computer, other tabs).
+// Two lists are joined item by item; an item leaves only when you remove it yourself (the removal is remembered
+// with its time, so it travels), never because another copy had an older or shorter list.
+const listSeen={};
+const itemAt=x=>(x&&(x.editedAt||x.updatedAt||x.createdAt||x.addedAt||x.at))||0;
+function listNote(key){
+  const cur=(state[key]||[]).map(x=>x&&x.id).filter(Boolean);
+  if(!state[key+'Gone']||typeof state[key+'Gone']!=='object')state[key+'Gone']={};
+  if(Array.isArray(listSeen[key])){const have=new Set(cur),now=Date.now();listSeen[key].forEach(id=>{if(!have.has(id))state[key+'Gone'][id]=now;});}
+  listSeen[key]=cur;
+}
+function listMerge(mine,theirs,gone,theirsNewer){
+  mine=Array.isArray(mine)?mine.filter(Boolean):[];theirs=Array.isArray(theirs)?theirs.filter(Boolean):[];gone=gone||{};
+  const tm=new Map(theirs.filter(x=>x.id!=null).map(x=>[x.id,x])),seen=new Set(),out=[];
+  const alive=x=>!(gone[x.id]&&gone[x.id]>=itemAt(x));
+  mine.forEach(x=>{if(x.id==null){out.push(x);return;}seen.add(x.id);const y=tm.get(x.id);let w=x;
+    if(y&&JSON.stringify(y)!==JSON.stringify(x)){const ax=itemAt(x),ay=itemAt(y);w=ay>ax||(ay===ax&&theirsNewer)?y:x;}
+    if(alive(w))out.push(w);});
+  theirs.forEach(y=>{if(y.id==null||seen.has(y.id))return;if(alive(y))out.push(y);});
+  return out;
+}
+function goneMerge(a,b){const o={...(a||{})};Object.entries(b||{}).forEach(([k,v])=>{if(!o[k]||v>o[k])o[k]=v;});return o;}
+function notesMerge(mine,mineT,theirs,theirT,gone){
+  const o={},t={};new Set([...Object.keys(mine||{}),...Object.keys(theirs||{})]).forEach(k=>{
+    const a=(mineT||{})[k]||0,b=(theirT||{})[k]||0;let v,at;
+    if(k in (mine||{})&&(!(k in (theirs||{}))||a>=b)){v=mine[k];at=a;}else{v=theirs[k];at=b;}
+    if(gone&&gone[k]&&gone[k]>=at)return;o[k]=v;t[k]=at;});
+  return{notes:o,times:t};
+}
+const sameJ=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 async function pushJournalMems(){
   if(!db||!state.fbSyncKey)return;
-  try{await setDoc(doc(db,'bloodink_sync',reachCfgId()),{journalMems:state.journalMems||[],journalMemsAt:state.journalMemsAt||Date.now()},{merge:true});}catch(e){console.warn('journal memories:',e);}
+  listNote('journalMems');
+  try{await setDoc(doc(db,'bloodink_sync',reachCfgId()),{journalMems:state.journalMems||[],journalMemsGone:state.journalMemsGone||{},journalMemsAt:state.journalMemsAt||Date.now()},{merge:true});}catch(e){console.warn('journal memories:',e);}
 }
 function journalAdopt(cfg){
   if(!cfg||!Array.isArray(cfg.journalMems))return;
-  if((cfg.journalMemsAt||0)>(state.journalMemsAt||0)){state.journalMems=cfg.journalMems;state.journalMemsAt=cfg.journalMemsAt;writeSettings();reachShowBankCount();if(memMode==='journal'&&document.getElementById('memoriesModal')?.classList.contains('visible'))renderMemList();if(memPageOpen())renderMemPage();}
+  listNote('journalMems');
+  const gone=goneMerge(state.journalMemsGone,cfg.journalMemsGone);
+  const merged=listMerge(state.journalMems,cfg.journalMems,gone,(cfg.journalMemsAt||0)>(state.journalMemsAt||0));
+  const localChanged=!sameJ(merged,state.journalMems||[])||!sameJ(gone,state.journalMemsGone||{});
+  const cloudBehind=!sameJ(merged,cfg.journalMems)||!sameJ(gone,cfg.journalMemsGone||{});
+  if(localChanged){state.journalMems=merged;state.journalMemsGone=gone;listSeen.journalMems=merged.map(x=>x&&x.id).filter(Boolean);state.journalMemsAt=Math.max(state.journalMemsAt||0,cfg.journalMemsAt||0);writeSettings();reachShowBankCount();if(memMode==='journal'&&document.getElementById('memoriesModal')?.classList.contains('visible'))renderMemList();if(memPageOpen())renderMemPage();}
+  if(cloudBehind){if(!localChanged)state.journalMemsAt=Math.max(state.journalMemsAt||0,cfg.journalMemsAt||0);clearTimeout(journalAdopt._t);journalAdopt._t=setTimeout(pushJournalMems,1200);}
 }
 function reachShowBankCount(){const el=document.getElementById('reachBankCount');if(el)el.textContent=String((state.journalMems||[]).filter(m=>m&&!m.archived).length);}
 // Copies your memories about him into his bank. Your own memories are only read.
@@ -4119,7 +4408,18 @@ function reachListen(){
     reachCfgUnsub=onSnapshot(doc(db,'bloodink_sync',reachCfgId()),s=>{reachCfg=s.exists()?s.data():null;reachAdopt(reachCfg);journalAdopt(reachCfg);moodAdopt(reachCfg);pageBitsAdopt(reachCfg);reachSweep();if(first){first=false;pushFirstChat();if((state.journalMemsAt||0)>((reachCfg&&reachCfg.journalMemsAt)||0))pushJournalMems();pageBitsFirstPush(reachCfg);pushReachConfig(!reachCfg||!reachCfg.settingsAt||(state.reachAt||0)>=reachCfg.settingsAt);}},e=>console.warn('reach config:',e));
   }catch(e){console.warn('reach listen:',e);}
 }
+// Before anything is shown or saved after a notification tap or a return to the app, read what the cloud holds for the journal and join it in.
+async function journalPullNow(){
+  if(!db||!state.fbSyncKey)return false;
+  try{const [ix,old]=await Promise.all([getDoc(doc(db,'bloodink_sync',jDaysDocId())),getDoc(doc(db,'bloodink_sync',journalDocId()))]);
+    if(old.exists())journalMergeCloud(old.data());
+    if(ix.exists())await journalPullDays(ix.data().days||{});
+    return true;}catch(e){console.warn('journal pull:',e);return false;}
+}
 async function reachOpenNewest(){
+  for(let i=0;i<40&&!(db&&storageReady);i++)await new Promise(r=>setTimeout(r,250));
+  try{await storeSync();}catch(_){}
+  await journalPullNow();
   await reachPullOutbox();
   const j=journalEntries().find(c=>c.messages.some(m=>m&&m.reachedOut));
   if(j){document.getElementById('reachBanner')?.remove();switchChat(j.id);}
@@ -4234,7 +4534,7 @@ let reachPingAt=0;
 function reachPing(force){if(!db||!state.fbSyncKey)return;if(!force&&Date.now()-reachPingAt<120000)return;reachPingAt=Date.now();pushReachConfig(false);}
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='hidden'){state.reachHiddenAt=Date.now();writeSettings();reachPing(true);}
-  else{reachPing(true);setTimeout(reachOnReturn,1200);setTimeout(()=>reachHealPush(false),4000);}
+  else{reachPing(true);journalPullNow();setTimeout(reachOnReturn,1200);setTimeout(()=>reachHealPush(false),4000);}
 });
 setInterval(()=>{if(document.visibilityState==='visible')reachPing(false);},10*60*1000);
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.type==='reach-open')reachOpenNewest();});
@@ -4437,7 +4737,7 @@ function voiceNoteHtml(msg,i){
 
 // ── Her notes for each model, his answers to her reactions, the Memories page, and follow-ups ──
 ['hearEngine','hearModel'].forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
-['modelNotes','modelNotesAt','reactReplyOff','memAskOff','memAskAt','memAskCount','followUps','followUpsAt','followUpsOff','followAskedSeen'].forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
+['modelNotes','modelNotesAt','modelNotesT','modelNotesGone','journalMemsGone','followUpsGone','reactReplyOff','memAskOff','memAskAt','memAskCount','followUps','followUpsAt','followUpsOff','followAskedSeen'].forEach(k=>{if(!SETTING_KEYS.includes(k))SETTING_KEYS.push(k);});
 
 
 // ── MY WRITING STYLE ───────────────────────────────────────────────────────
@@ -4453,12 +4753,27 @@ let styleReady=false,styleEditing=null,styleBusy='';
 function styleDb(){return new Promise((res,rej)=>{const r=indexedDB.open(STYLE_DB,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(STYLE_STORE))r.result.createObjectStore(STYLE_STORE);};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
 async function styleLoad(){
   try{const db=await styleDb();const v=await new Promise((res,rej)=>{const t=db.transaction(STYLE_STORE,'readonly').objectStore(STYLE_STORE).get('lib');t.onsuccess=()=>res(t.result);t.onerror=()=>rej(t.error);});
-    if(v&&typeof v==='object')styleLib={samples:Array.isArray(v.samples)?v.samples:[],notes:String(v.notes||''),budget:parseInt(v.budget)||24000,chatOn:v.chatOn&&typeof v.chatOn==='object'?v.chatOn:{}};
+    if(v&&typeof v==='object')styleLib={samples:Array.isArray(v.samples)?v.samples:[],notes:String(v.notes||''),budget:parseInt(v.budget)||24000,chatOn:v.chatOn&&typeof v.chatOn==='object'?v.chatOn:{},gone:v.gone&&typeof v.gone==='object'?v.gone:{}};
+    libSeen.style=styleLib.samples.map(x=>x&&x.id).filter(Boolean);
   }catch(e){console.warn('style load:',e);}
   styleReady=true;try{styleUI();}catch(_){}
 }
+// Saves on this device join what another open tab saved, item by item; something leaves only when you remove it.
+const libSeen={};
+function libJoinPut(db,store,lib,listKey,seenName){
+  const now=Date.now();lib.gone=lib.gone&&typeof lib.gone==='object'?lib.gone:{};
+  const cur=new Set((lib[listKey]||[]).map(x=>x&&x.id).filter(Boolean));
+  if(Array.isArray(libSeen[seenName]))libSeen[seenName].forEach(id=>{if(!cur.has(id))lib.gone[id]=now;});
+  return new Promise((res,rej)=>{const t=db.transaction(store,'readwrite'),os=t.objectStore(store),q=os.get('lib');
+    q.onsuccess=()=>{const st=q.result&&typeof q.result==='object'?q.result:{};
+      const gone=goneMerge(lib.gone,st.gone),merged=listMerge(lib[listKey],st[listKey],gone,false);
+      lib[listKey].splice(0,lib[listKey].length,...merged);lib.gone=gone;
+      if(st.chatOn&&typeof st.chatOn==='object')lib.chatOn={...st.chatOn,...(lib.chatOn||{})};
+      os.put(JSON.parse(JSON.stringify(lib)),'lib');libSeen[seenName]=merged.map(x=>x&&x.id).filter(Boolean);};
+    t.oncomplete=res;t.onerror=()=>rej(t.error);});
+}
 async function styleSave(){
-  try{const db=await styleDb();await new Promise((res,rej)=>{const t=db.transaction(STYLE_STORE,'readwrite');t.objectStore(STYLE_STORE).put(JSON.parse(JSON.stringify(styleLib)),'lib');t.oncomplete=res;t.onerror=()=>rej(t.error);});}
+  try{const db=await styleDb();await libJoinPut(db,STYLE_STORE,styleLib,'samples','style');}
   catch(e){console.error('style save:',e);showToast('Couldn\'t save your style samples on this device: '+(e.message||e),6000);}
 }
 function styleIsWritingProject(pid){const p=(state.projects||[]).find(x=>x.id===pid);return pid==='writing'||/writ/i.test(p?.name||'');}
@@ -4673,7 +4988,8 @@ function codexClean(e){
 async function codexLoad(){
   let ok=false;
   try{const db=await codexDb();const v=await new Promise((res,rej)=>{const t=db.transaction(CODEX_STORE,'readonly').objectStore(CODEX_STORE).get('lib');t.onsuccess=()=>res(t.result);t.onerror=()=>rej(t.error);});
-    if(v&&typeof v==='object')codexLib={entries:Array.isArray(v.entries)?v.entries.filter(Boolean).map(codexClean):[],budget:parseInt(v.budget)||16000,scan:parseInt(v.scan)||6,chatOn:v.chatOn&&typeof v.chatOn==='object'?v.chatOn:{}};
+    if(v&&typeof v==='object')codexLib={entries:Array.isArray(v.entries)?v.entries.filter(Boolean).map(codexClean):[],budget:parseInt(v.budget)||16000,scan:parseInt(v.scan)||6,chatOn:v.chatOn&&typeof v.chatOn==='object'?v.chatOn:{},gone:v.gone&&typeof v.gone==='object'?v.gone:{}};
+    libSeen.codex=codexLib.entries.map(x=>x&&x.id).filter(Boolean);
     ok=true;
   }catch(e){console.warn('story bible load:',e);}
   // Only a clean read lets later saves write, so a failed read can never overwrite her entries with an empty list
@@ -4682,7 +4998,7 @@ async function codexLoad(){
 }
 async function codexSave(){
   if(!codexReady){showToast('Your story bible didn\'t open on this device, so nothing was saved. Reload Bloodink and try again.',7000);return false;}
-  try{const db=await codexDb();await new Promise((res,rej)=>{const t=db.transaction(CODEX_STORE,'readwrite');t.objectStore(CODEX_STORE).put(JSON.parse(JSON.stringify(codexLib)),'lib');t.oncomplete=res;t.onerror=()=>rej(t.error);});return true;}
+  try{const db=await codexDb();await libJoinPut(db,CODEX_STORE,codexLib,'entries','codex');codexLib.entries=codexLib.entries.map(codexClean);return true;}
   catch(e){console.error('story bible save:',e);showToast('Couldn\'t save your story bible on this device: '+(e.message||e),6000);return false;}
 }
 function codexChatWants(chat){
@@ -4910,8 +5226,10 @@ function modelNamed(id){id=String(id||'');const m=MODELS.find(x=>x.id===id);if(m
 function setModelNote(id,text){
   id=String(id||'').trim();if(!id)return;
   const n={...(state.modelNotes||{})};text=String(text||'').trim();
-  if(text)n[id]=text.slice(0,6000);else delete n[id];
-  state.modelNotes=n;state.modelNotesAt=Date.now();saveLocal();pushPageBits({modelNotes:n,modelNotesAt:state.modelNotesAt});
+  const nt={...(state.modelNotesT||{})},ng={...(state.modelNotesGone||{})},now=Date.now();
+  if(text){n[id]=text.slice(0,6000);nt[id]=now;delete ng[id];}else{delete n[id];delete nt[id];ng[id]=now;}
+  state.modelNotesT=nt;state.modelNotesGone=ng;
+  state.modelNotes=n;state.modelNotesAt=Date.now();saveLocal();pushPageBits({modelNotes:n,modelNotesAt:state.modelNotesAt,modelNotesT:state.modelNotesT||{},modelNotesGone:state.modelNotesGone||{}});
 }
 async function pushPageBits(fields){
   if(!db||!state.fbSyncKey)return;
@@ -4920,17 +5238,31 @@ async function pushPageBits(fields){
 // The other device's newer notes and follow-ups come in; the hourly job tells which follow-ups it asked about.
 function pageBitsAdopt(cfg){
   if(!cfg)return;let ch=false;
-  if(cfg.modelNotes&&typeof cfg.modelNotes==='object'&&(cfg.modelNotesAt||0)>(state.modelNotesAt||0)){state.modelNotes=cfg.modelNotes;state.modelNotesAt=cfg.modelNotesAt;ch=true;}
-  if(Array.isArray(cfg.followUps)&&(cfg.followUpsAt||0)>(state.followUpsAt||0)){state.followUps=cfg.followUps;state.followUpsAt=cfg.followUpsAt;ch=true;}
+  let back={};
+  if(cfg.modelNotes&&typeof cfg.modelNotes==='object'){
+    const gone=goneMerge(state.modelNotesGone,cfg.modelNotesGone);
+    const tN=(cfg.modelNotesAt||0)>(state.modelNotesAt||0);
+    const theirT=cfg.modelNotesT||Object.fromEntries(Object.keys(cfg.modelNotes).map(k=>[k,cfg.modelNotesAt||1]));
+    const mineT=state.modelNotesT||Object.fromEntries(Object.keys(state.modelNotes||{}).map(k=>[k,state.modelNotesAt||1]));
+    const r=notesMerge(state.modelNotes||{},mineT,cfg.modelNotes,theirT,gone);
+    if(!sameJ(r.notes,state.modelNotes||{})||!sameJ(gone,state.modelNotesGone||{})){state.modelNotes=r.notes;state.modelNotesT=r.times;state.modelNotesGone=gone;state.modelNotesAt=Math.max(state.modelNotesAt||0,cfg.modelNotesAt||0);ch=true;}
+    if(!sameJ(r.notes,cfg.modelNotes)||!sameJ(gone,cfg.modelNotesGone||{})){back.modelNotes=r.notes;back.modelNotesT=r.times;back.modelNotesGone=gone;back.modelNotesAt=Math.max(state.modelNotesAt||0,cfg.modelNotesAt||0);}
+    void tN;
+  }
+  if(Array.isArray(cfg.followUps)){
+    listNote('followUps');
+    const gone=goneMerge(state.followUpsGone,cfg.followUpsGone);
+    const merged=listMerge(state.followUps,cfg.followUps,gone,(cfg.followUpsAt||0)>(state.followUpsAt||0));
+    if(!sameJ(merged,state.followUps||[])||!sameJ(gone,state.followUpsGone||{})){state.followUps=merged;state.followUpsGone=gone;listSeen.followUps=merged.map(x=>x&&x.id).filter(Boolean);state.followUpsAt=Math.max(state.followUpsAt||0,cfg.followUpsAt||0);ch=true;}
+    if(!sameJ(merged,cfg.followUps)||!sameJ(gone,cfg.followUpsGone||{})){back.followUps=merged;back.followUpsGone=gone;back.followUpsAt=Math.max(state.followUpsAt||0,cfg.followUpsAt||0);}
+  }
+  if(Object.keys(back).length){clearTimeout(pageBitsAdopt._t);pageBitsAdopt._t=setTimeout(()=>pushPageBits(back),1200);}
   const asked=cfg.followAsked&&typeof cfg.followAsked==='object'?cfg.followAsked:{};
   let mark=false;(state.followUps||[]).forEach(f=>{if(f&&!f.askedAt&&asked[f.id]){f.askedAt=asked[f.id];f.askedIn='buzz';mark=true;}});
   if(mark){state.followUpsAt=Date.now();ch=true;pushPageBits({followUps:state.followUps,followUpsAt:state.followUpsAt});}
   if(ch){writeSettings();if(memPageOpen())renderMemPage();}
 }
-function pageBitsFirstPush(cfg){
-  if((state.modelNotesAt||0)>((cfg&&cfg.modelNotesAt)||0))pushPageBits({modelNotes:state.modelNotes||{},modelNotesAt:state.modelNotesAt});
-  if((state.followUpsAt||0)>((cfg&&cfg.followUpsAt)||0))pushPageBits({followUps:state.followUps||[],followUpsAt:state.followUpsAt});
-}
+function pageBitsFirstPush(cfg){ pageBitsAdopt(cfg||{modelNotes:{},followUps:[]}); }
 
 // ── When she reacts to his newest message, he answers how it landed ──
 const rrTimers=new Map();
@@ -5013,7 +5345,7 @@ function keepJournalMem(name,content,via){
   const m={id:'j'+Date.now().toString(36),name:String(name||'Something she told me').slice(0,120),content:String(content||'').slice(0,4000),keywords:[],priority:'medium',pinned:false,createdAt:Date.now(),via};
   state.journalMems=[...(state.journalMems||[]),m];state.memAskAt=Date.now();state.memAskCount=0;journalMemsChanged();reachShowBankCount();return m;
 }
-function followChanged(){state.followUpsAt=Date.now();state.followUps=(state.followUps||[]).slice(-60);saveLocal();pushPageBits({followUps:state.followUps,followUpsAt:state.followUpsAt});if(memPageOpen())renderMemPage();}
+function followChanged(){state.followUpsAt=Date.now();state.followUps=(state.followUps||[]).slice(-60);listNote('followUps');saveLocal();pushPageBits({followUps:state.followUps,followUpsGone:state.followUpsGone||{},followUpsAt:state.followUpsAt});if(memPageOpen())renderMemPage();}
 async function journalAfterReply(chat,um){
   if(!isJournalChat(chat)||!um||um.role!=='user'||!state.apiKey)return;
   const am=chat.messages[chat.messages.length-1];if(!am||am.role!=='assistant'||am.memSaved||am.memAsk||am.followNoted)return;
