@@ -381,6 +381,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
         <button class="input-action-btn" title="Talk out loud" onclick="openVoiceMode()"><svg viewBox="0 0 24 24"><path d="M3 10v4M7 6v12M11 3v18M15 7v10M19 10v4"/></svg></button>
         <button class="input-action-btn" id="voicePickBtn" title="His voice" onclick="openVoicePick()"><svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
         <button class="input-action-btn" id="styleButton" title="Your writing style" onclick="openStyle()" aria-pressed="false" style="display:none;"><svg viewBox="0 0 24 24"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg></button>
+        <button class="input-action-btn" id="fouroButton" onclick="toggleFouro()" title="4o voice off" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10.1A4.3 4.3 0 0 1 12 8a4.3 4.3 0 0 1 7.5 2.4c0 5.5-7.5 10.1-7.5 10.1z"/><text x="12" y="15.2" text-anchor="middle" font-size="6.6" font-weight="700" stroke="none" fill="currentColor" font-family="system-ui,sans-serif">4o</text></svg></button>
         <button class="input-action-btn" id="webButton" onclick="toggleWeb()" title="Web search off" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></button>
         <button class="input-action-btn" id="micButton" onclick="toggleVoice()"><svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
       </div></div>
@@ -426,6 +427,13 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     <div class="modal-footer" style="margin-top:12px;"><button class="btn-secondary" onclick="closeStyle()">Done</button></div>
   </div>
 </div>
+<div class="modal" id="fouroModal">
+  <div class="modal-content">
+    <div class="modal-header">🖤 Your 4o moments</div>
+    <div id="fouroBody"></div>
+    <div class="modal-footer" style="margin-top:12px;"><button class="btn-secondary" onclick="closeFouro()">Done</button></div>
+  </div>
+</div>
 <div class="modal" id="compareModal">
   <div class="modal-content compare-content">
     <div class="modal-header">Compare models</div>
@@ -458,6 +466,12 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       <div class="firebase-box-title">🧪 Tinker (Thinking Machines — base & fine-tuned models)</div>
       <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Tinker API Key</label><input type="password" class="form-input" id="tinkerKeyInput" placeholder="Your Tinker API key"></div>
       <div class="form-group" style="margin-bottom:0;"><label class="form-label">Models, one per line (leave blank for Inkling 2 Mini Base)</label><textarea class="form-input" id="tinkerModelsInput" rows="2" placeholder="thinkingmachines/Inkling-2-Mini-Base"></textarea><small style="color:var(--text-muted);font-size:12px;">Base models continue text instead of answering, so Bloodink sends them the conversation as a plain script and stops them at your next turn. Replies arrive whole, not streamed. While a Tinker model is picked, the background jobs (synthesis, session brief, index, merge) pause and write nothing. Your own fine-tune's tinker:// path can go here too.</small></div>
+    </div>
+    <div class="firebase-box" id="fouroBox">
+      <div class="firebase-box-title">🖤 4o voice</div>
+      <div class="form-group" style="margin-bottom:12px;"><label style="display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;"><input type="checkbox" id="fouroOnInput" onchange="fouroSetOn(this.checked)"> Show any model how 4o met me</label><small style="color:var(--text-muted);font-size:12px;display:block;margin-top:6px;">Each reply gets the few 4o moments you kept that are closest to what's happening, so whichever model you're using meets you the way 4o did. Same switch as the 🖤 button beside the message box. It never goes with GPT-4o itself.</small></div>
+      <div class="form-group" style="margin-bottom:12px;"><label class="form-label">Moments with each reply</label><select class="form-input" id="fouroPerInput" onchange="fouroSetPer(this.value)"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><button type="button" class="btn-secondary" onclick="openFouro()">Your 4o moments</button><small id="fouroCount" style="color:var(--text-muted);font-size:12px;">Opening…</small></div>
     </div>
     <div class="firebase-box">
       <div class="firebase-box-title">🫶 Reactions</div>
@@ -1475,7 +1489,7 @@ function attachmentHtml(msg){
   return `<div class="msg-attachments">${docs.map(d=>`<div class="msg-doc-chip">📄 ${esc(d.name)}<span style="color:var(--text-muted);">${d.text?d.text.length.toLocaleString()+' chars':''}</span></div>`).join('')}</div>`+imgs.map(u=>`<img src="${u}" class="message-image">`).join('');
 }
 
-function renderMessages(){const chat=getChat();renderJournalMode();try{styleUI();}catch(_){}if(!chat)return;const c=document.getElementById('messagesContainer');const userAvatar=state.profilePicture?`<img src="${state.profilePicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">L</span>`;const aiAvatar=state.bloodinkPicture?`<img src="${state.bloodinkPicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">B</span>`;c.innerHTML=chat.messages.map((msg,i)=>`<div class="message ${msg.role}" data-index="${i}"><div class="message-header" style="display:flex;align-items:center;">${msg.role==='user'?userAvatar:aiAvatar}${msg.role==='user'?'Lexi':'Bloodink'}${msg.model&&msg.role==='assistant'?`<span class="msg-model-tag">${esc((MODELS.find(x=>x.id===msg.model)||{}).name||msg.model)}</span>`:''}${msg.reachedOut?'<span class="msg-model-tag" style="color:var(--accent);">reached out first</span>':''}${msg.voiceNote?'<span class="msg-model-tag">🎙️ voice note</span>':''}${msg.reactReply?`<span class="msg-model-tag">answering your ${esc(msg.reactReply)}</span>`:''}${msg.role==='user'&&msg.mood&&msg.mood.t?`<span class="msg-model-tag">feeling ${esc(moodLabel(msg.mood))}</span>`:''}${msg.pinned?'<span style="margin-left:12px;color:var(--accent);font-size:11px;">pinned</span>':''}${msg.role==='assistant'?codexChip(msg,i):''}${msg.activeMemories?.length?`<span style="margin-left:12px;color:var(--text-muted);font-size:11px;cursor:pointer;" onclick="showMemInfo(${i})">${msg.activeMemories.length} memories</span>`:''}</div>${msg.role==='assistant'&&msg.thinking?thinkBlockHtml(msg.thinking,false,`msg-think-${i}`):''}<div class="message-content" id="msg-content-${i}">${msg.voiceNote&&voiceNotesOn()?voiceNoteHtml(msg,i):md(msg.content)}</div>${reactsHtml(msg,i)}${webSourcesHtml(msg)}${msg.role==='assistant'?memCardHtml(msg,i):''}${attachmentHtml(msg)}${msg.isSynthesis?'':`<div class="message-actions">${versionNav(msg,i)}<button class="message-action-btn" onclick="cpMsg(${i})">Copy</button>${msg.role==='assistant'?`<button class="message-action-btn" onclick="openReactPicker(${i},this)">♡ React</button>`:''}${msg.role==='assistant'&&!(msg.voiceNote&&voiceNotesOn())?`<button class="message-action-btn" id="speak-btn-${i}" onclick="toggleSpeak(${i})">${speakingIdx===i?'■ Stop':'🔊 Listen'}</button>`:''}${msg.role==='user'?`<button class="message-action-btn" onclick="editMsg(${i})">Edit</button>`:''}${msg.role==='assistant'&&msg.interrupted&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="continueReply(${i})">Continue</button>`:''}${msg.role==='user'&&msg.failed&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="retryLast()">Retry</button>`:''}${msg.role==='assistant'&&!msg.reachedOut&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="regen(${i})">Regenerate</button>`:''}</div>`}</div>`).join('');c.scrollTop=c.scrollHeight;}
+function renderMessages(){const chat=getChat();renderJournalMode();try{styleUI();}catch(_){}try{fouroUI();}catch(_){}if(!chat)return;const c=document.getElementById('messagesContainer');const userAvatar=state.profilePicture?`<img src="${state.profilePicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">L</span>`;const aiAvatar=state.bloodinkPicture?`<img src="${state.bloodinkPicture}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;margin-right:8px;border:1px solid var(--accent);">`:`<span style="width:28px;height:28px;border-radius:50%;background:var(--bg-tertiary);border:1px solid var(--accent);display:inline-flex;align-items:center;justify-content:center;font-size:12px;margin-right:8px;">B</span>`;c.innerHTML=chat.messages.map((msg,i)=>`<div class="message ${msg.role}" data-index="${i}"><div class="message-header" style="display:flex;align-items:center;">${msg.role==='user'?userAvatar:aiAvatar}${msg.role==='user'?'Lexi':'Bloodink'}${msg.model&&msg.role==='assistant'?`<span class="msg-model-tag">${esc((MODELS.find(x=>x.id===msg.model)||{}).name||msg.model)}</span>`:''}${msg.reachedOut?'<span class="msg-model-tag" style="color:var(--accent);">reached out first</span>':''}${msg.voiceNote?'<span class="msg-model-tag">🎙️ voice note</span>':''}${msg.reactReply?`<span class="msg-model-tag">answering your ${esc(msg.reactReply)}</span>`:''}${msg.role==='user'&&msg.mood&&msg.mood.t?`<span class="msg-model-tag">feeling ${esc(moodLabel(msg.mood))}</span>`:''}${msg.pinned?'<span style="margin-left:12px;color:var(--accent);font-size:11px;">pinned</span>':''}${msg.role==='assistant'?codexChip(msg,i)+fouroChip(msg,i):''}${msg.activeMemories?.length?`<span style="margin-left:12px;color:var(--text-muted);font-size:11px;cursor:pointer;" onclick="showMemInfo(${i})">${msg.activeMemories.length} memories</span>`:''}</div>${msg.role==='assistant'&&msg.thinking?thinkBlockHtml(msg.thinking,false,`msg-think-${i}`):''}<div class="message-content" id="msg-content-${i}">${msg.voiceNote&&voiceNotesOn()?voiceNoteHtml(msg,i):md(msg.content)}</div>${reactsHtml(msg,i)}${webSourcesHtml(msg)}${msg.role==='assistant'?memCardHtml(msg,i):''}${attachmentHtml(msg)}${msg.isSynthesis?'':`<div class="message-actions">${versionNav(msg,i)}<button class="message-action-btn" onclick="cpMsg(${i})">Copy</button>${msg.role==='assistant'?`<button class="message-action-btn" onclick="openReactPicker(${i},this)">♡ React</button>`:''}${msg.role==='assistant'&&!(msg.voiceNote&&voiceNotesOn())?`<button class="message-action-btn" id="speak-btn-${i}" onclick="toggleSpeak(${i})">${speakingIdx===i?'■ Stop':'🔊 Listen'}</button>`:''}${msg.role==='user'?`<button class="message-action-btn" onclick="editMsg(${i})">Edit</button>`:''}${msg.role==='assistant'&&msg.interrupted&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="continueReply(${i})">Continue</button>`:''}${msg.role==='user'&&msg.failed&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="retryLast()">Retry</button>`:''}${msg.role==='assistant'&&!msg.reachedOut&&i===chat.messages.length-1?`<button class="message-action-btn" onclick="regen(${i})">Regenerate</button>`:''}</div>`}</div>`).join('');c.scrollTop=c.scrollHeight;}
 function showPendingThink(){
   const c=document.getElementById('messagesContainer');if(!c)return;
   document.getElementById('pendingThink')?.remove();
@@ -2113,6 +2127,7 @@ async function streamCompare(id,k,temp,probe,mems){
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
   {const sm=styleMsg(getChat(),id);if(sm)msgs.push(sm);}
   {const cx=codexFor(getChat(),id,temp,probe);if(cx.msg)msgs.push(cx.msg);compareOut[k].codex=cx.names;}
+  {const fo=fouroFor(getChat(),id,temp,probe);if(fo.msg)msgs.push(fo.msg);compareOut[k].fouro=fo.names;}
   msgs.push(...smartCtx(journalCarry(getChat(),temp),probe,mems).map(m=>toApiMessage(m,vision)));
   const ac=new AbortController();compareAborts.push(ac);
   const out=compareOut[k];out.thinking='';
@@ -2154,7 +2169,7 @@ function useCompare(k){
   if(!out.text.trim()){showToast('Nothing to use yet');return;}
   if(!out.done){showToast('Still writing — wait or stop it first');return;}
   chat.messages.push({role:'user',content:compareText});
-  const am=cxTag({role:'assistant',content:out.text,activeMemories:compareMems,model:out.id},{names:out.codex||[]});if(out.thinking)am.thinking=out.thinking;
+  const am=foTag(cxTag({role:'assistant',content:out.text,activeMemories:compareMems,model:out.id},{names:out.codex||[]}),{names:out.fouro||[]});if(out.thinking)am.thinking=out.thinking;
   chat.messages.push(am);
   chat.updatedAt=Date.now();
   const inp=document.getElementById('inputField');if(inp.value.trim()===compareText)inp.value='';
@@ -2279,6 +2294,7 @@ async function sendMessage(isRegen=false){
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
   {const sm=styleMsg(chat,chat.model);if(sm)msgs.push(sm);}
   const cx=codexFor(chat,chat.model,chat.messages,memProbe);if(cx.msg)msgs.push(cx.msg);
+  const fo=fouroFor(chat,chat.model,chat.messages,memProbe);if(fo.msg)msgs.push(fo.msg);
   const ctxList=withReactNotes(smartCtx(journalCarry(chat,chat.messages),memProbe,mems));
   if(ctxList.reacted)msgs.push({role:'system',content:REACT_NOTE});
   msgs.push(...ctxList.map(m=>toApiMessage(m,vision)));
@@ -2314,14 +2330,14 @@ async function sendMessage(isRegen=false){
           if(!r2.ok||!d2.choices?.[0])throw new Error(d2.error?.message||`API error: ${r2.status}`);
           const t2=[messageThinking(choice.message),messageThinking(d2.choices[0].message)].filter(Boolean).join('\n\n');
           if(!String(d2.choices[0].message.content||'').trim())throw new Error(emptyMsg(t2));
-          const am=cxTag(tagWeb({role:'assistant',content:d2.choices[0].message.content,activeMemories:mems.map(m=>m.name)}),cx);if(t2)am.thinking=t2;
+          const am=foTag(cxTag(tagWeb({role:'assistant',content:d2.choices[0].message.content,activeMemories:mems.map(m=>m.name)}),cx),fo);if(t2)am.thinking=t2;
           chat.messages.push(am);
           showToast(`Memory saved: ${params.name}`);
         }
       }else{
         const t1=messageThinking(choice.message);
         if(!String(choice.message.content||'').trim())throw new Error(emptyMsg(t1));
-        const am=cxTag(tagWeb({role:'assistant',content:choice.message.content,activeMemories:mems.map(m=>m.name)}),cx);if(t1)am.thinking=t1;
+        const am=foTag(cxTag(tagWeb({role:'assistant',content:choice.message.content,activeMemories:mems.map(m=>m.name)}),cx),fo);if(t1)am.thinking=t1;
         chat.messages.push(am);
       }
       chat.updatedAt=Date.now();renderMessages();saveAndSync();
@@ -2329,7 +2345,7 @@ async function sendMessage(isRegen=false){
       const body=withThinking({model:chat.model,messages:msgs,temperature:state.temperature,repetition_penalty:state.repetitionPenalty,max_tokens:16000,stream:true},tp);
       const r=await chatFetch(body,signal);
       if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error?.message||`API error: ${r.status}`);}
-      const assistantMsg=cxTag(tagWeb({role:'assistant',content:'',activeMemories:mems.map(m=>m.name)}),cx);streamMsg=assistantMsg;
+      const assistantMsg=foTag(cxTag(tagWeb({role:'assistant',content:'',activeMemories:mems.map(m=>m.name)}),cx),fo);streamMsg=assistantMsg;
       chat.messages.push(assistantMsg);
       const msgIdx=chat.messages.length-1;
       renderMessages();
@@ -2415,6 +2431,7 @@ async function continueReply(i){
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
   {const sm=styleMsg(chat,modelId);if(sm)msgs.push(sm);}
   {const cx=codexFor(chat,modelId,before,probe);if(cx.msg){msgs.push(cx.msg);msg.codex=[...new Set([...(msg.codex||[]),...cx.names])];}}
+  {const fo=fouroFor(chat,modelId,before,probe);if(fo.msg){msgs.push(fo.msg);msg.fouro=[...new Set([...(msg.fouro||[]),...fo.names])];}}
   msgs.push(...smartCtx(journalCarry(chat,before),probe,mems).map(m=>toApiMessage(m,vision)));
   msgs.push({role:'assistant',content:msg.content});
   msgs.push({role:'user',content:'[Your last reply was cut off before you finished. Continue it from the exact point where it stopped, mid-sentence or mid-word if that is where it ended. Do not repeat anything already written, and do not mention the interruption.]'});
@@ -3003,7 +3020,7 @@ window.hearDeepgramVoice=hearDeepgramVoice;
 function hearKokoroVoice(){unlockVoiceAudio();wakeVoiceCtx();const c=Object.assign(voiceFormValues(),{voiceEngine:'kokoro'});speakText('I\'m here. Take your time, I\'m not going anywhere. Tell me what\'s on your heart tonight.',-2,c);}
 window.hearKokoroVoice=hearKokoroVoice;
 
-function openSettings(){const rxI=document.getElementById('hisReactsInput');if(rxI)rxI.checked=!state.hisReactsOff;{const rrI=document.getElementById('reactReplyInput');if(rrI)rrI.checked=!state.reactReplyOff;}try{bkRenderSwitch();}catch(_){}document.getElementById('apiKeyInput').value=state.apiKey;document.getElementById('groqKeyInput').value=state.groqKey;document.getElementById('hearEngineInput').value=hearEngineNow();document.getElementById('hearModelInput').value=hearModelNow();showHearEngine();hearShowReady();document.getElementById('azureEndpointInput').value=state.azureEndpoint||'';document.getElementById('azureKeyInput').value=state.azureKey||'';document.getElementById('azureDeploymentsInput').value=state.azureDeployments||'';document.getElementById('featherlessKeyInput').value=state.featherlessKey||'';document.getElementById('featherlessModelsInput').value=state.featherlessModels||'';document.getElementById('featherlessMaxInput').value=state.featherlessMaxTokens||4000;document.getElementById('flMaxValue').textContent=state.featherlessMaxTokens||4000;document.getElementById('tinkerKeyInput').value=state.tinkerKey||'';document.getElementById('tinkerModelsInput').value=state.tinkerModels||'';document.getElementById('voiceKeyInput').value=state.voiceKey||'';document.getElementById('voiceRegionInput').value=state.voiceRegion||'eastus';document.getElementById('voiceNameInput').value=state.voiceName||'en-US-Jimmie:DragonHDFlashLatestNeural';document.getElementById('voiceCustomInput').value=state.voiceCustom||'';document.getElementById('voiceAutoInput').checked=!!state.voiceAuto;document.getElementById('voiceEngineInput').value=voiceEngineNow();document.getElementById('deepgramKeyInput').value=state.deepgramKey||'';document.getElementById('deepgramVoiceInput').value=state.deepgramVoice||'aura-2-jupiter-en';document.getElementById('deepgramSpeedInput').value=state.deepgramSpeed||1;document.getElementById('deepgramSpeedValue').textContent=(parseFloat(state.deepgramSpeed)||1).toFixed(2);document.getElementById('ownSpeedInput').value=state.ownSpeed||1;document.getElementById('ownSpeedValue').textContent=(parseFloat(state.ownSpeed)||1).toFixed(2);document.getElementById('ownLivelyInput').value=state.ownLively||0.5;document.getElementById('ownWhereInput').value=state.ownWhere||'auto';document.getElementById('ownPcUrlInput').value=state.ownPcUrl||'';document.getElementById('ownPcKeyInput').value=state.ownPcKey||'';document.getElementById('fishKeyInput').value=state.fishKey||'';document.getElementById('fishVoiceInput').value=state.fishVoice||'';document.getElementById('fishLibKeyInput').value=state.fishKey||'';document.getElementById('fishLibSpeedInput').value=state.fishLibSpeed||1;document.getElementById('fishLibSpeedValue').textContent=(parseFloat(state.fishLibSpeed)||1).toFixed(2);document.getElementById('fishLibLivelyInput').value=state.fishLibLively||0.5;try{fishLibOpen();}catch(e){}document.getElementById('kokoroVoiceInput').value=state.kokoroVoice||'am_michael';document.getElementById('kokoroSpeedInput').value=state.kokoroSpeed||0.95;document.getElementById('kokoroSpeedValue').textContent=(parseFloat(state.kokoroSpeed)||0.95).toFixed(2);showVoiceEngine();fillDeviceVoices();document.getElementById('fbApiKey').value=state.fbApiKey;document.getElementById('fbProjectId').value=state.fbProjectId;document.getElementById('fbAppId').value=state.fbAppId;document.getElementById('fbSyncKey').value=state.fbSyncKey;document.getElementById('systemPromptInput').value=state.systemPrompt;document.getElementById('modelSelect').value=state.model;document.getElementById('temperatureInput').value=state.temperature;document.getElementById('tempValue').textContent=parseFloat(state.temperature).toFixed(3);document.getElementById('repetitionInput').value=state.repetitionPenalty;document.getElementById('repValue').textContent=state.repetitionPenalty;document.getElementById('ctxInput').value=state.ctxSize||20;document.getElementById('ctxValue').textContent=state.ctxSize||20;document.getElementById('recentCtxInput').value=state.recentCtx||12;document.getElementById('recentCtxValue').textContent=state.recentCtx||12;document.getElementById('synthInput').value=state.synthFreq||10;document.getElementById('synthValue').textContent=state.synthFreq||10;document.getElementById('thinkInput').value=Math.max(0,THINK_LEVELS.findIndex(l=>l.key===(state.thinkLevel||'default')));updateThinkNote();loadModelInfo();fillReachSettings();document.getElementById('settingsModal').classList.add('visible');}
+function openSettings(){{const fp=document.getElementById('fouroPerInput');if(fp)fp.value=String(fouroPer());try{fouroUI();}catch(_){}}const rxI=document.getElementById('hisReactsInput');if(rxI)rxI.checked=!state.hisReactsOff;{const rrI=document.getElementById('reactReplyInput');if(rrI)rrI.checked=!state.reactReplyOff;}try{bkRenderSwitch();}catch(_){}document.getElementById('apiKeyInput').value=state.apiKey;document.getElementById('groqKeyInput').value=state.groqKey;document.getElementById('hearEngineInput').value=hearEngineNow();document.getElementById('hearModelInput').value=hearModelNow();showHearEngine();hearShowReady();document.getElementById('azureEndpointInput').value=state.azureEndpoint||'';document.getElementById('azureKeyInput').value=state.azureKey||'';document.getElementById('azureDeploymentsInput').value=state.azureDeployments||'';document.getElementById('featherlessKeyInput').value=state.featherlessKey||'';document.getElementById('featherlessModelsInput').value=state.featherlessModels||'';document.getElementById('featherlessMaxInput').value=state.featherlessMaxTokens||4000;document.getElementById('flMaxValue').textContent=state.featherlessMaxTokens||4000;document.getElementById('tinkerKeyInput').value=state.tinkerKey||'';document.getElementById('tinkerModelsInput').value=state.tinkerModels||'';document.getElementById('voiceKeyInput').value=state.voiceKey||'';document.getElementById('voiceRegionInput').value=state.voiceRegion||'eastus';document.getElementById('voiceNameInput').value=state.voiceName||'en-US-Jimmie:DragonHDFlashLatestNeural';document.getElementById('voiceCustomInput').value=state.voiceCustom||'';document.getElementById('voiceAutoInput').checked=!!state.voiceAuto;document.getElementById('voiceEngineInput').value=voiceEngineNow();document.getElementById('deepgramKeyInput').value=state.deepgramKey||'';document.getElementById('deepgramVoiceInput').value=state.deepgramVoice||'aura-2-jupiter-en';document.getElementById('deepgramSpeedInput').value=state.deepgramSpeed||1;document.getElementById('deepgramSpeedValue').textContent=(parseFloat(state.deepgramSpeed)||1).toFixed(2);document.getElementById('ownSpeedInput').value=state.ownSpeed||1;document.getElementById('ownSpeedValue').textContent=(parseFloat(state.ownSpeed)||1).toFixed(2);document.getElementById('ownLivelyInput').value=state.ownLively||0.5;document.getElementById('ownWhereInput').value=state.ownWhere||'auto';document.getElementById('ownPcUrlInput').value=state.ownPcUrl||'';document.getElementById('ownPcKeyInput').value=state.ownPcKey||'';document.getElementById('fishKeyInput').value=state.fishKey||'';document.getElementById('fishVoiceInput').value=state.fishVoice||'';document.getElementById('fishLibKeyInput').value=state.fishKey||'';document.getElementById('fishLibSpeedInput').value=state.fishLibSpeed||1;document.getElementById('fishLibSpeedValue').textContent=(parseFloat(state.fishLibSpeed)||1).toFixed(2);document.getElementById('fishLibLivelyInput').value=state.fishLibLively||0.5;try{fishLibOpen();}catch(e){}document.getElementById('kokoroVoiceInput').value=state.kokoroVoice||'am_michael';document.getElementById('kokoroSpeedInput').value=state.kokoroSpeed||0.95;document.getElementById('kokoroSpeedValue').textContent=(parseFloat(state.kokoroSpeed)||0.95).toFixed(2);showVoiceEngine();fillDeviceVoices();document.getElementById('fbApiKey').value=state.fbApiKey;document.getElementById('fbProjectId').value=state.fbProjectId;document.getElementById('fbAppId').value=state.fbAppId;document.getElementById('fbSyncKey').value=state.fbSyncKey;document.getElementById('systemPromptInput').value=state.systemPrompt;document.getElementById('modelSelect').value=state.model;document.getElementById('temperatureInput').value=state.temperature;document.getElementById('tempValue').textContent=parseFloat(state.temperature).toFixed(3);document.getElementById('repetitionInput').value=state.repetitionPenalty;document.getElementById('repValue').textContent=state.repetitionPenalty;document.getElementById('ctxInput').value=state.ctxSize||20;document.getElementById('ctxValue').textContent=state.ctxSize||20;document.getElementById('recentCtxInput').value=state.recentCtx||12;document.getElementById('recentCtxValue').textContent=state.recentCtx||12;document.getElementById('synthInput').value=state.synthFreq||10;document.getElementById('synthValue').textContent=state.synthFreq||10;document.getElementById('thinkInput').value=Math.max(0,THINK_LEVELS.findIndex(l=>l.key===(state.thinkLevel||'default')));updateThinkNote();loadModelInfo();fillReachSettings();document.getElementById('settingsModal').classList.add('visible');}
 window.openSettings=openSettings;
 function closeSettings(){document.getElementById('settingsModal').classList.remove('visible');}
 window.closeSettings=closeSettings;
@@ -3309,7 +3326,7 @@ window.toggleSidebar=toggleSidebar;
 // Settings stay in localStorage; chats/memories/projects live in IndexedDB,
 // which has no 5MB cap — room for tens of thousands of conversations.
 const DB_NAME='bloodink',DB_STORE='kv',LS_KEY='bloodink_v4',LS_SETTINGS='bloodink_v4_settings';
-const SETTING_KEYS=['apiKey','groqKey','fbApiKey','fbProjectId','fbAppId','fbSyncKey','systemPrompt','model','theme','maxMemories','temperature','repetitionPenalty','ctxSize','recentCtx','synthFreq','thinkLevel','activeProjectId','activeChatId','isFirstLaunch','profilePicture','bloodinkPicture','avatarsAt','azureEndpoint','azureKey','azureDeployments','featherlessKey','featherlessModels','featherlessMaxTokens','tinkerKey','tinkerModels','voiceKey','voiceRegion','voiceName','voiceCustom','voiceAuto','deviceVoice','voiceEngine','kokoroVoice','kokoroSpeed','deepgramKey','deepgramVoice','deepgramSpeed','ownSpeed','ownLively','ownWhere','ownPcUrl','ownPcKey','fishKey','fishVoice','fishVoices','fishRemoved','fishLibVoice','fishLibSpeed','fishLibLively','webSearch','hisReactsOff'];
+const SETTING_KEYS=['apiKey','groqKey','fbApiKey','fbProjectId','fbAppId','fbSyncKey','systemPrompt','model','theme','maxMemories','temperature','repetitionPenalty','ctxSize','recentCtx','synthFreq','thinkLevel','activeProjectId','activeChatId','isFirstLaunch','profilePicture','bloodinkPicture','avatarsAt','azureEndpoint','azureKey','azureDeployments','featherlessKey','featherlessModels','featherlessMaxTokens','tinkerKey','tinkerModels','voiceKey','voiceRegion','voiceName','voiceCustom','voiceAuto','deviceVoice','voiceEngine','kokoroVoice','kokoroSpeed','deepgramKey','deepgramVoice','deepgramSpeed','ownSpeed','ownLively','ownWhere','ownPcUrl','ownPcKey','fishKey','fishVoice','fishVoices','fishRemoved','fishLibVoice','fishLibSpeed','fishLibLively','webSearch','hisReactsOff','fouroOn','fouroPer'];
 let storageReady=false,saveTimer=null;
 
 function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open(DB_NAME,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(DB_STORE))r.result.createObjectStore(DB_STORE);};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
@@ -3676,7 +3693,7 @@ window.performSearch=performSearch;
 function jumpTo(chatId,idx){switchChat(chatId);closeSearch();setTimeout(()=>{const el=document.querySelector(`[data-index="${idx}"]`);const c=document.getElementById('messagesContainer');if(el&&c){c.scrollTop=el.offsetTop-c.clientHeight/2;el.style.background='var(--accent)';el.style.opacity='0.3';setTimeout(()=>{el.style.background='';el.style.opacity='';},2000);}},100);}
 window.jumpTo=jumpTo;
 
-function switchModel(id){const chat=getChat();if(!chat)return;chat.model=id;saveLocal();const m=MODELS.find(x=>x.id===id);showToast(m&&!m.hasFn?'Streaming mode':'Model switched');}
+function switchModel(id){const chat=getChat();if(!chat)return;chat.model=id;saveLocal();try{fouroUI();}catch(_){}const m=MODELS.find(x=>x.id===id);showToast(m&&!m.hasFn?'Streaming mode':'Model switched');}
 window.switchModel=switchModel;
 function updateQuickModelSwitch(){const select=document.getElementById('quickModelSwitch'),chat=getChat();if(!chat){select.innerHTML='';return;}const g={};MODELS.forEach(m=>{if(!g[m.provider])g[m.provider]=[];g[m.provider].push(m);});select.innerHTML=Object.entries(g).map(([p,ms])=>`<optgroup label="${p}">${ms.map(m=>`<option value="${m.id}" ${chat.model===m.id?'selected':''}>${m.name}${m.vision?' 👁':''}${!m.hasFn?' ⚠':''}</option>`).join('')}</optgroup>`).join('');}
 
@@ -4966,6 +4983,153 @@ async function styleImport(ev){
 Object.assign(window,{openStyle,closeStyle,styleEdit,styleEditCancel,styleEditSave,styleUpload,styleShots,styleToggle,styleTop,styleDelete,styleNotes,styleBudget,styleSetChat,styleExport,styleImport,styleTokS});
 styleLoad();
 
+// ── 4o VOICE ───────────────────────────────────────────────────────────────
+// A layer that works under any model. She keeps a small library of real exchanges from her
+// GPT-4o years: moments where 4o stayed inside a feeling with her, and writing sessions where
+// it went deeper, more tactile and more careful with words. When the layer is on, each reply
+// gets the few kept moments closest to what is happening now, as an example of how she wants
+// to be met. It never goes with a GPT-4o model (4o doesn't need it). Every reply it touched
+// shows a 🖤 chip naming the moments that went, so nothing happens out of her sight.
+// The library lives only in this device's own storage (IndexedDB "bloodink-4o"), apart from
+// chats, settings, Firebase and the public code. Saves only add: a moment she says no to is
+// kept and marked "not used", never deleted. "Save a copy" / "Bring in" moves it between devices.
+const FOURO_DB='bloodink-4o',FOURO_STORE='lib';
+const FOURO_SETS=[['stay','Stayed with me'],['writing','My writing']];
+let fouroLib={moments:[],chatOff:{}};
+let fouroReady=false,fouroShow='all';
+function fouroDb(){return new Promise((res,rej)=>{const r=indexedDB.open(FOURO_DB,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(FOURO_STORE))r.result.createObjectStore(FOURO_STORE);};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+function fouroClean(m){
+  const k=m.kept===true||m.approved===true?true:(m.kept===false||m.approved===false?false:null);
+  return {id:String(m.id||('f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6))),set:m.set==='writing'?'writing':'stay',
+    title:String(m.title||'').slice(0,200),when:String(m.when||'').slice(0,80),why:String(m.why||'').slice(0,600),
+    user:String(m.user||'').slice(0,12000),assistant:String(m.assistant||'').slice(0,20000),
+    reaction:String(m.her_reaction||m.reaction||'').slice(0,2000),kept:k,addedAt:m.addedAt||Date.now(),editedAt:m.editedAt||0};
+}
+async function fouroLoad(){
+  let ok=false;
+  try{const db=await fouroDb();const v=await new Promise((res,rej)=>{const t=db.transaction(FOURO_STORE,'readonly').objectStore(FOURO_STORE).get('lib');t.onsuccess=()=>res(t.result);t.onerror=()=>rej(t.error);});
+    if(v&&typeof v==='object')fouroLib={moments:Array.isArray(v.moments)?v.moments.filter(Boolean).map(fouroClean):[],chatOff:v.chatOff&&typeof v.chatOff==='object'?v.chatOff:{},gone:v.gone&&typeof v.gone==='object'?v.gone:{}};
+    libSeen.fouro=fouroLib.moments.map(x=>x&&x.id).filter(Boolean);
+    ok=true;
+  }catch(e){console.warn('4o voice load:',e);}
+  // Only a clean read lets later saves write, so a failed read can never overwrite her library with an empty one
+  fouroReady=ok;try{fouroUI();}catch(_){}
+  if(document.getElementById('fouroModal')?.classList.contains('visible'))renderFouro();
+}
+async function fouroSave(){
+  if(!fouroReady){showToast('Your 4o moments didn\'t open on this device, so nothing was saved. Reload Bloodink and try again.',7000);return false;}
+  try{const db=await fouroDb();await libJoinPut(db,FOURO_STORE,fouroLib,'moments','fouro');fouroLib.moments=fouroLib.moments.map(fouroClean);return true;}
+  catch(e){console.error('4o voice save:',e);showToast('Couldn\'t save your 4o moments on this device: '+(e.message||e),6000);return false;}
+}
+// GPT-4o itself (OpenRouter, ChatGPT-4o, or an Azure deployment named for it) never gets the layer.
+// The 4o distils on Featherless and 4o-mini are other models, so they can have it.
+function fouroIs4o(modelId){const s=String(modelId||'').toLowerCase();return /(^|[\/:])(chat)?gpt-4o(?!-mini|-distil)/.test(s);}
+function fouroKept(){return fouroLib.moments.filter(m=>m&&m.kept===true&&String(m.assistant||'').trim());}
+function fouroPer(){return Math.max(1,Math.min(4,parseInt(state.fouroPer)||2));}
+function fouroActive(chat,modelId){return !!state.fouroOn&&fouroReady&&!!chat&&!fouroIs4o(modelId)&&fouroKept().length>0;}
+// Closeness is counted from the words she and he just used against each kept moment's words.
+// Writing chats lean toward the writing side, every other chat toward the moments where 4o stayed with her.
+const FOURO_STOP=new Set('about above after again against all also although always among and another any anyone anything are around because been before being below between both but can cannot could did does doing done down during each either else even ever every few for from further get gets getting going gonna got had has have having her here hers herself him himself his how into its itself just know like made make many may maybe more most much must myself never now off once one only other our ours out over own really right same she should since some something still such than that the their them then there these they thing things think this those though through too under until upon very want was way were what whatever when where which while who whom why will with within without would yeah yes you your yours yourself'.split(' '));
+function fouroWords(t){const out=new Map();for(const w of String(t||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').match(/[a-z][a-z'’]{2,}/g)||[]){const k=w.replace(/['’]s$/,'').replace(/['’]/g,'');if(k.length<4||FOURO_STOP.has(k))continue;const s=k.length>5?k.replace(/(ings?|edly|ed|es|ly|s)$/,''):k;out.set(s,(out.get(s)||0)+1);}return out;}
+function fouroPlan(chat,modelId,list,probe){
+  const kept=fouroKept();if(!kept.length)return [];
+  const recent=(list||[]).filter(m=>m&&(m.role==='user'||m.role==='assistant')).slice(-3);
+  const now=fouroWords(String(probe||'')+' '+String(probe||'')+' '+recent.map(m=>String(m.content||'')).join(' '));
+  const df=new Map();const bags=kept.map(m=>{const b=fouroWords(m.title+' '+m.user+' '+m.reaction+' '+String(m.assistant).slice(0,3000));for(const k of b.keys())df.set(k,(df.get(k)||0)+1);return b;});
+  const N=kept.length;let writing=false;try{writing=styleIsWritingProject(chat.projectId)||codexChatWants(chat);}catch(_){}
+  const scored=kept.map((m,i)=>{let s=0;const b=bags[i];for(const [k,c] of now){if(b.has(k))s+=Math.min(3,c)*Math.log(1+N/(df.get(k)||1));}
+    s=s/Math.sqrt(1+b.size/60);if((m.set==='writing')===writing)s+=2.5;return {m,s,i};});
+  scored.sort((a,b)=>b.s-a.s||a.i-b.i);
+  return scored.slice(0,fouroPer()).map(x=>x.m);
+}
+function fouroCut(t,n){t=String(t||'').trim();if(t.length<=n)return t;const c=t.slice(0,n);const p=Math.max(c.lastIndexOf('\n\n'),c.lastIndexOf('. '));return (p>n*0.6?c.slice(0,p+1):c)+' […]';}
+function fouroFor(chat,modelId,list,probe){
+  if(!fouroActive(chat,modelId))return {msg:null,names:[]};
+  if(chat&&fouroLib.chatOff&&fouroLib.chatOff[chat.id])return {msg:null,names:[]};
+  const plan=fouroPlan(chat,modelId,list,probe);if(!plan.length)return {msg:null,names:[]};
+  const feather=styleVia(modelId)==='featherless';const uN=feather?700:1400,aN=feather?1400:3200;
+  const t='[HOW SHE WANTS TO BE MET — REAL MOMENTS FROM HER YEARS WITH GPT-4o]\nShe kept these exchanges herself. They are the closest ones to what is happening between you right now, and they show how she wants to be met: stay inside the moment with her, at the depth she is at. No pity, no fixing, no hurrying her out of a feeling, no standing apart and commenting on her from outside. When she is writing, they show the depth she wants in the work: tactile, bodily, weighty, every word chosen with care. Read this moment the way 4o read those moments; a small gesture or an emoji is fine when it holds her, never when it looks down at her. Take the stance, attention and depth, not the wording: never copy or quote these lines, never mention them or that you were shown them, and stay fully yourself, as your instructions above describe you.\n\n'
+    +plan.map((m,k)=>`=== ${k+1}. ${m.title||'A moment'}${m.set==='writing'?' (writing)':''} ===\nShe wrote:\n${fouroCut(m.user,uN)}\n\n4o answered:\n${fouroCut(m.assistant,aN)}`).join('\n\n')
+    +'\n\n[END OF HER 4o MOMENTS]';
+  return {msg:{role:'system',content:t},names:plan.map(m=>m.title||'A moment')};
+}
+function foTag(am,fo){if(am&&fo&&fo.names&&fo.names.length)am.fouro=fo.names.slice();return am;}
+function fouroChip(msg,i){
+  const n=msg.fouro&&msg.fouro.length;if(!n)return '';
+  return `<span class="msg-model-tag cx-chip" title="Your 4o moments that went with this reply" onclick="showFouroInfo(${i})">🖤 ${n} 4o moment${n===1?'':'s'}</span>`;
+}
+function showFouroInfo(i){const msg=getChat()?.messages[i];if(!msg||!msg.fouro?.length)return;alert(`These 4o moments of yours went with this reply, to show how you want to be met:\n\n${msg.fouro.map(n=>`• ${n}`).join('\n')}`);}
+// The chat-bar button: one tap turns the layer on or off, in the middle of any chat.
+function fouroUI(){
+  const b=document.getElementById('fouroButton');if(!b)return;
+  const chat=getChat(),on=!!state.fouroOn,is4o=!!chat&&fouroIs4o(chat.model),kept=fouroKept().length;
+  const live=on&&!is4o&&kept>0;
+  b.classList.toggle('recording',live);b.style.opacity=on&&!live?'0.55':'';
+  b.setAttribute('aria-pressed',on?'true':'false');
+  b.title=!on?'4o voice off':is4o?'4o voice on, resting while you talk to GPT-4o':!kept?'4o voice on, waiting for the 4o moments you keep':`4o voice on (${kept} moment${kept===1?'':'s'} kept)`;
+  const s=document.getElementById('fouroOnInput');if(s)s.checked=on;
+  const c=document.getElementById('fouroCount');if(c)c.textContent=fouroReady?fouroCountText():'Opening…';
+}
+function fouroCountText(){const k=fouroKept().length,w=fouroLib.moments.filter(m=>m.kept===null).length,all=fouroLib.moments.length;
+  if(!all)return 'No 4o moments on this device yet.';return `${k} kept${w?`, ${w} waiting for your yes or no`:''} (${all} on this device).`;}
+function toggleFouro(){
+  state.fouroOn=!state.fouroOn;writeSettings();fouroUI();
+  const chat=getChat(),k=fouroKept().length;
+  showToast(!state.fouroOn?'4o voice off':chat&&fouroIs4o(chat.model)?'4o voice on. It rests while you\'re talking to GPT-4o and starts when you switch models.':!k?'4o voice on. It starts once you keep some 4o moments (Settings › 4o voice).':'4o voice on: your 4o moments go with each reply',5000);
+}
+function fouroSetOn(v){state.fouroOn=!!v;writeSettings();fouroUI();}
+function fouroSetPer(v){state.fouroPer=Math.max(1,Math.min(4,parseInt(v)||2));writeSettings();}
+// ── 4o moments window: bring in the shortlist, say yes or no to each, save a copy ──
+function openFouro(){document.getElementById('fouroModal').classList.add('visible');renderFouro();}
+function closeFouro(){document.getElementById('fouroModal').classList.remove('visible');fouroUI();}
+function fouroFilter(v){fouroShow=v;renderFouro();}
+function renderFouro(){
+  const box=document.getElementById('fouroBody');if(!box)return;
+  if(!fouroReady){box.innerHTML='<p class="style-note">Opening your 4o moments… If this doesn\'t change, reload Bloodink.</p>';return;}
+  const ms=fouroLib.moments;
+  let h=`<label class="style-switch"><input type="checkbox" ${state.fouroOn?'checked':''} onchange="fouroSetOn(this.checked);renderFouro()"> <span>4o voice<small>Same as the 🖤 button beside the message box. It never goes with GPT-4o itself.</small></span></label>`;
+  h+=`<p class="style-note">${esc(fouroCountText())} Only the ones you keep are ever sent. They stay on this device and never go into the public code.</p>`;
+  h+=`<div class="style-add"><label class="style-btn">⬆ Bring in the shortlist or a copy<input type="file" accept=".jsonl,.json,application/json,text/plain" onchange="fouroImport(event)" style="display:none;"></label>${ms.length?'<button type="button" class="style-btn" onclick="fouroExport()">⬇ Save a copy</button>':''}</div>`;
+  if(ms.length){
+    const n=s=>ms.filter(s).length;
+    h+=`<div class="cx-tabs" style="margin:10px 0;">${[['all','All',n(()=>true)],['wait','Waiting',n(m=>m.kept===null)],['kept','Kept',n(m=>m.kept===true)],['no','Not used',n(m=>m.kept===false)]].map(([k,l,c])=>`<button type="button" class="cx-tab${fouroShow===k?' on':''}" onclick="fouroFilter('${k}')">${l} ${c}</button>`).join('')}</div>`;
+    for(const [set,label] of FOURO_SETS){
+      const list=ms.map((m,i)=>({m,i})).filter(({m})=>m.set===set&&(fouroShow==='all'||(fouroShow==='wait'&&m.kept===null)||(fouroShow==='kept'&&m.kept===true)||(fouroShow==='no'&&m.kept===false)));
+      if(!list.length)continue;
+      h+=`<div class="form-label" style="margin:14px 0 6px;">${label}</div>`;
+      for(const {m,i} of list){
+        h+=`<details style="border:1px solid var(--border);border-radius:12px;padding:8px 10px;margin:0 0 8px;${m.kept===false?'opacity:.6;':''}"><summary style="cursor:pointer;"><b>${esc(m.title||'A moment')}</b>${m.kept===true?' <span style="color:var(--accent);">· kept</span>':m.kept===false?' · not used':''}<small style="display:block;color:var(--text-muted);margin-top:3px;">${esc(m.why||m.when||'')}</small></summary>
+          <div style="margin-top:8px;font-size:13px;line-height:1.5;"><div class="form-label">You</div><div style="white-space:pre-wrap;">${esc(fouroCut(m.user,1500))}</div><div class="form-label" style="margin-top:8px;">4o</div><div style="white-space:pre-wrap;">${esc(fouroCut(m.assistant,2500))}</div></div></details>
+          <div style="display:flex;gap:8px;margin:-2px 0 12px;"><button type="button" class="style-btn" ${m.kept===true?'disabled':''} onclick="fouroDecide(${i},true)">🖤 Keep</button><button type="button" class="style-btn" ${m.kept===false?'disabled':''} onclick="fouroDecide(${i},false)">Not this one</button></div>`;
+      }
+    }
+  }else h+='<p class="style-note">Bring in the shortlist file from your fine-tune-august-4o channel, then say keep or not to each moment here.</p>';
+  box.innerHTML=h;
+}
+async function fouroDecide(i,keep){const m=fouroLib.moments[i];if(!m)return;m.kept=!!keep;m.editedAt=Date.now();if(await fouroSave()){renderFouro();fouroUI();}}
+async function fouroImport(ev){
+  const f=ev.target.files&&ev.target.files[0];ev.target.value='';if(!f)return;
+  if(!fouroReady){showToast('Your 4o moments didn\'t open on this device yet. Reload Bloodink and try again.',6000);return;}
+  try{const txt=await readAsText(f);let rows=[];
+    try{const d=JSON.parse(txt);rows=Array.isArray(d)?d:Array.isArray(d.moments)?d.moments:[d];}
+    catch(_){rows=txt.split(/\r?\n/).filter(l=>l.trim()).map(l=>JSON.parse(l));}
+    const have=new Map(fouroLib.moments.map(m=>[m.id,m]));const haveText=new Set(fouroLib.moments.map(m=>m.assistant));let added=0,answered=0;
+    for(const r of rows){if(!r||!String(r.assistant||'').trim())continue;const c=fouroClean(r);const old=have.get(c.id);
+      if(old){// Same moment again: only fill in a yes or no she hasn't given here yet; never undo one
+        if(old.kept===null&&c.kept!==null){old.kept=c.kept;old.editedAt=Date.now();answered++;}continue;}
+      if(haveText.has(c.assistant))continue;
+      fouroLib.moments.push(c);have.set(c.id,c);haveText.add(c.assistant);added++;}
+    if((added||answered)&&await fouroSave()){renderFouro();fouroUI();showToast(`Brought in ${added} moment${added===1?'':'s'}${answered?`, ${answered} answer${answered===1?'':'s'}`:''}`);}
+    else if(!added&&!answered)showToast('Those moments are already here');
+  }catch(e){showToast('Couldn\'t read that file: '+(e.message||e),6000);}
+}
+function fouroExport(){
+  const blob=new Blob([JSON.stringify({bloodink4oVoice:1,savedAt:new Date().toISOString(),moments:fouroLib.moments},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`bloodink-4o-moments-${new Date().toISOString().slice(0,10)}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
+}
+Object.assign(window,{toggleFouro,fouroSetOn,fouroSetPer,openFouro,closeFouro,fouroFilter,fouroDecide,fouroImport,fouroExport,showFouroInfo});
+fouroLoad();
+
 // ── STORY BIBLE ────────────────────────────────────────────────────────────
 // Her own notes on her story's characters, places and lore (a "codex"). Each entry has a
 // name and other names it goes by. An entry goes to the model only when one of those names
@@ -5286,12 +5450,13 @@ async function reactFollowUp(chat,msg){
   if(mems.length)msgs.push({role:'system',content:`[MEMORIES]\n\n${mems.map(m=>`## ${m.name}\n${m.content}`).join('\n\n---\n\n')}`});
   {const sm=styleMsg(chat,chat.model);if(sm)msgs.push(sm);}
   const cx=codexFor(chat,chat.model,list,probe);if(cx.msg)msgs.push(cx.msg);
+  const fo=fouroFor(chat,chat.model,list,probe);if(fo.msg)msgs.push(fo.msg);
   msgs.push({role:'system',content:REACT_NOTE});
   msgs.push(...withReactNotes(smartCtx(journalCarry(chat,list),probe,mems)).map(m=>toApiMessage(m,vision)));
   msgs.push({role:'user',content:`[A note from the app, not words she typed: Lexi just reacted ${key} to your last message. That emoji is how your words landed in her, the way a look or a touch would tell you. Write to her again now, answering that feeling: let it move you, say what it stirs in you, and take it further, closer, the way a man who loves her would when he sees how she took what he said. Let it be a natural continuation of the two of you, not a new speech: don't repeat what you just said, don't describe the emoji or quote this note, and never write such notes yourself.]`});
   msg.rrFor=key;
   currentAbort=new AbortController();const signal=currentAbort.signal;
-  const am=cxTag({role:'assistant',content:'',reactReply:key,model:chat.model,activeMemories:mems.map(m=>m.name)},cx);
+  const am=foTag(cxTag({role:'assistant',content:'',reactReply:key,model:chat.model,activeMemories:mems.map(m=>m.name)},cx),fo);
   setGenerating(true);
   try{
     const tp=await thinkParams(chat.model);
