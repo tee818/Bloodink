@@ -938,7 +938,7 @@ const MODELS=[
   {id:'anthropic/claude-sonnet-4.5',name:'Claude Sonnet 4.5',provider:'Anthropic',hasFn:true,vision:true},
   {id:'anthropic/claude-haiku-4.5',name:'Claude Haiku 4.5',provider:'Anthropic',hasFn:true,vision:true},
   {id:'deepseek/deepseek-v3.2',name:'DeepSeek V3.2',provider:'DeepSeek',hasFn:false},
-  {id:'deepseek/deepseek-r1',name:'DeepSeek R1',provider:'DeepSeek',hasFn:false},
+  {id:'deepseek/deepseek-r1',name:'DeepSeek R1 (Featherless)',provider:'DeepSeek',hasFn:false},
   {id:'deepseek/deepseek-v4-flash',name:'DeepSeek V4 Flash',provider:'DeepSeek',hasFn:false},
   {id:'deepseek/deepseek-v4-pro',name:'DeepSeek V4 Pro',provider:'DeepSeek',hasFn:false},
   {id:'deepseek/deepseek-v4-pro-0813',name:'DeepSeek V4 Pro (Aug)',provider:'DeepSeek',hasFn:false},
@@ -1014,9 +1014,14 @@ function tinkerModelList(){const l=linesOf(state.tinkerModels);return l.length?l
 function azureBase(){
   try{return new URL(String(state.azureEndpoint||'').trim()).origin;}catch(_){return '';}
 }
+// OpenRouter stopped hosting DeepSeek R1 (Dec 2026), so it answers from Featherless.
+// Its id in the list stays the same, so chats already set to R1 keep working.
+const R1_OLD='deepseek/deepseek-r1',R1_HOME='deepseek-ai/DeepSeek-R1-0528';
+const isR1=m=>/^deepseek-ai\/deepseek-r1(-0528)?$/i.test(String(m||''));
 // Where a request for this model goes, and with which key
 function apiTarget(modelId){
-  const id=String(modelId||'');
+  let id=String(modelId||'');
+  if(id===R1_OLD)id='featherless:'+R1_HOME;
   if(id.startsWith('azure:')){
     const base=azureBase();
     if(!base||!state.azureKey)throw new Error('Azure isn\'t set up on this device yet — add your endpoint and key in Settings');
@@ -1042,14 +1047,72 @@ async function chatFetch(body,signal){
     delete b.reasoning;delete b.include_reasoning;delete b.transforms;delete b.provider;
     if(t.via==='azure'){delete b.repetition_penalty;b.max_tokens=Math.min(b.max_tokens||4096,16384);}
     if(t.via==='featherless'){b.max_tokens=Math.min(b.max_tokens||4096,parseInt(state.featherlessMaxTokens)||4000);}
+    // R1 always thinks before it writes, so it gets room for that on top of the reply
+    if(isR1(t.model))b.max_tokens+=8000;
   }
-  try{return await fetch(t.url,{method:'POST',headers:t.headers,body:JSON.stringify(b),signal});}
+  try{const res=await fetch(t.url,{method:'POST',headers:t.headers,body:JSON.stringify(b),signal});return isR1(t.model)&&res.ok?await r1Tidy(res,!!b.stream):res;}
   catch(e){
     if(e.name==='AbortError')throw e;
     if(t.via==='azure')throw new Error('Couldn\'t reach Azure — check the endpoint address in Settings ('+e.message+')');
     if(t.via==='featherless')throw new Error('Couldn\'t reach Featherless ('+e.message+')');
     throw e;
   }
+}
+
+// R1's thinking can arrive inside the reply itself (<think>…</think>, sometimes
+// with only the closing tag). This moves it to the thinking block, so it never
+// lands in the reply, a synthesis or a memory. If the host already sends it
+// separately, or there is no thinking, the words pass through untouched.
+function r1Split(){
+  const O='<think>',C='</think>';let mode='start',buf='';
+  const tail=(x,tag)=>{for(let n=Math.min(tag.length-1,x.length);n>0;n--)if(tag.startsWith(x.slice(-n)))return n;return 0;};
+  return {
+    separate(){if(mode==='start'){mode='text';const t=buf;buf='';return t;}return '';},
+    push(c){
+      buf+=c;let think='',text='';
+      if(mode==='start'){
+        const lead=buf.trimStart();
+        if(lead.startsWith(O)){mode='think';buf=lead.slice(O.length);}
+        else{const i=buf.indexOf(C);if(i<0)return {think,text};think=buf.slice(0,i);buf=buf.slice(i+C.length).trimStart();mode=buf?'text':'gap';}
+      }
+      if(mode==='think'){
+        const i=buf.indexOf(C);
+        if(i<0){const k=tail(buf,C);think+=buf.slice(0,buf.length-k);buf=buf.slice(buf.length-k);return {think,text};}
+        think+=buf.slice(0,i);buf=buf.slice(i+C.length);mode='gap';
+      }
+      if(mode==='gap'){buf=buf.trimStart();if(!buf)return {think,text};mode='text';}
+      text=buf;buf='';return {think,text};
+    },
+    end(){const t=buf;buf='';return mode==='think'?{think:t,text:''}:{think:'',text:t};}
+  };
+}
+async function r1Tidy(res,stream){
+  const head={status:res.status,headers:{'Content-Type':res.headers.get('Content-Type')||'application/json'}};
+  if(!stream){
+    const raw=await res.text();let d;try{d=JSON.parse(raw);}catch(_){return new Response(raw,head);}
+    (d.choices||[]).forEach(c=>{const m=c.message;if(!m||typeof m.content!=='string')return;
+      const sp=r1Split();if(m.reasoning||m.reasoning_content)sp.separate();
+      const a=sp.push(m.content),b=sp.end();m.content=a.text+b.text;
+      if(a.think+b.think)m.reasoning=(m.reasoning||'')+a.think+b.think;});
+    return new Response(JSON.stringify(d),head);
+  }
+  const sp=r1Split(),dec=new TextDecoder(),enc=new TextEncoder();let left='',ended=false;
+  const chunk=(think,text)=>{const delta={};if(think)delta.reasoning=think;if(text)delta.content=text;return 'data: '+JSON.stringify({choices:[{delta}]})+'\n\n';};
+  const finish=()=>{if(ended)return '';ended=true;const e=sp.end();return e.think||e.text?chunk(e.think,e.text):'';};
+  const line=l=>{
+    if(!l.startsWith('data: '))return l+'\n';
+    const data=l.slice(6).trim();if(data==='[DONE]')return finish()+l+'\n';
+    let d;try{d=JSON.parse(data);}catch(_){return l+'\n';}
+    const dl=d.choices?.[0]?.delta;if(!dl)return l+'\n';
+    let pre='';if(dl.reasoning||dl.reasoning_content){const held=sp.separate();if(held.trim())pre=chunk('',held);}
+    if(typeof dl.content==='string'&&dl.content){const r=sp.push(dl.content);dl.content=r.text;if(r.think)dl.reasoning=(dl.reasoning||'')+r.think;}
+    return pre+'data: '+JSON.stringify(d)+'\n';
+  };
+  const body=res.body.pipeThrough(new TransformStream({
+    transform(v,c){left+=dec.decode(v,{stream:true});const ls=left.split('\n');left=ls.pop();const out=ls.map(line).join('');if(out)c.enqueue(enc.encode(out));},
+    flush(c){left+=dec.decode();const out=(left?line(left):'')+finish();if(out)c.enqueue(enc.encode(out));}
+  }));
+  return new Response(body,head);
 }
 
 // ── TINKER (base models) ───────────────────────────────────────────────────
@@ -1187,7 +1250,8 @@ function updateThinkNote(){
   const name=(MODELS.find(m=>m.id===id)||{}).name||id;
   const info=orModels?.[id];
   let note;
-  if(/^(azure|featherless|tinker):/.test(id))note=`${name} runs outside OpenRouter, so this dial doesn't reach it — it writes the way it always does.`;
+  if(id===R1_OLD)note=`${name} always thinks before it writes, and this dial doesn't change how long.`;
+  else if(/^(azure|featherless|tinker):/.test(id))note=`${name} runs outside OpenRouter, so this dial doesn't reach it — it writes the way it always does.`;
   else if(lvl.key==='default')note=`Sends nothing extra — ${name} thinks (or doesn't) the way it always has.`;
   else if(orModels&&info&&!info.thinks)note=`${name} doesn't think before writing, so this dial won't reach it. Try a thinking model (Opus 5, GPT-5.5/5.6, Gemini, Inkling, Kimi K3…).`;
   else if(lvl.key==='off')note=`${name} writes straight away without thinking first${info?.reasoning?.mandatory?' (this one always thinks a little — it gets the lightest setting)':''}.`;
