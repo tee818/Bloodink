@@ -938,7 +938,7 @@ const MODELS=[
   {id:'anthropic/claude-sonnet-4.5',name:'Claude Sonnet 4.5',provider:'Anthropic',hasFn:true,vision:true},
   {id:'anthropic/claude-haiku-4.5',name:'Claude Haiku 4.5',provider:'Anthropic',hasFn:true,vision:true},
   {id:'deepseek/deepseek-v3.2',name:'DeepSeek V3.2',provider:'DeepSeek',hasFn:false},
-  {id:'deepseek/deepseek-r1',name:'DeepSeek R1 (Featherless)',provider:'DeepSeek',hasFn:false},
+  {id:'deepseek/deepseek-r1',name:'DeepSeek R1',provider:'DeepSeek',hasFn:false},
   {id:'tngtech/deepseek-r1t2-chimera',name:'DeepSeek R1T2 Chimera',provider:'DeepSeek',hasFn:false},
   {id:'deepseek/deepseek-v4-flash',name:'DeepSeek V4 Flash',provider:'DeepSeek',hasFn:false},
   {id:'deepseek/deepseek-v4-pro',name:'DeepSeek V4 Pro',provider:'DeepSeek',hasFn:false},
@@ -1015,14 +1015,16 @@ function tinkerModelList(){const l=linesOf(state.tinkerModels);return l.length?l
 function azureBase(){
   try{return new URL(String(state.azureEndpoint||'').trim()).origin;}catch(_){return '';}
 }
-// OpenRouter stopped hosting DeepSeek R1 (Dec 2026), so it answers from Featherless.
+// OpenRouter stopped hosting DeepSeek R1 (Dec 2026) but keeps its update, R1 0528,
+// on several hosts. R1 asks there first, and Featherless is the spare if that fails.
 // Its id in the list stays the same, so chats already set to R1 keep working.
-const R1_OLD='deepseek/deepseek-r1',R1_HOME='deepseek-ai/DeepSeek-R1-0528';
-const isR1=m=>/^deepseek-ai\/deepseek-r1(-0528)?$/i.test(String(m||''));
+const R1_OLD='deepseek/deepseek-r1',R1_HOME='deepseek-ai/DeepSeek-R1-0528',R1_OR='deepseek/deepseek-r1-0528';
+const isR1=m=>/^deepseek(-ai)?\/deepseek-r1(-0528)?$/i.test(String(m||''));
+const r1Busy=s=>s===404||s===408||s===429||s>=500;
 // Where a request for this model goes, and with which key
 function apiTarget(modelId){
   let id=String(modelId||'');
-  if(id===R1_OLD)id='featherless:'+R1_HOME;
+  if(id===R1_OLD)id=state.apiKey||!state.featherlessKey?R1_OR:'featherless:'+R1_HOME;
   if(id.startsWith('azure:')){
     const base=azureBase();
     if(!base||!state.azureKey)throw new Error('Azure isn\'t set up on this device yet — add your endpoint and key in Settings');
@@ -1041,6 +1043,14 @@ function apiTarget(modelId){
 // One door for every chat request. OpenRouter requests are sent unchanged;
 // Azure and Featherless get only the fields they understand.
 async function chatFetch(body,signal){
+  if(body.model===R1_OLD&&state.apiKey&&state.featherlessKey){
+    try{const res=await chatFetchOnce(body,signal);if(!r1Busy(res.status))return res;console.warn('R1 on OpenRouter:',res.status);}
+    catch(e){if(e.name==='AbortError')throw e;console.warn('R1 on OpenRouter:',e);}
+    return chatFetchOnce({...body,model:'featherless:'+R1_HOME},signal);
+  }
+  return chatFetchOnce(body,signal);
+}
+async function chatFetchOnce(body,signal){
   const t=apiTarget(body.model);
   if(t.via==='tinker')return tinkerFetch(t,body,signal);
   const b={...body,model:t.model};
@@ -1050,6 +1060,9 @@ async function chatFetch(body,signal){
     if(t.via==='featherless'){b.max_tokens=Math.min(b.max_tokens||4096,parseInt(state.featherlessMaxTokens)||4000);}
     // R1 always thinks before it writes, so it gets room for that on top of the reply
     if(isR1(t.model))b.max_tokens+=8000;
+  }else if(isR1(t.model)){
+    delete b.reasoning;delete b.include_reasoning;
+    const m=b.max_tokens||4096;b.max_tokens=Math.max(m,Math.min(m+8000,16000));
   }
   try{const res=await fetch(t.url,{method:'POST',headers:t.headers,body:JSON.stringify(b),signal});return isR1(t.model)&&res.ok?await r1Tidy(res,!!b.stream):res;}
   catch(e){
