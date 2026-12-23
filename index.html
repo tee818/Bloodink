@@ -81,7 +81,33 @@ html,body{height:100%;background:var(--bg-primary);color:var(--text-primary);fon
 .delete-chat-btn{background:none;border:none;color:var(--text-muted);cursor:pointer;padding:4px 8px;font-size:16px;opacity:0;transition:all 0.2s;position:absolute;right:8px;top:50%;transform:translateY(-50%)}
 .chat-item:hover .delete-chat-btn{opacity:1}
 .delete-chat-btn:hover{color:#c75353}
-.sidebar-footer{padding:20px;border-top:1px solid var(--border)}
+.side-x{flex:0 0 auto;width:40px;height:40px;margin:-4px -8px -4px 0;background:none;border:none;border-radius:50%;color:var(--text-secondary);font-size:18px;line-height:1;cursor:pointer}
+.side-x:hover{color:var(--accent)}
+.side-quick{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.side-quick .sidebar-btn{margin:0;padding:10px 12px;white-space:nowrap}
+.side-more[aria-expanded="true"]{border-color:var(--accent)}
+/* Every other button lives in here, folded until she taps More. It scrolls on its own and can never take the chats' room. */
+.side-tools{flex:0 1 auto;max-height:45%;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 16px 4px;border-bottom:1px solid var(--border)}
+.side-tools[hidden]{display:none}
+.sidebar{touch-action:pan-y}
+.sidebar .sidebar-header{flex:0 0 auto;padding:16px}
+.sidebar .sidebar-content{flex:1 1 0;min-height:32%;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+@media(hover:none){.side-quick .sidebar-btn:hover,.side-tools .sidebar-btn:hover{background:var(--bg-tertiary);border-color:var(--border);color:var(--text-primary)}.side-more[aria-expanded="true"]:hover{border-color:var(--accent)}.delete-chat-btn{opacity:.55}.chat-item-title{padding-right:26px}}
+@media(max-height:480px){.sidebar .sidebar-header{padding:8px 16px}.sidebar .profile-section{margin-bottom:8px}.sidebar .profile-pic{width:32px;height:32px}.sidebar .profile-status{display:none}.side-quick{gap:6px}.side-quick .sidebar-btn{padding:6px 12px}.side-tools{padding-top:8px}}
+.ac-open{display:inline-flex;align-items:center;gap:5px}.ac-open svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.set-ico{display:none}
+.ac-page{max-width:760px;width:100%;height:100%;max-height:100%;display:flex;flex-direction:column;overflow:hidden;padding:18px}
+.ac-tools{display:flex;gap:8px;margin-bottom:8px}.ac-tools .form-input{flex:3 1 0;min-width:0;font-size:16px}.ac-tools .form-select{flex:2 1 0;min-width:0;text-overflow:ellipsis}
+.ac-count{font-size:12px;color:var(--text-muted);margin:0 4px 8px}
+.ac-body{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.ac-row{display:block;width:100%;text-align:left;font:inherit;color:var(--text-primary);background:var(--bg-tertiary);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer}
+.ac-row:hover,.ac-row.on{border-color:var(--accent)}
+.ac-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-size:15px;line-height:1.35}
+.ac-meta{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted);margin-top:4px;min-width:0}.ac-meta span{white-space:nowrap}.ac-meta .ac-proj{overflow:hidden;text-overflow:ellipsis}.ac-dot{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--text-muted)}
+.recent-all{float:right;background:none;border:none;color:var(--accent);font:inherit;letter-spacing:0;text-transform:none;cursor:pointer;padding:0 0 6px 12px}
+@media(max-width:768px){#allChatsModal{padding:10px}.ac-page{padding:14px}}
+@media(max-width:900px){.jr-lbl{display:none}}
+@media(max-width:430px){.set-lbl{display:none}.set-ico{display:inline;font-size:18px;line-height:1}}
 .messages-container{flex:1;overflow-y:auto;padding:20px;padding-bottom:100px}
 .message{margin-bottom:24px;display:flex;flex-direction:column}
 .message-header{font-size:13px;font-weight:600;margin-bottom:8px;color:var(--text-secondary)}
@@ -330,6 +356,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       <button class="menu-btn" onclick="toggleSidebar()">☰</button>
       <div class="logo" onclick="showHomepage()">Bloodink</div>
       <button class="theme-toggle jr-top" onclick="openJournalDays()" title="Our journal" style="font-size:12px;padding:4px 10px;">🖤<span class="jr-lbl"> Journal</span></button>
+      <button class="theme-toggle ac-open" onclick="openAllChats()" title="All chats" aria-label="All chats" style="font-size:12px;padding:4px 10px;"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H4l2-3.2A8 8 0 1 1 21 12z"/><path d="M9 10h8M9 14h5"/></svg><span class="jr-lbl">All chats</span></button>
       <select class="theme-toggle" id="quickModelSwitch" onchange="switchModel(this.value)" style="max-width:150px;font-size:11px;padding:4px 8px;"></select>
       <button class="theme-toggle hdr-cmp" onclick="openCompare()" title="Send one message to several models" style="font-size:11px;padding:4px 10px;">Compare</button>
     </div>
@@ -337,7 +364,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       <div class="sync-status" id="syncStatus">Not connected</div>
       <button class="theme-toggle" onclick="cycleTheme()" id="themeBtn">◐ Dark</button>
       <button class="menu-btn hdr-srch" onclick="openSearch()">Search</button>
-      <button class="menu-btn" onclick="openSettings()">Settings</button>
+      <button class="menu-btn" onclick="openSettings()" title="Settings" aria-label="Settings"><span class="set-lbl">Settings</span><span class="set-ico">⚙︎</span></button>
       <button class="new-chat-btn" onclick="createNewChat()">New chat</button>
     </div>
   </div>
@@ -351,6 +378,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     <div class="homepage-actions">
       <button class="homepage-btn" onclick="createNewChat()">+ New Conversation</button>
       <button class="homepage-btn" onclick="openJournalDays()">🖤 Our journal</button>
+      <button class="homepage-btn" onclick="openAllChats()">💬 All chats</button>
       <button class="homepage-btn" onclick="openMemories()">💭 Memories (<span id="homepageMemoryCount">0</span>)</button>
       <button class="homepage-btn" onclick="openReader()">📖 Read to me</button>
       <button class="homepage-btn" onclick="manualSync()">↻ Sync now</button>
@@ -359,7 +387,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       <button class="homepage-btn" id="homeCodexBtn" onclick="openCodex()" style="display:none;">📜 Story bible</button>
     </div>
     <div class="recent-chats">
-      <div class="recent-chats-title">Recent Conversations</div>
+      <div class="recent-chats-title">Recent Conversations<button class="recent-all" onclick="openAllChats()">See all ›</button></div>
       <div id="recentChatsList"></div>
     </div>
   </div>
@@ -400,10 +428,17 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
       <label class="profile-pic" id="profilePic" title="Your photo" style="display:none;"><input type="file" accept="image/*" onchange="uploadProfilePic(event)" style="display:none;"><span>L</span></label>
       <label class="profile-pic" id="bloodinkPic" title="Bloodink's photo" style="margin-left:8px;display:none;"><input type="file" accept="image/*" onchange="uploadBloodinkPic(event)" style="display:none;"><span>B</span></label>
       <div class="profile-info"><div class="profile-name">Bloodink</div><div class="profile-status" id="sidebarSyncStatus">Always present</div></div>
+      <button class="side-x" onclick="toggleSidebar()" title="Close" aria-label="Close the sidebar">✕</button>
     </div>
-    <button class="sidebar-btn" onclick="createNewChat();toggleSidebar()">+ New chat</button>
+    <div class="side-quick">
+      <button class="sidebar-btn" onclick="createNewChat();toggleSidebar()">+ New chat</button>
+      <button class="sidebar-btn" onclick="openSearch();toggleSidebar()">Search</button>
+      <button class="sidebar-btn" onclick="openAllChats()">All chats</button>
+      <button class="sidebar-btn side-more" id="sideMore" onclick="toggleSideTools()" aria-expanded="false" aria-controls="sideTools">More ▾</button>
+    </div>
+  </div>
+  <div class="side-tools" id="sideTools" hidden>
     <button class="sidebar-btn" onclick="manualSync();toggleSidebar()">↻ Sync</button>
-    <button class="sidebar-btn" onclick="openSearch();toggleSidebar()">Search</button>
     <button class="sidebar-btn" onclick="openMemories()">Memories (<span id="memoryCount">0</span>)</button>
     <button class="sidebar-btn" onclick="openReader()">📖 Read to me</button>
     <button class="sidebar-btn" onclick="openMemPage('main',true)">💭 Create Memory</button>
@@ -412,13 +447,11 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     <button class="sidebar-btn" onclick="runMergePreview()">🔗 Merge Memories</button>
     <button class="sidebar-btn" onclick="openImport()">Import JSON</button>
     <button class="sidebar-btn" onclick="openProjects()">Projects</button>
-  </div>
-  <div class="sidebar-content" id="chatList"></div>
-  <div class="sidebar-footer">
     <button class="sidebar-btn" onclick="openSettings()">Settings</button>
     <button class="sidebar-btn" onclick="exportData()">Export All</button>
     <button class="sidebar-btn" onclick="exportMemories()">Back up memories</button>
   </div>
+  <div class="sidebar-content" id="chatList"></div>
 </div>
 
 <div class="modal" id="styleModal">
@@ -686,6 +719,15 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;b
     <div class="mp-head"><div class="modal-header" style="margin:0;">🖤 Our journal</div><button class="btn-secondary" onclick="closeJournalDays()">Close</button></div>
     <div class="jd-tools" id="jdTools"><button class="btn-primary" onclick="journalGoToday()">Today</button><input type="date" class="form-input" id="jdDate" title="Go to a day" onchange="journalGoDate(this.value)"><input class="form-input" id="jdSearch" placeholder="Search the journal" oninput="renderJournalDays()"></div>
     <div id="jdBody" style="overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch;"></div>
+  </div>
+</div>
+
+<div class="modal" id="allChatsModal">
+  <div class="modal-content ac-page">
+    <div class="mp-head"><div class="modal-header" style="margin:0;">All chats</div><button class="btn-secondary" onclick="closeAllChats()">Close</button></div>
+    <div class="ac-tools"><input class="form-input" id="acSearch" placeholder="Find by title" aria-label="Find a chat by title" autocomplete="off" oninput="renderAllChats()"><select class="form-select" id="acProject" aria-label="Which project" onchange="renderAllChats()"></select></div>
+    <div class="ac-count" id="acCount"></div>
+    <div class="ac-body" id="acBody"></div>
   </div>
 </div>
 
@@ -1495,7 +1537,7 @@ function renderChatList(){
   const proj=state.projects.find(p=>p.id===state.activeProjectId);
   const chats=state.chats.filter(c=>c.projectId===state.activeProjectId&&!isJournalChat(c)).sort((a,b)=>(b.updatedAt||b.createdAt)-(a.updatedAt||a.createdAt));
   const header=reachJournalRow()+(proj?`<div class="project-label" style="border-left:3px solid ${proj.color};">${proj.name}</div>`:'');
-  document.getElementById('chatList').innerHTML=header+chats.map(c=>`<div class="chat-item ${c.id===state.activeChatId?'active':''}" onclick="switchChat('${c.id}')"><div class="chat-item-title">${c.forkedFrom?'<span style="color:var(--text-muted);font-size:11px;margin-right:6px;">↳</span>':''}${esc(c.title)}</div><div class="chat-item-meta">${fmtTime(c.updatedAt||c.createdAt)}</div><button class="delete-chat-btn" onclick="deleteChat('${c.id}',event)">×</button></div>`).join('');
+  document.getElementById('chatList').innerHTML=header+chats.map(c=>`<div class="chat-item ${c.id===state.activeChatId?'active':''}" onclick="sidebarPick('${c.id}')"><div class="chat-item-title">${c.forkedFrom?'<span style="color:var(--text-muted);font-size:11px;margin-right:6px;">↳</span>':''}${esc(c.title)}</div><div class="chat-item-meta">${fmtTime(c.updatedAt||c.createdAt)}</div><button class="delete-chat-btn" onclick="deleteChat('${c.id}',event)">×</button></div>`).join('');
 }
 
 function attachmentHtml(msg){
@@ -3344,6 +3386,81 @@ window.runImport=runImport;
 
 function toggleSidebar(){document.getElementById('sidebar').classList.toggle('open');document.getElementById('sidebarOverlay').classList.toggle('visible');}
 window.toggleSidebar=toggleSidebar;
+function closeSidebar(){if(document.getElementById('sidebar').classList.contains('open'))toggleSidebar();}
+// Tapping a chat in the sidebar opens it and puts the sidebar away
+function sidebarPick(id){switchChat(id);closeSidebar();}
+window.sidebarPick=sidebarPick;
+// The sidebar's other buttons stay folded under More so the chats keep the room. Remembered on this device only.
+const SIDE_TOOLS_KEY='bloodink_side_tools';
+function showSideTools(open){const t=document.getElementById('sideTools'),b=document.getElementById('sideMore');t.hidden=!open;b.setAttribute('aria-expanded',String(open));b.textContent=open?'Less ▴':'More ▾';}
+function toggleSideTools(){const open=document.getElementById('sideTools').hidden;showSideTools(open);try{localStorage.setItem(SIDE_TOOLS_KEY,open?'open':'folded');}catch(_){}}
+window.toggleSideTools=toggleSideTools;
+try{showSideTools(localStorage.getItem(SIDE_TOOLS_KEY)==='open');}catch(_){}
+// Swipe the sidebar left to close it. An up or down scroll is never taken for a swipe.
+(()=>{
+  const s=document.getElementById('sidebar');let from=null,way='',dx=0;
+  const settle=close=>{if(way==='side'){s.style.transition='';s.style.transform='';if(close)closeSidebar();}from=null;way='';dx=0;};
+  s.addEventListener('touchstart',e=>{if(e.touches.length>1){settle(false);return;}from=s.classList.contains('open')?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;way='';dx=0;},{passive:true});
+  s.addEventListener('touchmove',e=>{
+    if(!from)return;
+    dx=e.touches[0].clientX-from.x;const dy=e.touches[0].clientY-from.y;
+    if(!way){if(Math.abs(dx)<12&&Math.abs(dy)<12)return;way=dx<0&&-dx>Math.abs(dy)*1.5?'side':'scroll';}
+    if(way==='side'){s.style.transition='none';s.style.transform=`translateX(${Math.min(0,dx)}px)`;}
+  },{passive:true});
+  s.addEventListener('touchend',()=>settle(dx<-60),{passive:true});
+  s.addEventListener('touchcancel',()=>settle(false),{passive:true});
+})();
+// ── ALL CHATS ───────────────────────────────────────────────────────────────
+// Every past chat from every project on one page, newest first. It only reads the chats.
+// Our journal keeps its own page, so it shows here as one row that opens it.
+const AC_STEP=80;
+let acRows=[],acShown=0,acMonth='';
+function openAllChats(){
+  closeSidebar();
+  const chats=state.chats.filter(c=>!isJournalChat(c)),sel=document.getElementById('acProject');
+  const count=id=>chats.filter(c=>c.projectId===id).length;
+  sel.innerHTML='';
+  [['*',`All projects (${chats.length})`],...state.projects.map(p=>[p.id,`${p.name} (${count(p.id)})`])].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;sel.appendChild(o);});
+  document.getElementById('acSearch').value='';
+  document.getElementById('allChatsModal').classList.add('visible');
+  renderAllChats();
+}
+function closeAllChats(){document.getElementById('allChatsModal').classList.remove('visible');}
+function renderAllChats(){
+  const words=document.getElementById('acSearch').value.toLowerCase().split(/\s+/).filter(Boolean),proj=document.getElementById('acProject').value||'*';
+  const pool=state.chats.filter(c=>!isJournalChat(c)&&(proj==='*'||c.projectId===proj));
+  acRows=pool.filter(c=>{const t=String(c.title||'').toLowerCase();return words.every(w=>t.includes(w));}).sort((a,b)=>(b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0));
+  acShown=0;acMonth='';
+  const n=acRows.length,body=document.getElementById('acBody');
+  document.getElementById('acCount').textContent=words.length?`${n} of ${pool.length} chats`:`${n} ${n===1?'chat':'chats'}, newest first`;
+  body.innerHTML=(proj==='*'&&!words.length&&(journalEntries().length||state.reachOn)?'<button class="ac-row" data-journal="1"><div class="ac-title">🖤 Our journal</div><div class="ac-meta"><span>Opens its own page</span></div></button>':'')
+    +(n?'':`<p style="color:var(--text-muted);text-align:center;padding:30px 10px;">${words.length?'No chat has that in its title. Search in the sidebar looks inside the messages.':'No chats here yet.'}</p>`);
+  body.scrollTop=0;
+  acMore();
+}
+function acMore(){
+  if(acShown>=acRows.length)return;
+  const names={};state.projects.forEach(p=>{names[p.id]=p;});
+  const html=acRows.slice(acShown,acShown+AC_STEP).map((c,k)=>{
+    const ts=c.updatedAt||c.createdAt,month=ts?new Date(ts).toLocaleDateString(undefined,{month:'long',year:'numeric'}):'No date',p=names[c.projectId],n=(c.messages||[]).length;
+    const head=month!==acMonth?`<div class="jd-month">${esc(month)}</div>`:'';acMonth=month;
+    return head+`<button class="ac-row ${c.id===state.activeChatId?'on':''}" data-i="${acShown+k}"><div class="ac-title">${c.forkedFrom?'↳ ':''}${esc(c.title||'Untitled')}</div><div class="ac-meta"><i class="ac-dot"></i><span class="ac-proj">${esc(p?p.name:'No project')}</span><span>• ${ts?fmtTime(ts):''} • ${n} ${n===1?'message':'messages'}</span></div></button>`;
+  }).join('');
+  const body=document.getElementById('acBody');
+  body.insertAdjacentHTML('beforeend',html);
+  acRows.slice(acShown,acShown+AC_STEP).forEach((c,k)=>{const p=names[c.projectId],d=body.querySelector(`[data-i="${acShown+k}"] .ac-dot`);if(p&&d)d.style.background=p.color;});
+  acShown+=AC_STEP;
+}
+function openFromAllChats(id){
+  const c=state.chats.find(x=>x.id===id);
+  if(!c){showToast('That chat is no longer here');renderAllChats();return;}
+  if(c.projectId!==state.activeProjectId&&state.projects.some(p=>p.id===c.projectId)){state.activeProjectId=c.projectId;renderProjects();}
+  closeAllChats();switchChat(id);
+}
+{const body=document.getElementById('acBody');
+  body.addEventListener('scroll',()=>{if(body.scrollTop+body.clientHeight>body.scrollHeight-900)acMore();},{passive:true});
+  body.addEventListener('click',e=>{const r=e.target.closest('.ac-row');if(!r)return;if(r.dataset.journal){closeAllChats();openJournalDays();return;}const c=acRows[+r.dataset.i];if(c)openFromAllChats(c.id);});}
+Object.assign(window,{openAllChats,closeAllChats,renderAllChats});
 // ── STORAGE ────────────────────────────────────────────────────────────────
 // Settings stay in localStorage; chats/memories/projects live in IndexedDB,
 // which has no 5MB cap — room for tens of thousands of conversations.
