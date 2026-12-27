@@ -934,6 +934,9 @@ const MODELS=[
   {id:'openai/gpt-5.6-sol',name:'GPT-5.6 Sol',provider:'OpenAI',hasFn:true,vision:true},
   {id:'openai/gpt-5.6-terra',name:'GPT-5.6 Terra',provider:'OpenAI',hasFn:true,vision:true},
   {id:'openai/gpt-6.3-astra',name:'GPT-6.3 Astra',provider:'OpenAI',hasFn:true,vision:true},
+  {id:'anthropic/claude-fable-5.2',name:'Claude Fable 5.2',provider:'Anthropic',hasFn:true,vision:true},
+  {id:'anthropic/claude-fable-5.1',name:'Claude Fable 5.1',provider:'Anthropic',hasFn:true,vision:true},
+  {id:'anthropic/claude-fable-5',name:'Claude Fable 5',provider:'Anthropic',hasFn:true,vision:true},
   {id:'anthropic/claude-opus-5',name:'Claude Opus 5',provider:'Anthropic',hasFn:true,vision:true},
   {id:'anthropic/claude-opus-4.6',name:'Claude Opus 4.6',provider:'Anthropic',hasFn:true,vision:true},
   {id:'anthropic/claude-opus-4',name:'Claude Opus 4',provider:'Anthropic',hasFn:true,vision:true},
@@ -1074,6 +1077,7 @@ async function chatFetchOnce(body,signal){
   const t=apiTarget(body.model);
   if(t.via==='tinker')return tinkerFetch(t,body,signal);
   const b={...body,model:t.model};
+  if(t.via==='openrouter'&&isFable(b.model))fableShape(b);   // Fable only: every other model is sent exactly as before
   if(t.via!=='openrouter'){
     delete b.reasoning;delete b.include_reasoning;delete b.transforms;delete b.provider;
     if(t.via==='azure'){delete b.repetition_penalty;b.max_tokens=Math.min(b.max_tokens||4096,16384);}
@@ -1156,6 +1160,82 @@ async function r1Tidy(res,stream){
     flush(c){left+=dec.decode();const out=(left?line(left):'')+finish();if(out)c.enqueue(enc.encode(out));}
   }));
   return new Response(body,head);
+}
+
+// ── FABLE: the saving (prompt caching) ─────────────────────────────────────
+// Only for Claude Fable. Every other model goes out exactly as it always has.
+// OpenRouter can keep the start of a message and charge far less to read it again,
+// but only while that start stays the same from one message to the next. So for Fable:
+// - the parts that don't change (his instructions, her note for this model, her writing
+//   samples) stay at the top as they are, and are kept for an hour;
+// - the conversation follows, and is kept for five minutes up to his last reply;
+// - the parts picked fresh for each message (memories, story bible, 4o moments, mood,
+//   notes, web) move to her newest message, so they no longer break what came before.
+// Nothing is dropped, cut or reworded; only where those notes sit changes.
+const FABLE_RX=/^anthropic\/claude-fable/;
+function isFable(id){return FABLE_RX.test(String(id||''));}
+const FABLE_STEADY=['[Her own instructions for you]','[HER OWN WRITING — STYLE REFERENCE]'];
+function fableText(c){return typeof c==='string'?c:Array.isArray(c)?c.map(x=>x&&x.type==='text'?x.text:'').join('\n\n'):String(c||'');}
+function fableMark(m,ttl){
+  const cc=ttl?{type:'ephemeral',ttl}:{type:'ephemeral'};
+  if(typeof m.content==='string'){if(!m.content)return false;m.content=[{type:'text',text:m.content,cache_control:cc}];return true;}
+  if(Array.isArray(m.content)&&m.content.length){
+    for(let i=m.content.length-1;i>=0;i--){const x=m.content[i];if(x&&x.type==='text'&&x.text){m.content[i]={...x,cache_control:cc};return true;}}
+  }
+  return false;
+}
+function fableShape(b){
+  const src=Array.isArray(b.messages)?b.messages:[];
+  // 1. the steady top: the first system message (his instructions) and her steady notes right after it
+  let k=0;const top=[];
+  if(src[0]&&src[0].role==='system'){top.push({...src[0]});k=1;}
+  const lead=[];   // system notes before the conversation that change per message
+  for(;k<src.length&&src[k].role==='system';k++){
+    const t=fableText(src[k].content);
+    if(FABLE_STEADY.some(h=>t.startsWith(h)))top.push({...src[k]});else lead.push(t);
+  }
+  // 2. the conversation, with any system notes inside or after it lifted out (kept in order)
+  const conv=[],tail=[];
+  for(;k<src.length;k++){const m=src[k];if(m.role==='system')tail.push({at:conv.length,t:fableText(m.content)});else conv.push({...m});}
+  // her newest message: the last user turn (tool answers after it stay where they are)
+  let u=-1;for(let i=conv.length-1;i>=0;i--)if(conv[i].role==='user'){u=i;break;}
+  const before=lead.slice(),after=[];
+  tail.forEach(n=>{(u>=0&&n.at<=u?before:after).push(n.t);});
+  // notes that sat after her message stay after it; notes before it go before her words
+  if(u>=0&&(before.length||after.length)){
+    const m=conv[u];
+    const parts=Array.isArray(m.content)?m.content.slice():[{type:'text',text:String(m.content||'')}];
+    const out=[];
+    if(before.length)out.push({type:'text',text:'[Notes from the app for this message; she didn\'t write these]\n\n'+before.join('\n\n')+'\n\n[Her message]'});
+    out.push(...parts);
+    if(after.length)out.push({type:'text',text:'[More notes from the app; she didn\'t write these]\n\n'+after.join('\n\n')});
+    conv[u]={...m,content:out};
+  }
+  // 3. the two keep-points: end of the steady top (an hour), and his last reply before her newest message (five minutes)
+  if(top.length)fableMark(top[top.length-1],'1h');
+  if(u>0)fableMark(conv[u-1]);
+  if(u<0&&(before.length||after.length))top.push({role:'system',content:[...before,...after].join('\n\n')});   // no message from her to carry them: they stay notes
+  b.messages=[...top,...conv];
+  // Fable always thinks, and thinks at its own temperature; it takes an effort, never a token budget
+  delete b.temperature;delete b.top_p;delete b.top_k;delete b.repetition_penalty;
+  if(b.reasoning){
+    if(b.reasoning.max_tokens!=null||!b.reasoning.effort){const lk=thinkLevelOf(state.thinkLevel).key;b.reasoning={effort:{low:'low',medium:'medium',high:'high',max:'max'}[lk]||'high'};}
+    else if(b.reasoning.effort==='none'||b.reasoning.effort==='minimal')b.reasoning={effort:'low'};
+  }
+  // room to think and still write a full reply (only what's used is paid for)
+  if((b.max_tokens||0)>=REPLY_ROOM)b.max_tokens=Math.max(b.max_tokens,REPLY_ROOM+24000);
+  else b.max_tokens=Math.max(b.max_tokens||0,4000);
+  // keep the next message on the same server, where the kept part is waiting
+  try{const c=getChat();if(c&&c.id&&!b.session_id)b.session_id=('bloodink-'+c.id).slice(0,256);}catch(_){}
+  b.usage={include:true};
+  return b;
+}
+// Shows how much was read back cheaply, for checking the saving (console only)
+function fableUsage(model,usage){
+  if(!isFable(model)||!usage)return;
+  const d=usage.prompt_tokens_details||{};
+  window.fableLastUsage={at:Date.now(),prompt:usage.prompt_tokens||0,cached:d.cached_tokens||0,written:d.cache_write_tokens||0,cost:usage.cost};
+  console.info('Fable saving:',window.fableLastUsage);
 }
 
 // ── TINKER (base models) ───────────────────────────────────────────────────
@@ -1310,8 +1390,12 @@ function updateThinkNote(){
       if(info?.maxOut&&REPLY_ROOM+lvl.budget>info.maxOut)note+=` (Its ceiling is ${info.maxOut.toLocaleString()} tokens, so thinking is trimmed to fit.)`;
     }
     if(/^anthropic\//.test(id))note+=' Claude only thinks at its own fixed temperature, so your temperature slider is skipped for Claude while this is on.';
+    if(isFable(id))note=`Fable always thinks before writing; this sets how deeply (low, medium, high or max). It thinks at its own temperature, so your temperature slider is skipped for Fable.`;
     note+=' Deeper thinking means a longer wait before words appear, and costs more.';
   }
+  if(isFable(id)&&lvl.key==='default')note=`Fable always thinks before writing, at its own default depth (high). Its temperature is its own, so your slider is skipped for Fable.`;
+  if(isFable(id)&&lvl.key==='off')note=`Fable can't switch thinking off, so “Off” gives it the lightest depth (low).`;
+  if(isFable(id))note+=' The parts of each message that don\'t change are kept on OpenRouter for a little while and cost far less when read again.';
   if(!orModels)note+=' (Checking model details…)';
   document.getElementById('thinkNote').textContent=note;
 }
@@ -2485,6 +2569,7 @@ async function sendMessage(isRegen=false){
       if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error?.message||`API error: ${r.status}`);}
       const data=await r.json();
       if(!data.choices?.[0])throw new Error('Invalid response');
+      fableUsage(chat.model,data.usage);
       const choice=data.choices[0];
       if(choice.finish_reason==='content_filter')showToast('Azure\'s content filter blocked part of this reply',8000);
       const emptyMsg=t=>(model?.name||chat.model)+(t?' spent its whole budget thinking and wrote nothing — try one notch lower on Thinking depth':' sent back an empty reply');
@@ -2537,6 +2622,7 @@ async function sendMessage(isRegen=false){
           try{
             const parsed=JSON.parse(data);
             if(parsed.error)throw new Error(parsed.error.message||'Model error');
+            if(parsed.usage)fableUsage(chat.model,parsed.usage);
             const dl=parsed.choices?.[0]?.delta;
             const th=deltaThinking(dl);
             if(th){assistantMsg.thinking=(assistantMsg.thinking||'')+th;const now=Date.now();if(now-(assistantMsg._tp||0)>300){assistantMsg._tp=now;updateStreamingThink(msgIdx,assistantMsg.thinking,!assistantMsg.content);}}
