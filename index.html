@@ -1082,9 +1082,45 @@ function flWait(ms,signal){return new Promise((ok,no)=>{
   const t=setTimeout(()=>{signal.removeEventListener('abort',stop);ok();},ms);
   if(signal.aborted)stop();else signal.addEventListener('abort',stop,{once:true});
 });}
+// Sometimes Featherless says yes, opens the reply, and only then says the model is full.
+// This listens to the start of a streamed reply. If it's that "full", it comes back as an
+// ordinary one so the knock goes on; anything else is handed over whole, nothing missing.
+async function flListen(res){
+  if(!res.ok||!res.body||!/event-stream/i.test(res.headers.get('Content-Type')||''))return res;
+  const rd=res.body.getReader(),dec=new TextDecoder(),kept=[];
+  let buf='',over=false,ended=false;
+  while(!over){
+    const{done,value}=await rd.read();
+    if(done)ended=true;else{kept.push(value);buf+=dec.decode(value,{stream:true});}
+    const lines=buf.split('\n');buf=ended?'':lines.pop();
+    for(const line of lines){
+      if(!line.startsWith('data:'))continue;
+      const d=line.slice(5).trim();if(!d)continue;
+      let j=null;try{j=JSON.parse(d);}catch(e){over=true;break;}
+      if(j.error){
+        const again=new Response(JSON.stringify({error:j.error}),{status:429,headers:{'Content-Type':'application/json'}});
+        if(await flFull(again)){rd.cancel().catch(()=>{});return again;}
+        over=true;break;
+      }
+      const c=j.choices?.[0],dl=c?.delta||{};
+      // An opening with no words in it yet doesn't count as a reply
+      if(c&&(c.finish_reason||Object.keys(dl).some(k=>k!=='role'&&dl[k]&&dl[k].length!==0))){over=true;break;}
+    }
+    if(ended)break;
+  }
+  return new Response(new ReadableStream({
+    async pull(ctl){
+      if(kept.length)return ctl.enqueue(kept.shift());
+      if(ended)return ctl.close();
+      const{done,value}=await rd.read();if(done)ctl.close();else ctl.enqueue(value);
+    },
+    cancel(why){return rd.cancel(why);}
+  }),{status:res.status,headers:res.headers});
+}
 async function flKnock(body,signal){
-  let res=await chatFetchOnce(body,signal);
-  if(!signal||!String(body.model||'').startsWith('featherless:'))return res;
+  if(!signal||!String(body.model||'').startsWith('featherless:'))return chatFetchOnce(body,signal);
+  const ask=async()=>flListen(await chatFetchOnce(body,signal));
+  let res=await ask();
   const name=MODELS.find(m=>m.id===body.model)?.name||body.model.split('/').pop(),end=Date.now()+FL_KNOCK_MS;
   let n=0,lost=0;
   while(await flFull(res)){
@@ -1095,7 +1131,7 @@ async function flKnock(body,signal){
     if(n===1||n%3===0)showToast(name+' is full. Still knocking, tap Stop to quit.',Math.min(wait+4000,24000));
     await flWait(wait,signal);
     // A blink in her connection mid-knock isn't a no: allow three in a row
-    try{res=await chatFetchOnce(body,signal);lost=0;}catch(e){if(e.name==='AbortError'||++lost>3)throw e;}
+    try{res=await ask();lost=0;}catch(e){if(e.name==='AbortError'||++lost>3)throw e;}
   }
   if(n&&res.ok)showToast(name+' opened the door');
   return res;
