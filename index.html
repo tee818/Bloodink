@@ -998,7 +998,12 @@ const FEATHERLESS_PICKS=[
   {id:'inflatebot/MN-12B-Mag-Mell-R1',name:'Mag-Mell 12B'},
   {id:'Sao10K/L3.3-70B-Euryale-v2.3',name:'Euryale 70B'},
   {id:'TheDrummer/Rocinante-12B-v1.1',name:'Rocinante 12B'},
+  // think:false = asked to answer straight away. think:true = thinks first, so it
+  // gets extra room and its thinking is moved out of the reply, like R1's.
+  {id:'wesjos/Qwen3.8-27B-gpt4o',name:'Qwen3.8 27B GPT-4o',think:false},
+  {id:'HeXis-YS/Prentis-EQ-2-abliterated',name:'Prentis EQ 2 27B',think:true},
 ];
+const flThink=m=>FEATHERLESS_PICKS.find(p=>p.id.toLowerCase()===String(m||'').toLowerCase())?.think;
 function linesOf(t){return String(t||'').split(/[\n,]/).map(x=>x.trim()).filter(Boolean);}
 function rebuildCustomModels(){
   for(let i=MODELS.length-1;i>=0;i--)if(MODELS[i].custom)MODELS.splice(i,1);
@@ -1059,14 +1064,16 @@ async function chatFetchOnce(body,signal){
   if(t.via!=='openrouter'){
     delete b.reasoning;delete b.include_reasoning;delete b.transforms;delete b.provider;
     if(t.via==='azure'){delete b.repetition_penalty;b.max_tokens=Math.min(b.max_tokens||4096,16384);}
-    if(t.via==='featherless'){b.max_tokens=Math.min(b.max_tokens||4096,parseInt(state.featherlessMaxTokens)||4000);}
+    if(t.via==='featherless'){b.max_tokens=Math.min(b.max_tokens||4096,parseInt(state.featherlessMaxTokens)||4000);
+      if(flThink(t.model)===false)b.chat_template_kwargs={enable_thinking:false};
+      if(flThink(t.model)===true)b.max_tokens+=4000;}
     // R1 always thinks before it writes, so it gets room for that on top of the reply
     if(isR1(t.model))b.max_tokens+=8000;
   }else if(isR1(t.model)){
     delete b.reasoning;delete b.include_reasoning;
     const m=b.max_tokens||4096;b.max_tokens=Math.max(m,Math.min(m+8000,16000));
   }
-  try{const res=await fetch(t.url,{method:'POST',headers:t.headers,body:JSON.stringify(b),signal});return isR1(t.model)&&res.ok?await r1Tidy(res,!!b.stream):res;}
+  try{const res=await fetch(t.url,{method:'POST',headers:t.headers,body:JSON.stringify(b),signal});return (isR1(t.model)||(t.via==='featherless'&&flThink(t.model)===true))&&res.ok?await r1Tidy(res,!!b.stream):res;}
   catch(e){
     if(e.name==='AbortError')throw e;
     if(t.via==='azure')throw new Error('Couldn\'t reach Azure — check the endpoint address in Settings ('+e.message+')');
@@ -4459,7 +4466,7 @@ function reachFillModels(){
   const sel=document.getElementById('reachModelInput');if(!sel)return;
   const opts=[['','DeepSeek V3.2 (OpenRouter, default)']];
   const seen=new Set();
-  FEATHERLESS_PICKS.forEach(p=>{opts.push(['featherless:'+p.id,p.name+' (Featherless)']);seen.add(p.id.toLowerCase());});
+  FEATHERLESS_PICKS.filter(p=>p.think===undefined).forEach(p=>{opts.push(['featherless:'+p.id,p.name+' (Featherless)']);seen.add(p.id.toLowerCase());});
   linesOf(state.featherlessModels).forEach(m=>{if(!seen.has(m.toLowerCase())){opts.push(['featherless:'+m,m.split('/').pop()+' (Featherless)']);seen.add(m.toLowerCase());}});
   opts.push(['__other','Another OpenRouter model…']);
   sel.innerHTML=opts.map(([v,n])=>`<option value="${esc(v)}">${esc(n)}</option>`).join('');
