@@ -1063,7 +1063,42 @@ async function chatFetch(body,signal){
     catch(e){if(e.name==='AbortError')throw e;console.warn('R1 on OpenRouter:',e);}
     return chatFetchOnce({...body,model:'featherless:'+R1_HOME},signal);
   }
-  return chatFetchOnce(body,signal);
+  return flKnock(body,signal);
+}
+// When Featherless says a model is full, a reply she's waiting for keeps knocking
+// instead of failing: gently at first, then every 20 seconds, for up to 10 minutes.
+// Stop ends it. Being turned away costs nothing. Quiet background requests, which
+// have no Stop, get one try as before.
+const FL_KNOCK_MS=600000;
+async function flFull(res){
+  if(res.status!==429&&res.status!==503)return false;
+  const t=await res.clone().text().catch(()=>'');
+  if(/capacity_exhausted|at capacity/i.test(t))return true;
+  if(/concurrency|switching|balance|credit|billing/i.test(t))return false;
+  return res.status===503||/throttled/i.test(t);
+}
+function flWait(ms,signal){return new Promise((ok,no)=>{
+  const stop=()=>{clearTimeout(t);no(new DOMException('Stopped','AbortError'));};
+  const t=setTimeout(()=>{signal.removeEventListener('abort',stop);ok();},ms);
+  if(signal.aborted)stop();else signal.addEventListener('abort',stop,{once:true});
+});}
+async function flKnock(body,signal){
+  let res=await chatFetchOnce(body,signal);
+  if(!signal||!String(body.model||'').startsWith('featherless:'))return res;
+  const name=MODELS.find(m=>m.id===body.model)?.name||body.model.split('/').pop(),end=Date.now()+FL_KNOCK_MS;
+  let n=0,lost=0;
+  while(await flFull(res)){
+    const asked=parseFloat(res.headers.get('Retry-After'))*1000||0;
+    const wait=Math.max(Math.min(4000*Math.pow(1.5,n),20000),Math.min(asked,60000));
+    if(Date.now()+wait>end)return new Response(JSON.stringify({error:{message:name+' stayed full for 10 minutes. Tap Retry to knock again'}}),{status:503,headers:{'Content-Type':'application/json'}});
+    n++;
+    if(n===1||n%3===0)showToast(name+' is full. Still knocking, tap Stop to quit.',Math.min(wait+4000,24000));
+    await flWait(wait,signal);
+    // A blink in her connection mid-knock isn't a no: allow three in a row
+    try{res=await chatFetchOnce(body,signal);lost=0;}catch(e){if(e.name==='AbortError'||++lost>3)throw e;}
+  }
+  if(n&&res.ok)showToast(name+' opened the door');
+  return res;
 }
 // Some models (OmniDimen and the other Qwen-built ones) take only one system message,
 // and only at the very start. This gathers every note into that one, in the same order.
