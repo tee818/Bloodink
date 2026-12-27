@@ -1060,6 +1060,15 @@ async function chatFetch(body,signal){
   }
   return chatFetchOnce(body,signal);
 }
+// Some models (OmniDimen and the other Qwen-built ones) take only one system message,
+// and only at the very start. This gathers every note into that one, in the same order.
+// Her messages and his keep their places and their words.
+function oneSystem(msgs){
+  const sys=msgs.filter(m=>m.role==='system');
+  if(!sys.length||(sys.length===1&&msgs[0]===sys[0]))return msgs;
+  const words=c=>typeof c==='string'?c:(Array.isArray(c)?c.map(p=>p&&p.text||'').join('\n'):'');
+  return [{role:'system',content:sys.map(m=>words(m.content)).filter(t=>t.trim()).join('\n\n---\n\n')},...msgs.filter(m=>m.role!=='system')];
+}
 async function chatFetchOnce(body,signal){
   const t=apiTarget(body.model);
   if(t.via==='tinker')return tinkerFetch(t,body,signal);
@@ -1068,6 +1077,7 @@ async function chatFetchOnce(body,signal){
     delete b.reasoning;delete b.include_reasoning;delete b.transforms;delete b.provider;
     if(t.via==='azure'){delete b.repetition_penalty;b.max_tokens=Math.min(b.max_tokens||4096,16384);}
     if(t.via==='featherless'){b.max_tokens=Math.min(b.max_tokens||4096,parseInt(state.featherlessMaxTokens)||4000);
+      if(flThink(t.model)!==undefined&&Array.isArray(b.messages))b.messages=oneSystem(b.messages);
       if(flThink(t.model)===false)b.chat_template_kwargs={enable_thinking:false};
       if(flThink(t.model)===true)b.max_tokens+=4000;}
     // R1 always thinks before it writes, so it gets room for that on top of the reply
@@ -1076,7 +1086,13 @@ async function chatFetchOnce(body,signal){
     delete b.reasoning;delete b.include_reasoning;
     const m=b.max_tokens||4096;b.max_tokens=Math.max(m,Math.min(m+8000,16000));
   }
-  try{const res=await fetch(t.url,{method:'POST',headers:t.headers,body:JSON.stringify(b),signal});return (isR1(t.model)||(t.via==='featherless'&&flThink(t.model)===true))&&res.ok?await r1Tidy(res,!!b.stream):res;}
+  try{let res=await fetch(t.url,{method:'POST',headers:t.headers,body:JSON.stringify(b),signal});
+    // Any other model that turns out to have the same rule gets one more try that way
+    if((res.status===400||res.status===422)&&Array.isArray(b.messages)){
+      const one=oneSystem(b.messages);
+      if(one!==b.messages&&/system (message|role|prompt)/i.test(await res.clone().text().catch(()=>'')))res=await fetch(t.url,{method:'POST',headers:t.headers,body:JSON.stringify({...b,messages:one}),signal});
+    }
+    return (isR1(t.model)||(t.via==='featherless'&&flThink(t.model)===true))&&res.ok?await r1Tidy(res,!!b.stream):res;}
   catch(e){
     if(e.name==='AbortError')throw e;
     if(t.via==='azure')throw new Error('Couldn\'t reach Azure — check the endpoint address in Settings ('+e.message+')');
